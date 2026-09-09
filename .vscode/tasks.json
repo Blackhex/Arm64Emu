@@ -1,0 +1,426 @@
+{
+  "version": "2.0.0",
+  "options": {
+    "cwd": "${workspaceFolder}",
+    "env": {
+      "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+      "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+    }
+  },
+  "presentation": {
+    "reveal": "always",
+    "panel": "dedicated",
+    "clear": true
+  },
+  "tasks": [
+    {
+      "label": "Configure/x64",
+      "type": "process",
+      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+      "args": [
+        "-S",
+        "${workspaceFolder}/Unicorn",
+        "-B",
+        "${workspaceFolder}/build",
+        "-G",
+        "Visual Studio 17 2022",
+        "-A",
+        "x64",
+        "-DUNICORN_BUILD_TESTS=ON",
+        "-DBUILD_SHARED_LIBS=ON"
+      ],
+      "isBackground": false,
+      "problemMatcher": []
+    },
+    {
+      "label": "Build/Unicorn/Release",
+      "type": "process",
+      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+      "args": [
+        "--build",
+        "${workspaceFolder}/build",
+        "--config",
+        "Release",
+        "--parallel",
+        "8",
+        "--",
+        "/verbosity:minimal",
+        "/nologo"
+      ],
+      "dependsOn": "Configure/x64",
+      "group": "build",
+      "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "Build/Unicorn/Debug",
+      "type": "process",
+      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+      "args": [
+        "--build",
+        "${workspaceFolder}/build",
+        "--config",
+        "Debug",
+        "--parallel",
+        "8",
+        "--",
+        "/verbosity:minimal",
+        "/nologo"
+      ],
+      "dependsOn": "Configure/x64",
+      "group": "build",
+      "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "Build/Qiling/Release",
+      "detail": "Install editable Qiling and verify the existing Release backend without building Unicorn. Requires Build/Unicorn/Release once.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup.ps1",
+        "-Configuration",
+        "Release"
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build/Qiling/Debug",
+      "detail": "Install editable Qiling and verify the existing Debug backend without building Unicorn. Requires Build/Unicorn/Debug once.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup.ps1",
+        "-Configuration",
+        "Debug"
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build/All/Release",
+      "detail": "Build Unicorn Release, then install and verify Qiling against that backend.",
+      "dependsOn": ["Build/Unicorn/Release", "Build/Qiling/Release"],
+      "dependsOrder": "sequence",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build/All/Debug",
+      "detail": "Build Unicorn Debug, then install and verify Qiling against that backend.",
+      "dependsOn": ["Build/Unicorn/Debug", "Build/Qiling/Debug"],
+      "dependsOrder": "sequence",
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build/Release",
+      "detail": "Alias for Build/All/Release.",
+      "dependsOn": "Build/All/Release",
+      "problemMatcher": []
+    },
+    {
+      "label": "Build/Debug",
+      "detail": "Alias for Build/All/Debug.",
+      "dependsOn": "Build/All/Debug",
+      "problemMatcher": []
+    },
+    {
+      "label": "Setup/Qiling rootfs",
+      "detail": "Initialize Qiling's recorded rootfs submodule for the ARM64 Linux tests and sample.",
+      "type": "process",
+      "command": "git",
+      "args": [
+        "-C",
+        "${workspaceFolder}/Qiling",
+        "submodule",
+        "update",
+        "--init",
+        "--recursive",
+        "--",
+        "examples/rootfs"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Unicorn/Release",
+      "type": "process",
+      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/ctest.exe",
+      "args": [
+        "--test-dir",
+        "${workspaceFolder}/build",
+        "-C",
+        "Release",
+        "--output-on-failure",
+        "--parallel",
+        "4",
+        "--timeout",
+        "120"
+      ],
+      "dependsOn": "Build/Unicorn/Release",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Unicorn/Debug",
+      "type": "process",
+      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/ctest.exe",
+      "args": [
+        "--test-dir",
+        "${workspaceFolder}/build",
+        "-C",
+        "Debug",
+        "--output-on-failure",
+        "--parallel",
+        "4",
+        "--timeout",
+        "120"
+      ],
+      "dependsOn": "Build/Unicorn/Debug",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Release",
+      "detail": "Run CPU-model checks and dynamic/static ARM64 Linux ELF integration tests.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "-v",
+        "test_cpu_models",
+        "test_elf.ELFTest.test_elf_linux_arm64",
+        "test_elf.ELFTest.test_elf_linux_arm64_static"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Setup/Qiling rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Debug",
+      "detail": "Run CPU-model checks and dynamic/static ARM64 Linux ELF integration tests.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "-v",
+        "test_cpu_models",
+        "test_elf.ELFTest.test_elf_linux_arm64",
+        "test_elf.ELFTest.test_elf_linux_arm64_static"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Setup/Qiling rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Release",
+      "detail": "Run the Unicorn native suite and Qiling integration tests against the Release backend.",
+      "dependsOn": ["Test/Unicorn/Release", "Test/Qiling/Release"],
+      "dependsOrder": "sequence",
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Debug",
+      "detail": "Run the Unicorn native suite and Qiling integration tests against the Debug backend.",
+      "dependsOn": ["Test/Unicorn/Debug", "Test/Qiling/Debug"],
+      "dependsOrder": "sequence",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Unicorn/Release",
+      "detail": "Run the native ARM64 sample using the Release backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/build/Release/sample_arm64.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/build/Release"
+      },
+      "dependsOn": "Build/Unicorn/Release",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Unicorn/Debug",
+      "detail": "Run the native ARM64 sample using the Debug backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/build/Debug/sample_arm64.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/build/Debug"
+      },
+      "dependsOn": "Build/Unicorn/Debug",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Qiling/Release",
+      "detail": "Run ARM64 Linux Hello World through Qiling and the local Release backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_linux/bin/arm64_hello",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_linux",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Setup/Qiling rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Qiling/Debug",
+      "detail": "Run ARM64 Linux Hello World through Qiling and the local Debug backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_linux/bin/arm64_hello",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_linux",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Setup/Qiling rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Release",
+      "detail": "Build and run both the Unicorn ARM64 sample and Qiling ARM64 Linux Hello World.",
+      "dependsOn": ["Run/Unicorn/Release", "Run/Qiling/Release"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Debug",
+      "detail": "Build and run both the Unicorn ARM64 sample and Qiling ARM64 Linux Hello World.",
+      "dependsOn": ["Run/Unicorn/Debug", "Run/Qiling/Debug"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/x86-64 sample/Release",
+      "type": "process",
+      "command": "${workspaceFolder}/build/Release/sample_x86.exe",
+      "args": ["-64"],
+      "options": {
+        "cwd": "${workspaceFolder}/build/Release"
+      },
+      "dependsOn": "Build/Unicorn/Release",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/sample/Release",
+      "detail": "Choose a sample executable after selecting this task.",
+      "type": "process",
+      "command": "${workspaceFolder}/build/Release/${input:sample}.exe",
+      "options": {
+        "cwd": "${workspaceFolder}/build/Release"
+      },
+      "dependsOn": "Build/Unicorn/Release",
+      "problemMatcher": []
+    },
+    {
+      "label": "Clean/Release",
+      "detail": "Remove generated Release binaries and object files without deleting source files or the CMake configuration.",
+      "type": "process",
+      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+      "args": [
+        "--build",
+        "${workspaceFolder}/build",
+        "--config",
+        "Release",
+        "--target",
+        "clean",
+        "--",
+        "/verbosity:minimal",
+        "/nologo"
+      ],
+      "dependsOn": "Configure/x64",
+      "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "Clean/Debug",
+      "detail": "Remove generated Debug binaries and object files without deleting source files or the Python environment.",
+      "type": "process",
+      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
+      "args": [
+        "--build",
+        "${workspaceFolder}/build",
+        "--config",
+        "Debug",
+        "--target",
+        "clean",
+        "--",
+        "/verbosity:minimal",
+        "/nologo"
+      ],
+      "dependsOn": "Configure/x64",
+      "problemMatcher": ["$msCompile"]
+    }
+  ],
+  "inputs": [
+    {
+      "id": "sample",
+      "type": "pickString",
+      "description": "Sample executable to run (Release)",
+      "default": "sample_x86",
+      "options": [
+        "sample_x86",
+        "sample_arm",
+        "sample_arm64",
+        "sample_m68k",
+        "sample_mips",
+        "sample_sparc",
+        "sample_ppc",
+        "sample_riscv",
+        "sample_s390x",
+        "sample_tricore",
+        "sample_batch_reg",
+        "sample_x86_32_gdt_and_seg_regs",
+        "sample_mmu",
+        "sample_ctl",
+        "mem_apis"
+      ]
+    }
+  ]
+}

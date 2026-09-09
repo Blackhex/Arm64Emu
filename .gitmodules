@@ -1,0 +1,6 @@
+[submodule "Qiling"]
+	path = Qiling
+	url = https://github.com/qilingframework/qiling.git
+[submodule "Unicorn"]
+	path = Unicorn
+	url = https://github.com/unicorn-engine/unicorn.git
