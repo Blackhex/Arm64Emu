@@ -45,6 +45,7 @@ At execution start, create a plan-owned recovery ledger before edits. Record the
 | [Qiling/qiling/os/windows/windows.py](../../../Qiling/qiling/os/windows/windows.py) | Profile parsing and resolved-image native-dispatch policy; defaults and explicit API overrides remain intact. |
 | [Qiling/qiling/os/windows/fncc.py](../../../Qiling/qiling/os/windows/fncc.py) | Expose existing API prototype metadata for native entry/return observers without calling Python CRT replacements. |
 | [Qiling/qiling/os/windows/dlls/kernel32/errhandlingapi.py](../../../Qiling/qiling/os/windows/dlls/kernel32/errhandlingapi.py) | Shared RestoreLastError behavior. |
+| [Qiling/qiling/os/windows/thread.py](../../../Qiling/qiling/os/windows/thread.py) | Explicit zero initialization of the ARM64 TEB LastError field, including reused heap memory. |
 | [Qiling/qiling/os/windows/dlls/kernel32/processthreadsapi.py](../../../Qiling/qiling/os/windows/dlls/kernel32/processthreadsapi.py), [Qiling/qiling/os/windows/const.py](../../../Qiling/qiling/os/windows/const.py) | Bounded A72 LSE/RCpc feature-reporting correction using Windows SDK identifiers. |
 | [Qiling/examples/scripts/dllscollector.py](../../../Qiling/examples/scripts/dllscollector.py) | Existing dependency closure and verify-only contracts; additive source overrides if needed by staging. |
 | [Qiling/tests/test_windows_arm64.py](../../../Qiling/tests/test_windows_arm64.py) | Existing helpers and static/native-view failure regressions. Update v2 fixture builders and replace the real-DLL-failure assumption. |
@@ -93,7 +94,7 @@ Use synchronous one-shot commands, immediate focused validation after the first 
 
 The [LLVM COFF metadata layout](https://github.com/llvm/llvm-project/blob/main/llvm/include/llvm/Object/COFF.h) identifies the shared 20-DWORD prefix and the three fields added in v2: AuxiliaryDelayloadIAT, AuxiliaryDelayloadIATCopy, HybridImageInfoBitfield. The current local `<20I` constant named V2 is only that prefix. Do not perpetuate the size error or remove v2 tests to accept v1.
 
-- [ ] **Step 1: Add deterministic header and boundary tests**
+- [x] **Step 1: Add deterministic header and boundary tests**
 
 Create the dynamic test module with these imports and tests. Use synthetic metadata only for parser unit tests; real acceptance never changes a DLL header.
 
@@ -174,7 +175,9 @@ class ChpeVersionTests(unittest.TestCase):
             image.close()
 ```
 
-- [ ] **Step 2: Run the focused parser tests and record RED**
+- [x] **Step 2: Run the focused parser tests and record RED**
+
+Execution note: the implementer's first run failed on missing test environment, not the intended parser behavior. The intended BASE failures were subsequently established retrospectively (4 failures, 2 errors); this is not pre-implementation RED. Required current focused and neighboring checks passed before independent review.
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -184,7 +187,7 @@ finally { Pop-Location }
 
 Expected: v1 is rejected; v2 lacks the three tail fields and fails to reject an 80-byte header. Missing candidate files or test-double attributes are not the intended RED result; fix only that test setup before proceeding.
 
-- [ ] **Step 3: Make header decoding explicitly version-aware**
+- [x] **Step 3: Make header decoding explicitly version-aware**
 
 Define these format constants in the loader and retain existing common validators:
 
@@ -246,7 +249,7 @@ Update the existing test helper `pack_arm64ec_metadata_v2`: change its format to
 'HybridImageInfoBitfield',
 ```
 
-- [ ] **Step 4: Immediately run GREEN and the existing native-view tests**
+- [x] **Step 4: Immediately run GREEN and the existing native-view tests**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -260,7 +263,7 @@ try {
 
 Check real version-2 static dependencies as part of these regressions. Add a targeted negative case for a newly exposed invalid field rather than weakening validation to fit a fixture. Do not claim UCRT initialization now succeeds: this task covers valid loading metadata only.
 
-- [ ] **Step 5: Review and commit the metadata slice in Qiling**
+- [x] **Step 5: Review and commit the metadata slice in Qiling**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -276,7 +279,7 @@ Inspect the exact diff and check each command's exit status before proceeding. T
 
 **Interfaces:** Add `-RuntimeLibrary MT|MD`, default `MT`, to the existing script. `MT` keeps `build/guests/arm64_windows`; `MD` uses `build/guests/arm64_windows_md`. Each has its own `hello.exe`, map, object/PDB files, and `build.json`. The dynamic compile uses `/MD /arch:armv8.0`; the static default retains its current flags and output paths. The build manifest records `runtimeLibrary` as well as the actual compiler arguments.
 
-- [ ] **Step 1: Add isolated build tests**
+- [x] **Step 1: Add isolated build tests**
 
 Add `shutil`, `subprocess`, and `tempfile` imports to the dynamic test module. The tests copy only the build script and C source into a temporary workspace with spaces in its path, and compile there. Neither test modifies the active fixture or static sample.
 
@@ -337,7 +340,7 @@ class DynamicBuildTests(unittest.TestCase):
 
 Add `json` to the same module's imports. Existing dynamic CRT import checks must inspect the generated file rather than assuming that the C header calls a particular export. If the installed compiler emits a legitimately different VC-runtime import closure, record it and use that closure; do not remove dynamic-linkage verification.
 
-- [ ] **Step 2: Run the build tests and observe RED in the temporary workspace**
+- [x] **Step 2: Run the build tests and observe RED in the temporary workspace**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -347,7 +350,7 @@ finally { Pop-Location }
 
 Expected: the current script lacks a supported MD mode and does not produce the dynamic output/manifest. Do not run an unsupported new flag against the active workspace before implementing it.
 
-- [ ] **Step 3: Parameterize the existing build script**
+- [x] **Step 3: Parameterize the existing build script**
 
 Add the parameter and compute the library/output selections before toolchain discovery:
 
@@ -378,7 +381,7 @@ if ($RuntimeLibrary -eq 'MD') { '/arch:armv8.0' }
 
 The last snippet replaces the opening lines inside the existing `$compilerArguments = @(...)` array; preserve the include/output/linker arguments below it. Record `runtimeLibrary = $RuntimeLibrary` in the root of `$manifest`, and make the existing build-failure message name the selected linkage. Preserve the PATH try/finally and highest-compatible-toolset selection.
 
-- [ ] **Step 4: Run GREEN, then build the active MD output once**
+- [x] **Step 4: Run GREEN, then build the active MD output once**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -394,7 +397,7 @@ if ((Get-FileHash -LiteralPath $env:QL_WINDOWS_ARM64_SAMPLE -Algorithm SHA256).H
 
 Expected: isolated MT/MD tests pass, the real dynamic sample and manifest exist, and the existing static sample hash is unchanged.
 
-- [ ] **Step 5: Review and commit the build slice in its owning repositories**
+- [x] **Step 5: Review and commit the build slice in its owning repositories**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') add -- tests/test_windows_arm64_dynamic_crt.py
@@ -411,7 +414,7 @@ Run diff/whitespace checks and check each exit code before committing. Do not in
 
 **Interfaces:** The profile section `[WINDOWS]` gains `native_crt_modules`, a comma-separated allowlist, empty by default, and `native_crt_init_timeout`, a positive microsecond timeout defaulting to `30000000`. Only ARM64 and the four named CRT DLLs below are accepted. `QlOsWindows.is_native_crt_module(name) -> bool` checks configuration; `Process.register_native_crt_image(dll, base, name) -> None` validates and registers native executable ranges; `Process.is_native_crt_address(address) -> bool` checks the actual containing image and registered ranges. `QlOsWindows.native_api_observer_scope()` is a context manager that discards unfinished return observations created within that scope. Registration and observer records are per instance and never serialized. Explicit user CALL replacements win over native dispatch. Non-native API behavior remains unchanged.
 
-- [ ] **Step 1: Add a shared synthetic ARM64 test helper and dispatch tests**
+- [x] **Step 1: Add a shared synthetic ARM64 test helper and dispatch tests**
 
 Add the imports below and the helper to the dynamic test module. It reuses the existing Qiling initialization path while suppressing unrelated preload files, not the dispatcher under test.
 
@@ -595,7 +598,7 @@ def test_enter_stop_never_schedules_an_exit(self):
 
 The unknown-prototype error is wrapped with the same `QlErrorSyscallError` DLL/API context as other intercepted-call errors, with the original `QlErrorNotImplemented` as its cause. Import both exception classes in this task rather than waiting for Task 4.
 
-- [ ] **Step 2: Run focused RED**
+- [x] **Step 2: Run focused RED**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -605,7 +608,7 @@ finally { Pop-Location }
 
 Expected: no native policy/registration exists, so the new method or native-execution assertion fails. Do not make the test pass by removing the original API hook or import-symbol entry.
 
-- [ ] **Step 3: Implement configuration, validated image ranges, and dispatch precedence**
+- [x] **Step 3: Implement configuration, validated image ranges, and dispatch precedence**
 
 Add this parser/static allowlist to `QlOsWindows`, set `self.native_crt_modules` before `self.load()`, and reject a nonempty policy on non-ARM64 guests with `QlErrorArch`. Parse and validate the positive initialization timeout alongside it. Use `ConfigParser.get(..., fallback=...)`; no default profile change is needed.
 
@@ -651,7 +654,7 @@ def register_native_crt_image(self, dll, image_base: int, dll_name: str) -> None
         fields = read_arm64_chpe_metadata(dll, pointer, dll_name)
         data = dll.get_data(fields[1], fields[2] * 8)
         for tagged_rva, length in pystruct.iter_unpack('<II', data):
-            if tagged_rva & 3 == 0:
+            if (tagged_rva & 3) in (0, 1):
                 rva = tagged_rva & ~3
                 _require_executable_rva(dll, rva, length, dll_name, 'native CRT code')
                 ranges.append((image_base + rva, image_base + rva + length))
@@ -720,7 +723,7 @@ native_crt_init_timeout = 30000000
 
 This allowlist does not load optional modules. The collector and actual imports determine which modules exist.
 
-- [ ] **Step 4: Implement native API observers without running a Python substitute**
+- [x] **Step 4: Implement native API observers without running a Python substitute**
 
 Attach typed metadata to wrappers in the existing `winsdkapi` decorator immediately before returning `wrapper`:
 
@@ -782,7 +785,7 @@ def observe_native_api(self, address, api_key, prototype_hook):
         token = object()
         self._native_return_frames[token] = {
             'return_address': return_address, 'stack': entry_stack, 'thread': thread_id,
-            'address': address, 'params': params, 'fcall': fcall, 'onexit': onexit,
+            'address': next_address, 'params': params, 'fcall': fcall, 'onexit': onexit,
         }
         if return_address not in self._native_return_hooks:
             self._native_return_hooks[return_address] = self.ql.hook_address(
@@ -833,6 +836,25 @@ Wrap the existing `QlOsWindows.run` emulation try/except in `with self.native_ap
 
 Allocated replacement pointer arguments are owned by the emulated process heap; do not free them before guest code or observers can use them. Preserve an explicit caller's return-value override without executing or popping a Python hook frame. The separate entry-argument test observes 7 becoming 9 and a native result of 10; the explicit EXIT-override test observes a native result of 8 before replacing it with 99.
 
+Approved execution correction (2026-09-10): an ENTER override may redirect the native PC. Preserve the shared hook contract by storing `next_address` in the return frame and passing that effective address to EXIT. The original draft stored the original address, contrary to its observer-compatibility requirement. The user approved correcting both the snippet and implementation after independent review. Add this regression to `NativeCrtPolicyTests`:
+
+```python
+def test_redirected_enter_passes_effective_address_to_exit(self):
+    ql = make_test_ql(self, native=True)
+    entry, returned = self.stage_function(ql)
+    alternate = entry + 0x40
+    ql.mem.write(alternate, bytes.fromhex('00080011c0035fd6'))
+    observed = []
+    ql.os.set_api('SetErrorMode', lambda ql, address, params: (alternate, params), QL_INTERCEPT.ENTER)
+    def exited(ql, address, params, result):
+        observed.append((address, result))
+    ql.os.set_api('SetErrorMode', exited, QL_INTERCEPT.EXIT)
+    with ql.os.native_api_observer_scope():
+        ql.emu_start(entry, returned + 4)
+    self.assertEqual(observed, [(alternate, 9)])
+    self.assertEqual(ql.arch.regs.w0, 9)
+```
+
 This is not a general exception unwinder or thread tracer. Keep it restricted to the already modeled scalar/pointer prototype machinery. One hook per return address processes matching frames in LIFO order, including same-SP tail-call returns. Add this focused record-order test; its synthetic observations are not application acceptance:
 
 ```python
@@ -854,7 +876,7 @@ def test_return_observers_match_stack_and_use_lifo_order(self):
             self.assertEqual(events, ['inner', 'outer'] if same_stack else ['inner'])
 ```
 
-- [ ] **Step 5: Run GREEN and default-dispatch regressions immediately**
+- [x] **Step 5: Run GREEN and default-dispatch regressions immediately**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -868,7 +890,7 @@ try {
 
 Run the focused policy tests after the first substantive implementation edit as well; if Step 3 needs the observer method to typecheck, add the method in the same edit rather than leaving an unimplemented stub. Default policy, required Windows API errors, named and ordinal overrides, and ownership checks are mandatory gates.
 
-- [ ] **Step 6: Review and commit native dispatch**
+- [x] **Step 6: Review and commit native dispatch**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -880,11 +902,11 @@ No other DLL is eligible and no unknown-API permissiveness change is part of thi
 
 ### Task 4: Preserve Last Error and Validate Native CRT Initialization
 
-**Files:** Modify [errhandlingapi.py](../../../Qiling/qiling/os/windows/dlls/kernel32/errhandlingapi.py), [Windows state](../../../Qiling/qiling/os/windows/windows.py), and [DLL initialization](../../../Qiling/qiling/loader/pe.py). Extend the dynamic tests and replace the real-UCRT-failure assumption in [existing tests](../../../Qiling/tests/test_windows_arm64.py).
+**Files:** Modify [errhandlingapi.py](../../../Qiling/qiling/os/windows/dlls/kernel32/errhandlingapi.py), [Windows state](../../../Qiling/qiling/os/windows/windows.py), [TEB initialization](../../../Qiling/qiling/os/windows/thread.py), and [DLL initialization](../../../Qiling/qiling/loader/pe.py). Extend the dynamic tests and replace the real-UCRT-failure assumption in [existing tests](../../../Qiling/tests/test_windows_arm64.py).
 
 **Interfaces:** `hook_RestoreLastError(ql, address, params)` consumes `dwErrCode: DWORD` and returns None. In opted-in ARM64 mode, `QlOsWindows.last_error` reads/writes the current thread's `make_teb(64).LastError` field; other modes keep existing storage semantics. `native_crt_initializations` records each applicable opted-in CRT DllMain as `{module, entry, return_address, result, completed}` with an optional `error`. These records are per process, not cache fields. `call_dll_entrypoint` keeps its public signature and full context-restoration contract.
 
-- [ ] **Step 1: Add last-error and real native DllMain tests**
+- [x] **Step 1: Add last-error and real native DllMain tests**
 
 Import `errhandlingapi`, `make_teb`, and `QlErrorSyscallError` into the dynamic test module, plus `QLWinSingleTest` from `test_pe` for the externally bounded timeout case. Add:
 
@@ -965,7 +987,7 @@ class NativeCrtInitializationTests(unittest.TestCase):
 
 The timeout case executes a real self-branch, bounded by native and external limits. The false-low-word case verifies BOOL is read from W0, not a nonzero upper half of X0. The default-policy control confirms a false-returning synthetic initializer retains existing non-opted-in behavior.
 
-- [ ] **Step 2: Run focused RED**
+- [x] **Step 2: Run focused RED**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -975,7 +997,7 @@ finally { Pop-Location }
 
 Expected: missing RestoreLastError and completion records, and false-return/stop cases not rejected. The timeout case is externally bounded to five seconds even before production passes its timeout argument. RED may report the child-process timeout; GREEN must instead observe the contextual DllMain error from the 10,000-microsecond native limit. A harness timeout never passes.
 
-- [ ] **Step 3: Implement the shared error hook and mode-scoped TEB coherence**
+- [x] **Step 3: Implement the shared error hook and mode-scoped TEB coherence**
 
 Add the RestoreLastError hook next to SetLastError, reusing its semantics:
 
@@ -1011,7 +1033,33 @@ def last_error(self, value):
 
 Retain zero initialization. In the ARM64 branch of `Process.init_teb`, capture `pending_last_error = self.ql.os.last_error` before calling the main thread's `init_teb`, then assign `self.ql.os.last_error = pending_last_error` after the TEB address is installed, only when native policy is enabled. This copies a pre-TEB assignment into the first thread without changing static/x64 storage policy or the struct layout. New threads retain their own zero-initialized TEB error field; do not copy another thread's last error into them.
 
-- [ ] **Step 4: Check opted-in CRT completion before restoring caller registers**
+Approved execution correction (2026-09-10): heap allocation does not guarantee zero-filled reused memory. The user approved adding the owning ARM64 `QlWindowsThread.init_teb` surface to this task and explicitly assigning `teb_obj.LastError = 0` before exposing the new thread TEB. This does not change scheduling or zero unrelated thread fields. The main-thread pending-error replay above still runs after that initialization. Add this focused regression with `QlWindowsThread` imported from `qiling.os.windows.thread`:
+
+```python
+def test_new_thread_last_error_is_zero_in_reused_memory(self):
+    ql = make_test_ql(self, native=True)
+    parent = ql.os.thread_manager.cur_thread
+    ql.os.last_error = 123
+    allocation = ql.os.heap.alloc(0x2010)
+    ql.mem.write(allocation, b'\xA5' * 0x2010)
+    ql.os.heap.free(allocation)
+    recycled = ql.os.heap.alloc(0x2010)
+    self.assertEqual(recycled, allocation)
+    address = ql.mem.align_up(recycled, 16)
+    error_address = address + make_teb(64).LastError.offset
+    self.assertEqual(ql.mem.read_ptr(error_address, 4), 0xA5A5A5A5)
+    child = QlWindowsThread(ql)
+    child.init_teb(address, ql.arch.regs.sp, ql.arch.regs.sp - 0x1000, parent.peb_address)
+    self.assertEqual(ql.mem.read_ptr(error_address, 4), 0)
+    try:
+        ql.os.thread_manager.cur_thread = child
+        self.assertEqual(ql.os.last_error, 0)
+    finally:
+        ql.os.thread_manager.cur_thread = parent
+    self.assertEqual(ql.os.last_error, 123)
+```
+
+- [x] **Step 4: Check opted-in CRT completion before restoring caller registers**
 
 In `call_dll_entrypoint`, retain the existing applicability checks, system-DLL policy, arguments, and full CPU-context save. For an opted-in CRT only, append a completion record and run with the configured timeout. Move `fcall.call_native` inside the existing try so a staging failure also restores context. The new decision block is:
 
@@ -1069,7 +1117,7 @@ with tempfile.TemporaryDirectory() as rootfs:
 
 The test still verifies required ARM64 failure diagnostics, but no longer requires a particular real DLL to remain broken. Do not remove the existing full-context tests.
 
-- [ ] **Step 5: Immediately run GREEN and existing context/state regressions**
+- [x] **Step 5: Immediately run GREEN and existing context/state regressions**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1083,12 +1131,12 @@ try {
 
 Run the last-error tests immediately after their own implementation edit before continuing to the initialization edit; keep both sub-slices under this reviewable contract task. Re-run all tests above before the task commit.
 
-- [ ] **Step 6: Review and commit the required-service slice**
+- [x] **Step 6: Review and commit the required-service slice**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
-git -C (Join-Path $workspace 'Qiling') add -- qiling/loader/pe.py qiling/os/windows/windows.py qiling/os/windows/dlls/kernel32/errhandlingapi.py tests/test_windows_arm64.py tests/test_windows_arm64_dynamic_crt.py
-git -C (Join-Path $workspace 'Qiling') commit --only -m 'feat(windows): validate native CRT initialization and last error' -- qiling/loader/pe.py qiling/os/windows/windows.py qiling/os/windows/dlls/kernel32/errhandlingapi.py tests/test_windows_arm64.py tests/test_windows_arm64_dynamic_crt.py
+git -C (Join-Path $workspace 'Qiling') add -- qiling/loader/pe.py qiling/os/windows/windows.py qiling/os/windows/thread.py qiling/os/windows/dlls/kernel32/errhandlingapi.py tests/test_windows_arm64.py tests/test_windows_arm64_dynamic_crt.py
+git -C (Join-Path $workspace 'Qiling') commit --only -m 'feat(windows): validate native CRT initialization and last error' -- qiling/loader/pe.py qiling/os/windows/windows.py qiling/os/windows/thread.py qiling/os/windows/dlls/kernel32/errhandlingapi.py tests/test_windows_arm64.py tests/test_windows_arm64_dynamic_crt.py
 ```
 
 This task fixes the known service gap, not every possible native CRT dependency. New real-workload failures must enter the bounded diagnostic gate in Task 8 rather than being hidden by return-value stubs.
@@ -1099,7 +1147,7 @@ This task fixes the known service gap, not every possible native CRT dependency.
 
 **Interfaces:** Add `crt_api_set_host(dll_name: str) -> Optional[str]` in the existing PE module. It returns `ucrtbase.dll` only for `api-ms-win-crt-*` names. Extend the collector's existing `resolve_api_set_dependency(symbols, index, cache, architecture, *, api_set_name='') -> str` with that optional keyword, preserving existing callers. ARM64 direct imports and required forwarders use the same host rule; normal core API-set and x86/x64 behavior remain unchanged. Every requested export must resolve, including required forwarders.
 
-- [ ] **Step 1: Add collector and runtime binding tests**
+- [x] **Step 1: Add collector and runtime binding tests**
 
 Load the existing collector through the existing test module:
 
@@ -1184,7 +1232,7 @@ def test_crt_forwarder_resolves_to_hooked_os_owner(self):
     self.assertEqual(ql.arch.regs.w0, 0)
 ```
 
-- [ ] **Step 2: Run focused RED**
+- [x] **Step 2: Run focused RED**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1194,7 +1242,7 @@ finally { Pop-Location }
 
 Expected: the host helper/keyword is absent and direct UCRT imports cannot resolve from the core preloads alone.
 
-- [ ] **Step 3: Add the shared host rule and propagate contract names**
+- [x] **Step 3: Add the shared host rule and propagate contract names**
 
 Add the helper near the PE module's existing preload constants and import it in the collector:
 
@@ -1211,6 +1259,64 @@ candidates = (host,) if host is not None else API_SET_SEARCH_ORDER
 ```
 
 Iterate `candidates`, preserving recursive export/forwarder checks and failure behavior. Pass the original contract name through all three callers in `collect_arm64_specs`: required forwarder target, main sample import, and dependency import. These are the exact argument additions:
+
+Approved execution correction (2026-09-10): the existing candidate validator rejected nested API-set forwarders while the runtime resolves them. The user approved making required nested ARM64 contract validation match the runtime, with missing-export and cycle tests. Reuse a local candidate-selection helper in `resolve_api_set_dependency` for its top-level and nested contract search:
+
+```python
+def api_set_candidates(contract_name):
+    host = crt_api_set_host(contract_name) if architecture == 'arm64' else None
+    return (host,) if host is not None else API_SET_SEARCH_ORDER
+```
+
+Replace the nested `if target_name.startswith('api-ms-win-'): return False` branch with the following, preserving the inherited `next_visited` set across every hop rather than restarting at a nested `resolve_api_set_dependency` call:
+
+```python
+if target_name.startswith('api-ms-win-'):
+    if architecture != 'arm64':
+        return False
+    for target_candidate in api_set_candidates(target_name):
+        try:
+            if candidate_supports_symbol(target_candidate, target_symbol, next_visited):
+                return True
+        except FileNotFoundError:
+            continue
+    return False
+```
+
+Use `candidates = api_set_candidates(api_set_name)` in the existing outer loop. Keep architecture errors visible and missing required symbols rejected; a nested core contract may skip a missing candidate but cannot manufacture an export. Add these focused methods to `UcrtApiSetTests`:
+
+```python
+def test_collector_follows_required_nested_api_set_forwarders(self):
+    names = (*pe_loader.ARM64_NATIVE_VIEW_PRELOADS, 'ucrtbase.dll')
+    index = {name: Path(name) for name in names}
+    for contract, owner in (('api-ms-win-core-probe-l1-1-0', 'kernelbase.dll'),
+                            ('api-ms-win-crt-runtime-l1-1-0', 'ucrtbase.dll')):
+        with self.subTest(contract=contract):
+            metadata = {Path(name): {'exports': {}} for name in names}
+            metadata[Path('ucrtbase.dll')]['exports']['probe'] = contract + '.RealProbe'
+            metadata[Path(owner)]['exports']['RealProbe'] = None
+            with mock.patch.object(collector, 'inspect_cached', side_effect=lambda path, architecture, cache: metadata[path]):
+                self.assertEqual(collector.resolve_api_set_dependency(
+                    ['probe'], index, {}, 'arm64', api_set_name='api-ms-win-crt-stdio-l1-1-0.dll'),
+                    'ucrtbase.dll')
+
+def test_collector_rejects_missing_and_cyclic_nested_contract_targets(self):
+    names = (*pe_loader.ARM64_NATIVE_VIEW_PRELOADS, 'ucrtbase.dll')
+    index = {name: Path(name) for name in names}
+    for cyclic in (False, True):
+        with self.subTest(cyclic=cyclic):
+            metadata = {Path(name): {'exports': {}} for name in names}
+            exports = metadata[Path('ucrtbase.dll')]['exports']
+            exports['probe'] = 'api-ms-win-crt-runtime-l1-1-0.RealProbe'
+            if cyclic:
+                exports['RealProbe'] = 'api-ms-win-crt-stdio-l1-1-0.probe'
+            with mock.patch.object(collector, 'inspect_cached', side_effect=lambda path, architecture, cache: metadata[path]):
+                with self.assertRaises(FileNotFoundError):
+                    collector.resolve_api_set_dependency(
+                        ['probe'], index, {}, 'arm64', api_set_name='api-ms-win-crt-stdio-l1-1-0.dll')
+```
+
+Run the new success test RED before implementation, then both new tests and `UcrtApiSetTests` GREEN after the correction. Run `WindowsCollectorTests` once to cover existing candidate fallback and forwarder-cycle behavior. No unrelated API-set schema expansion is part of this correction.
 
 ```python
 target_name = resolve_api_set_dependency(
@@ -1244,7 +1350,7 @@ if crt_host is not None:
 
 The resolver loads UCRT if needed; do not add UCRT to unconditional ARM64 preloads. If an export forwards into a core OS image, keep that actual target address and image ownership. No alias DLL, Python CRT redirection, or manufactured function pointer is allowed.
 
-- [ ] **Step 4: Run GREEN and existing closure/forwarder tests**
+- [x] **Step 4: Run GREEN and existing closure/forwarder tests**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1258,7 +1364,7 @@ try {
 
 Run the matching focused test after each collector or loader implementation edit. Require unchanged static closure, retained missing-export/cycle diagnostics, and no x64 default policy change.
 
-- [ ] **Step 5: Commit the binding contract**
+- [x] **Step 5: Commit the binding contract**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -1272,7 +1378,7 @@ git -C (Join-Path $workspace 'Qiling') commit --only -m 'feat(windows): resolve 
 
 **Interfaces:** Add optional `dll_overrides: Optional[Mapping[str, Path]] = None` to `collect_arm64_specs`, `resolve_source_files`, and `collect_windows_files`; propagate it without changing existing positional arguments. The CLI adds repeatable `--dll-override NAME PATH` pairs. Overrides replace source-index entries, not source files; destination names stay canonical and collection still follows actual imports. `verify_manifest` continues to rebuild closure from installed files without original source paths or overrides. The new PowerShell wrapper accepts `-System32`, `-Registry`, `-Ucrt`, `-VcRuntimeDirectory`, `-Sample`, `-Rootfs`, `-VerifyOnly`, and `-Overwrite`. It selects no backend and runs the existing collector with the current verified local interpreter environment.
 
-- [ ] **Step 1: Add override and isolation tests**
+- [x] **Step 1: Add override and isolation tests**
 
 Use the existing collector source helper to create synthetic file-collection fixtures. These are collector unit tests, not evidence that a real PE executes.
 
@@ -1336,7 +1442,7 @@ class DynamicFixtureTests(unittest.TestCase):
 
 The wrong-machine case alters only a temporary negative-test copy; it is never an acceptance input. Existing missing-DLL and missing-hive tests remain required.
 
-- [ ] **Step 2: Run collector RED, then implement indexed overrides**
+- [x] **Step 2: Run collector RED, then implement indexed overrides**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1379,7 +1485,7 @@ Keep all subsequent PE inspection, architecture validation, required export trav
 
 Immediately re-run `DynamicFixtureTests` and `WindowsCollectorTests`. Expected: GREEN, with the original source hash unchanged, the override recorded as the actual source, no unused runtime file collected, and source-independent verification still working.
 
-- [ ] **Step 3: Add setup-wrapper contract tests before its implementation**
+- [x] **Step 3: Add setup-wrapper contract tests before its implementation**
 
 Add `DynamicSetupTests` in the same dynamic test module. This class requires Task 2's built MD sample and the retained signed UCRT; missing prerequisites are explicit test setup errors in this required selection, not skips. Its command helper uses `subprocess.run(..., check=False, capture_output=True, text=True, timeout=120)`:
 
@@ -1433,7 +1539,7 @@ finally { Pop-Location }
 
 Do not run a guessed script against the static fixture: the negative test requires the new script's early destination guard before any copy.
 
-- [ ] **Step 4: Implement the bounded setup wrapper**
+- [x] **Step 4: Implement the bounded setup wrapper**
 
 Use this wrapper structure. Default source directories may reuse the static fixture's files, but outputs must never overlap it. Preserve process environment and do not build, install packages, change CPU models, or emulate the guest in this script.
 
@@ -1558,6 +1664,8 @@ Write-Output "Verified Windows ARM64 /MD fixture: $root"
 
 Canonical names are supplied to the collector even when an override's input filename differs. All consumed files retain `source`, `version`, `machine`, and `sha256` in its existing manifest. Optional redist files are candidates, not preload requirements. Known registry provenance is preserved only on a matching hash; never label the copied empty HARDWARE hive as native populated hardware. The generic copy-origin label is a fallback for unannotated sources. Do not print hive contents or certificate details beyond the required validation result.
 
+User-resolved review boundary (2026-09-10): preserve provenance annotations during collection, but verify-only is source-independent file/hash, runtime-pin, and closure verification. It does not independently recertify or authenticate origin annotations in `required_hives`. Do not introduce an additional trusted provenance store or reject edited origin labels as part of this milestone. This distinction is intentional, not a claim that hashes prove acquisition provenance.
+
 The final structured manifest and signature checks run after both setup and verify-only. All existing output ancestors must be real directories, not reparse points, before writes. Add this wrong-contract verification test to `DynamicSetupTests`:
 
 ```python
@@ -1591,7 +1699,7 @@ def test_junction_cannot_alias_the_static_fixture(self):
 
 The junction test removes only the junction with `os.rmdir`, never its target; it does not require symbolic-link elevation. Missing test prerequisites are failures, not a reason to run an elevated command.
 
-- [ ] **Step 5: Run wrapper GREEN and prepare the actual MD fixture**
+- [x] **Step 5: Run wrapper GREEN and prepare the actual MD fixture**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1608,7 +1716,7 @@ git -C (Join-Path $workspace 'Qiling/examples/rootfs') check-ignore arm64_window
 
 Run focused wrapper tests immediately after its creation, before the real setup calls. If the final ignore check fails, add only the `arm64_windows_md/` exclusion to the nested rootfs repository's local exclude file; do not track Microsoft binaries, hives, or caches or advance the pinned rootfs revision. Record the resulting actual dependency filenames, hashes, versions, and CRT entry-point applicability in the execution ledger without exposing registry contents. Fixture verification is not runtime acceptance.
 
-- [ ] **Step 6: Commit collector/tests and setup wrapper in their owning repositories**
+- [x] **Step 6: Commit collector/tests and setup wrapper in their owning repositories**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -1627,7 +1735,9 @@ Keep the new Qiling gitlink change pending until the final verified integration 
 
 **Interfaces:** Keep `hook_IsProcessorFeaturePresent(ql, address, params)` unchanged. For the actual Unicorn ARM64_A72 model, Windows feature identifiers 34 (LSE atomics) and 45 (RCpc loads) return zero. Other architectures/models retain current behavior. This does not claim a complete feature table or enable unavailable instructions.
 
-- [ ] **Step 1: Add the model-specific RED test**
+- [x] **Step 1: Add the model-specific RED test**
+
+Execution note: original-hook probes demonstrated the two overclaims, but the initial implementer did not establish strict failing-test-first chronology. The later direct-script discovery correction captured its own intended RED/GREEN. Current direct and module A72 tests pass; neither record is relabeled as earlier test-first evidence.
 
 Import `ARM64_CPU_MODEL` from `qiling.arch.models` and `processthreadsapi` from `qiling.os.windows.dlls.kernel32` into the dynamic test module:
 
@@ -1658,7 +1768,7 @@ finally { Pop-Location }
 
 Expected: the first test gets one instead of zero. The default-model assertion verifies the same actual backend model that qltool will use; `ql.arch.cpu is None` is not CPU identity evidence.
 
-- [ ] **Step 2: Add the bounded correction**
+- [x] **Step 2: Add the bounded correction**
 
 Add these SDK constants alongside the existing PF constants in the shared Windows constants module (confirmed in SDK 10.0.26100.0):
 
@@ -1679,7 +1789,7 @@ if (ql.arch.type == QL_ARCH.ARM64
 
 Use the module's existing QL_ARCH/constants import conventions. Keep the shared-data ProcessorFeatures bits for these identifiers clear; the current zero-initialized page already meets that constraint. Do not claim this change fixes the newer UCRT's unconditional LDAPR path or introduce a MAX fallback.
 
-- [ ] **Step 3: Run GREEN and commit this correction**
+- [x] **Step 3: Run GREEN and commit this correction**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1700,7 +1810,123 @@ The x64 control preserves existing behavior; it is not a statement that querying
 
 **Interfaces:** Extend `_stage_windows_arm64_cache_rootfs(temporary: Path, *, source_sample: Optional[Path] = None, source_rootfs: Optional[Path] = None)` with the current environment-based static defaults unchanged. Add `run_dynamic_case(sample: Path, rootfs: Path, dll_paths, *, libcache: bool) -> dict` in the dynamic test module. It returns serializable native-execution, initialization, exit, CPU, and cache observations. Reuse `QLWinSingleTest` to isolate actual emulator runs and enforce an external timeout. Normal, cold, and warm runs use the same profile and assertions.
 
-- [ ] **Step 1: Add the real execution observer and acceptance tests**
+### Approved Task 8 Blocker Correction: Shared AArch64 CRT Ranges
+
+The first actual MD run reached UCRT DllMain at loaded RVA0x186a0, then failed dispatching `_initialize_onexit_table` at RVA0xc37e0. The pinned file's code map is type0 at0xb000..0xbc224, type1 at0xbd000..0x172150, and type2 at0x1000..0xab40 and0x173000..0x1730d6. The disputed export is AArch64 code in type1, not an absent Win32 service; replacing it with a Python CRT hook would violate native execution. Microsoft documents that ARM64EC's calling convention maps directly to ARM64, and Arm64X default views share compatible code with native ARM64 processes.
+
+User approved correcting `Process.register_native_crt_image` to include types0 and1 only within already validated AA64 CRT default images. Keep type2 excluded, wrong guest-image machines rejected, and no alternate-view transformation or x64 transition/emulator helper support. This is not general ARM64EC guest support. The Task3 example condition above now reflects this correction. No new Python `_initialize_onexit_table` hook is authorized.
+
+**Files for this blocker:** existing `Qiling/qiling/loader/pe.py` and `Qiling/tests/test_windows_arm64_dynamic_crt.py` only; preserve pending acceptance/staging changes.
+
+Add this focused synthetic registration test to `NativeCrtPolicyTests`:
+
+```python
+def test_native_default_view_accepts_shared_aarch64_but_not_x64_ranges(self):
+    for kind, eligible in ((0, True), (1, True), (2, False)):
+        with self.subTest(kind=kind):
+            ql = make_test_ql(self, native=True)
+            image, pointer = ChpeVersionTests.make_image(1)
+            base = image.OPTIONAL_HEADER.ImageBase
+            image.FILE_HEADER = SimpleNamespace(Machine=0xAA64)
+            image.OPTIONAL_HEADER.Magic = 0x20B
+            image.OPTIONAL_HEADER.AddressOfEntryPoint = 0x1000
+            image.OPTIONAL_HEADER.DATA_DIRECTORY = [SimpleNamespace(VirtualAddress=0, Size=0) for index in range(16)]
+            image.OPTIONAL_HEADER.DATA_DIRECTORY[10] = SimpleNamespace(VirtualAddress=0x3000, Size=80)
+            image.DIRECTORY_ENTRY_LOAD_CONFIG = SimpleNamespace(struct=SimpleNamespace(CHPEMetadataPointer=pointer))
+            original_get_data = image.get_data
+            def get_data(rva, size):
+                return struct.pack('<II', 0x1000 | kind, 8)[:size] if rva == 0x3100 else original_get_data(rva, size)
+            image.get_data = get_data
+            ql.loader.images.append(Image(base, base + 0x5000, 'ucrtbase.dll'))
+            if eligible:
+                ql.loader.register_native_crt_image(image, base, 'ucrtbase.dll')
+                self.assertTrue(ql.loader.is_native_crt_address(base + 0x1000))
+            else:
+                with self.assertRaises(QlErrorArch):
+                    ql.loader.register_native_crt_image(image, base, 'ucrtbase.dll')
+                self.assertFalse(ql.loader.is_native_crt_address(base + 0x1000))
+```
+
+Add a pinned-file helper test reusing actual PE loading with dependency/initializer execution suppressed only for this unit test (not acceptance). Load `ucrtbase.dll` into an opted-in shellcode instance from a temporary canonical path; assert `_initialize_onexit_table` resolves to `base+0xc37e0`, is native-eligible, and its first instruction bytes are `e05010b4`. Allocate a zeroed three-pointer table, set X0 to its address and X30 to a mapped NOP return boundary, then run the real export on A72 with a bounded timeout. Require W0=0 and all three table pointers equal the actual process-encoded empty pointer value read from loaded UCRT at `base+0x1d8008`. No Python CRT substitute may be invoked. Keep all bytes unmodified and actual-validator registration active; this isolates the native policy, not full initialization.
+
+The synthetic type1 and real-helper eligibility checks must fail on the current type0-only implementation. Make the one-condition production correction, rerun those tests and `NativeCrtPolicyTests`, then retry the same uncached acceptance. If another real blocker appears, preserve the exact failure and stop for its own root-cause amendment; do not add speculative CRT hooks. Before accepting this blocker correction, obtain independent review of its exact code/test diff and ensure both source/behavior gates are satisfied. Commit only the reviewed loader correction and associated tests with an accurate scope; do not label the still-failing application accepted.
+
+Task 8 also exposed a Task 3 implementation gap: the installed profile included only `ucrtbase.dll`, although Task 3 explicitly requires the four-module CRT allowlist. Restore the exact three-line `[WINDOWS]` profile specified in Task 3; inherit other values through existing profile merging rather than copying the complete default profile. This enforces an existing requirement, not an expanded runtime policy. Add this conformance test to `NativeCrtPolicyTests` before the correction, importing `configparser`:
+
+```python
+def test_dynamic_profile_opts_in_all_supported_crt_modules(self):
+    path = Path(__file__).resolve().parents[1] / 'examples/profiles/windows_arm64_md.ql'
+    profile = configparser.ConfigParser()
+    self.assertEqual(profile.read(path), [str(path)])
+    self.assertEqual(profile.sections(), ['WINDOWS'])
+    self.assertEqual(QlOsWindows.parse_native_crt_modules(profile.get('WINDOWS', 'native_crt_modules')),
+                     frozenset(('ucrtbase.dll', 'vcruntime140.dll',
+                                'vcruntime140_1.dll', 'vcruntime140_threads.dll')))
+    self.assertEqual(profile.getint('WINDOWS', 'native_crt_init_timeout'), 30_000_000)
+```
+
+After focused RED/GREEN, rerun the same uncached gate, now requiring successful initialization records for both actual CRT dependencies. Keep optional CRT files unloaded unless the closure requires them. Include the profile correction in Task8's reviewed diff; do not skip the vcruntime initialization assertion.
+
+### Task 8 Blocker Correction B: Rebase Warm-Load PE Metadata
+
+Uncached and cold native MD acceptance now pass, including UCRT and VC runtime initialization; the warm run faults fetching raw IAT value0x1d5996. The observed UCRT `GetSystemTimeAsFileTime` IAT write is at preferred VA0x1801744d0 on warm load, while cached bytes are mapped at base0x180cb0000 and the guest reads actual VA0x180e244d0. Cold pefile metadata was relocated; the fresh warm `pefile.PE` metadata was not. This is an existing cache reconstruction defect within the approved five-field/cache-private-state contract, not a new runtime/ISA capability.
+
+**Files:** `Qiling/qiling/loader/pe.py` and the existing dynamic test module. Keep the cache shape and private `bytearray(cached.data)` unchanged. In the successful available-cache-address branch of `load_dll`, before export rebuilding, call the existing pefile relocation operation on the temporary PE object when its preferred base differs:
+
+```python
+if self.ql.mem.is_available(image_base, image_size):
+    if dll.OPTIONAL_HEADER.ImageBase != image_base:
+        dll.relocate_image(image_base)
+    import_symbols, import_table, cmdlines = self._populate_dll_exports(dll, dll_name, image_base, data)
+```
+
+The relocation above synchronizes fresh parsed import/load-config metadata with the restored address, as the existing cold path does. It must never be applied to the already-relocated cached payload: do not rebuild `data` from the relocated PE, mutate cached.data, write a new warm cache, or change the serialized format. Both architecture/native-view validation and actual per-load eligibility remain active. If pefile reparsing reveals an actual discrepancy, stop and report it rather than setting only ImageBase while leaving absolute pointers stale.
+
+Add this focused real-DLL cache regression using the installed dynamic closure and existing staging helper. It suppresses DllMain only to isolate loading/import fixups, not architecture validation, imports, exports, or cache behavior:
+
+```python
+class WarmCrtRelocationTests(unittest.TestCase):
+    def test_relocated_warm_iat_uses_restored_base_and_preserves_payload(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            sample, rootfs, paths = _stage_windows_arm64_cache_rootfs(
+                Path(temporary), source_sample=Path(os.environ['QL_WINDOWS_ARM64_MD_SAMPLE']),
+                source_rootfs=Path(os.environ['QL_WINDOWS_ARM64_MD_ROOTFS']))
+            ucrt_path = rootfs / 'Windows/System32/ucrtbase.dll'
+            image = pefile.PE(str(ucrt_path))
+            try:
+                preferred = image.OPTIONAL_HEADER.ImageBase
+                image_size = image.OPTIONAL_HEADER.SizeOfImage
+                imported = next(symbol for entry in image.DIRECTORY_ENTRY_IMPORT for symbol in entry.imports
+                                if symbol.name == b'GetSystemTimeAsFileTime')
+                slot_rva = imported.address - preferred
+            finally:
+                image.close()
+            cache_path = Path(QlPeCache.cache_filename(str(ucrt_path)))
+            cached_fingerprint = None
+            for label in ('cold', 'warm'):
+                with self.subTest(load=label):
+                    ql = make_test_ql(self, native=True, rootfs=rootfs, libcache=QlPeCache())
+                    ql.mem.map(preferred, ql.mem.align_up(image_size))
+                    marker = b'\x5A' * 8
+                    ql.mem.write(preferred + slot_rva, marker)
+                    with mock.patch.object(ql.loader, 'call_dll_entrypoint'):
+                        loaded = ql.loader.load_dll('ucrtbase.dll')
+                    self.assertNotEqual(loaded, preferred)
+                    targets = {table[b'GetSystemTimeAsFileTime'] for table in ql.loader.import_address_table.values()
+                               if b'GetSystemTimeAsFileTime' in table}
+                    self.assertTrue(targets)
+                    self.assertIn(ql.mem.read_ptr(loaded + slot_rva), targets)
+                    self.assertEqual(ql.mem.read(preferred + slot_rva, 8), marker)
+                    fingerprint = (cache_path.stat().st_mtime_ns, collector.hash_file(cache_path))
+                    if label == 'cold':
+                        cached_fingerprint = fingerprint
+                    else:
+                        self.assertEqual(fingerprint, cached_fingerprint)
+```
+
+Run this test RED on the actual warm IAT mismatch, make the metadata-only correction, immediately rerun GREEN, then run the full dynamic acceptance no-cache/cold/warm and existing static cached check. Include `WindowsPeCacheRegressionTests` to guard command-line descriptors/private buffers, and the x64 libcache case because this shared load branch serves x64 too. Task10 still performs the full two-backend selection. Independent amendment review must approve the proposed metadata/payload distinction before implementation; the final Task8 code review includes this correction and tests.
+
+- [x] **Step 1: Add the real execution observer and acceptance tests**
 
 Import `sys`, `ntpath`, `Counter`, `pipe`, `QlPeCache`, `map_symbol_rva`, and the two existing test helpers:
 
@@ -1868,7 +2094,7 @@ The pinned worker observation is grounded in static disassembly: `__stdio_common
 
 No observer changes arguments, returns, guest bytes, or stop conditions. Python profiling records calls and is restored even on failure. It starts before Qiling construction so constructor-time CRT substitution cannot escape the audit. Acceptance runs in child processes; it does not monkeypatch the loader, hooks, validator, or dispatcher.
 
-- [ ] **Step 2: Run RED, then make the additive staging change**
+- [x] **Step 2: Run RED, then make the additive staging change**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1885,7 +2111,7 @@ source_sample = source_sample if source_sample is not None else Path(os.environ[
 
 Keep all copy behavior, source timestamps, and return values unchanged. Immediately rerun the same uncached check. After that helper mismatch is fixed, any remaining failure is an actual workload blocker or a falsified observation point, not permission to weaken success criteria.
 
-- [ ] **Step 3: Complete no-cache, cold-cache, and warm-cache acceptance on Release**
+- [x] **Step 3: Complete no-cache, cold-cache, and warm-cache acceptance on Release**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1899,7 +2125,7 @@ try {
 
 Require all three modes to repeat successful native DllMain initialization. A cold save or warm cache hit is not an initialized runtime instance. Counts come from the actual staged closure and must match exactly, including no warm rewrites. Task 3's `test_cached_image_does_not_inherit_native_policy` loads the same cached image with opt-in enabled, disabled, and enabled again, proving cache bytes cannot enable dispatch in another instance.
 
-- [ ] **Step 4: Diagnose any remaining blocker at its owner, then repeat the same gate**
+- [x] **Step 4: Diagnose any remaining blocker at its owner, then repeat the same gate**
 
 This is an evidence-dependent gate, not a promise that RestoreLastError is the last missing service. Keep the first failing test and its complete exception chain. For a constructor-time failure, reproduce with the same profile and the real qltool debug trace; this command does not count as acceptance and its exit code alone is not proof of normal termination:
 
@@ -1919,7 +2145,7 @@ Specific controlling risks and discriminating checks:
 
 For each such blocker, add the exact minimal regression and correction to a reviewed plan amendment before continuing execution. This contingency has an explicit stopping condition; unknown implementations are not concealed as unspecified success stubs. Do not commit a claimed complete runtime task until the same acceptance command passes.
 
-- [ ] **Step 5: Commit verified acceptance coverage and any separately reviewed blocker fixes**
+- [x] **Step 5: Commit verified acceptance coverage and any separately reviewed blocker fixes**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -1935,7 +2161,7 @@ Production blocker fixes receive their own path-scoped commits named for the act
 
 **Interfaces:** Add seven labels: `Build/Windows ARM64 MD sample`, `Setup/Windows ARM64 MD rootfs`, `Verify/Windows ARM64 MD rootfs`, `Run/Windows ARM64 MD/Release`, `Run/Windows ARM64 MD/Debug`, `Test/Windows ARM64 MD/Release`, and `Test/Windows ARM64 MD/Debug`. Preserve every existing label, dependency, default group, and static input meaning. Normal runs use qltool's existing `--profile` option and its A72 default, verified by Task 7 against the actual backend; acceptance explicitly selects that same model. Debug selects the host backend, not `/MDd`.
 
-- [ ] **Step 1: Add workflow configuration and ordinary CLI tests**
+- [x] **Step 1: Add workflow configuration and ordinary CLI tests**
 
 ```python
 class DynamicWorkflowTests(unittest.TestCase):
@@ -1982,7 +2208,7 @@ finally { Pop-Location }
 
 The ordinary CLI test proves the usable command shares the profile; Task 8, not host CLI status alone, proves native computation and normal guest termination.
 
-- [ ] **Step 2: Append these process tasks without changing existing entries**
+- [x] **Step 2: Append these process tasks without changing existing entries**
 
 ```json
 [
@@ -2076,7 +2302,7 @@ The ordinary CLI test proves the usable command shares the profile; Task 8, not 
 
 These objects are appended to the existing tasks array, not installed as a replacement document. Keep formatting consistent with neighboring entries. No dynamic task becomes the default build, run, or test chain.
 
-- [ ] **Step 3: Run the focused workflow check, then document usage**
+- [x] **Step 3: Run the focused workflow check, then document usage**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -2117,7 +2343,7 @@ unwinding, or arbitrary Windows 11 DLL compatibility.
 
 Link the setup script and profile in the actual README once they exist. Document the exact required UCRT hash from Task 6, its Microsoft URL, rejection of mismatched downloads, and the local retained path. Do not distribute Microsoft binaries or hive contents. Add a concise API note: the profile is opt-in; explicit CALL overrides still replace APIs; ENTER/EXIT observers use declared prototypes and native return timing; unknown native prototypes can be observed with address hooks.
 
-- [ ] **Step 4: Commit workflows and their tests**
+- [x] **Step 4: Commit workflows and their tests**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -2136,7 +2362,7 @@ Check editor diagnostics for the touched task JSON and scripts. A parsed task gr
 
 **Interfaces:** Both backend configurations must pass the full new dynamic module, the full existing static Windows ARM64 selection, and the unchanged 28-case x64 selection. Preserve its exact two wchar skips. Record actual source import/backend paths, counts, and command exit statuses. The assessment only advances claims justified by these gates.
 
-- [ ] **Step 1: Run the required suites sequentially on Release and Debug**
+- [x] **Step 1: Run the required suites sequentially on Release and Debug**
 
 Use the shared input variables. The existing private x64 runner remains at `build/x64-parity/run_suite.py`; it discovers the original selection and records individual outcomes. If execution uses a new isolated workspace, bring over the existing runner/environment metadata and private fixture inputs without changing the runner's selection, then verify its workspace/import paths. Preserve the pre-run x64 summaries in the execution ledger before generating current results; do not erase previous acceptance logs.
 
@@ -2172,7 +2398,7 @@ try {
 
 Keep logs in a plan-owned ignored results directory and record their paths in the ledger. Tests must not be skipped for missing dynamic artifacts, wrong interpreter imports, absent backend DLLs, or an unfinished implementation. The external timeout is a failure boundary, not an accepted termination result. If a required gate fails, return to the narrow owning task and rerun that focused check before this final selection.
 
-- [ ] **Step 2: Verify fixture isolation and review the full scoped diff**
+- [x] **Step 2: Verify fixture isolation and review the full scoped diff**
 
 ```powershell
 & (Join-Path $workspace '.vscode/setup-windows-arm64-md.ps1') -VerifyOnly
@@ -2187,7 +2413,7 @@ git -C $workspace diff --submodule=log
 
 Compare static sample/manifest/DLL/hive hashes with the execution-start snapshot; ensure the dynamic setup never changed those files. Caches and private registry overlays must have distinct directories. Confirm the existing five-field cache shape and no serialized eligibility state. If execution exposed a justified Unicorn defect, its separate reduced test and review must be included; otherwise Unicorn remains unchanged. Check diagnostics in all touched source and configuration files. Request the execution skill's required final code review only after these gates pass.
 
-- [ ] **Step 3: Update only current, evidence-supported parity claims**
+- [x] **Step 3: Update only current, evidence-supported parity claims**
 
 Update the audited date/source revisions, executive summary, relevant matrix rows, current limitations, and test references. Retain separate x64/ARM64 status columns. Replace the blanket ARM64 dynamic-CRT-failing statement only after Step 1 passes. Use this bounded assessment wording:
 
@@ -2204,7 +2430,7 @@ For the broad dynamic-CRT capability row, use **Partial** for ARM64 with the C `
 
 Do not add acquisition history, registry provenance, export commands, setup walkthroughs, or archived failure comparisons to this assessment. Such details belong in README/private manifests/ledger. New test counts do not imply equal workload breadth between architectures.
 
-- [ ] **Step 4: Commit integration, then completion documentation separately**
+- [x] **Step 4: Commit integration, then completion documentation separately**
 
 ```powershell
 git -C $workspace diff --check
@@ -2218,7 +2444,7 @@ git -C (Join-Path $workspace 'Qiling') status --short --branch
 
 Mark only completed steps, include actual verification counts and accepted review results, and retain any accurately described limitation. Check every command's exit status; a documentation commit failure does not become implicit success. No push, branch switch, unrelated cleanup, or removal of another task's ledger. After all required reviews, remove only this plan's temporary execution scratch artifacts under the execution skill's procedure; preserve committed documents and acceptance logs.
 
-## Plan Coverage and Handoff
+## Plan Coverage and Completion
 
 | Approved requirement | Implementing task/gate |
 | --- | --- |
@@ -2235,6 +2461,22 @@ Mark only completed steps, include actual verification counts and accepted revie
 | Full static ARM64 and exact existing x64 outcome preservation on both backends | Task 10 mandatory selections and fixture hash checks. |
 | Current-only, bounded feature-parity assessment and explicit documentation commits | Task 10 and the writing-phase commit below. |
 
-All steps are intentionally unchecked before execution. This document is a plan, not evidence that the dynamic workload already passes. Known uncertainty is isolated to Task 8's real-runtime gate; any additional blocker requires an exact regression and reviewed amendment before implementation beyond the stated task contracts.
+All ten tasks and 49 steps are complete. Each task received an independent spec-compliance and code-quality review; corrective reviews and user-approved contract clarifications are recorded with their tasks above. The initial parser and CPU-feature implementers did not establish strict test-first chronology; their retrospective evidence is explicitly identified rather than presented as pre-implementation RED.
 
-Writing-phase completion requires an inline spec-coverage/interface review, placeholder scan, code-block syntax validation, and a documentation-only commit of this plan plus the written-spec approval status. Do not start implementation or create a branch/worktree as part of finishing this plan. Offer Subagent-Driven or Inline Execution and wait for the user's choice.
+## Execution Results
+
+The user selected Subagent-Driven Development and explicitly authorized in-place work on `master`. Parent integration commit `6764cfd` records Qiling `45e1246f9a8a527c8d3fe45291434381dfdfcc59`; Unicorn remains at `7c5db94191defc1e04a4f66f4eb1220903cba837`, unchanged. Nothing was pushed.
+
+| Required gate | Release | Debug |
+| --- | --- | --- |
+| Dynamic CRT module, including uncached and cold/warm native acceptance | 50 passed | 50 passed |
+| Existing Windows ARM64 selection, including real static `/MT` acceptance | 115 passed | 115 passed |
+| Original x64 selection | 26 passed, 2 existing wchar skips | 26 passed, 2 existing wchar skips |
+
+All selections completed with zero failures, errors, timeouts, new skips, or expected-failure substitutions. Both actual local source imports and backend DLL paths were verified. Native acceptance proves UCRT formatting instructions and format-string reads, formatter return14, main return0, observed ExitProcess0, successful required UCRT/VC initialization, and no Python CRT substitution. Five DLL cache entries are created cold and restored warm without rewriting payloads.
+
+All 3,227 static snapshot file hashes remained unchanged; 34 x64 DLLs and all six recorded native-registry hive hashes also matched. Dynamic and static fixture verification passed. Installed-file verification is not independent authentication of provenance annotations, as clarified in Task6.
+
+Detailed logs and the corrected aggregate summary remain in the ignored local `build/windows-arm64-md-acceptance` directory, with per-backend dynamic/static/x64 logs and preserved pre-run baselines. The current user-facing assessment is [docs/windows-x64-arm64-support-matrix.md](../../windows-x64-arm64-support-matrix.md). Complete C `/MD` acceptance does not imply broad C++, full ARM64 unwinding, ARM64EC guest, alternate-view, or arbitrary Windows application compatibility.
+
+This completion record receives its own documentation commit, separate from runtime/integration commits. Broad final whole-change review is the remaining SDD finishing gate; task execution must not be redispatched after a context resume.

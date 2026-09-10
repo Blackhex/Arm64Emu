@@ -2,7 +2,7 @@
 
 Date: 2026-09-10
 
-Status: Written specification approved; implementation planning requested by the user.
+Status: Implemented and verified on Release and Debug; per-task reviews complete, broad final review pending.
 
 ## Goal
 
@@ -274,10 +274,13 @@ Hello World justifies bounded dynamic-CRT support, not general C++ or exception
 parity. Document tested runtime-version and CPU limits without claiming that
 every Windows 11 DLL is ARMv8.0-compatible.
 
-This is the approved design written for review, not an implementation-complete
-record. Written-spec approval precedes the implementation plan. Design and
-plan documentation must receive their own scoped commits; do not discard them
-or leave their intended commits implicit in a runtime-only commit step.
+The approved design has been implemented for the bounded native C workload.
+The [completed implementation plan](../plans/2026-09-10-windows-arm64-dynamic-crt.md)
+records the reviewed corrections and verification results: on each backend,
+50 dynamic tests and 115 existing Windows ARM64 tests pass, and the original
+x64 selection retains 26 passes with two existing wchar skips. Broad final
+whole-change review remains the last finishing gate. Design and completion
+documentation receive a scoped commit separate from runtime integration.
 
 ## Relevant Sources
 
