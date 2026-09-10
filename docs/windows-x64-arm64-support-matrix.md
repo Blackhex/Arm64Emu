@@ -122,8 +122,10 @@ The two skipped tests are `StructTestWindows.test_wchar` and
    respective output and abnormal-exit assertions. The caught C++ exception and
    software SEH tests also pass.
 - The x64 Hello World, command-line, and custom API cases pass while logging a
-   tolerated `msvcrt.dll` initialization bailout. Return-from-main cases tolerate
-   `mscoree.dll` and `ucrtbase.dll` initialization bailouts.
+   tolerated `msvcrt.dll` initialization bailout. The DLL cache test passes while
+   logging `mscoree.dll`, `msvcrt.dll`, and `ucrtbase.dll` initialization bailouts.
+   Return-from-main cases tolerate `mscoree.dll` and `ucrtbase.dll` initialization
+   bailouts.
 - The driver test passes its driver-object/IOCTL assertions while logging
    initialization bailouts for `mscoree.dll`, `ucrtbase.dll`, `symcryptk.dll`, and
    `ntoskrnl.exe`. It does not demonstrate a fully initialized Windows kernel.
@@ -152,7 +154,7 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | Required import diagnostics | **Partial** | **Implemented** | Existing more-permissive loader behavior remains. | Missing DLLs, names, ordinals, and unresolved required forwarders produce contextual errors. | Intentional behavior difference, not an x64 compatibility guarantee. |
 | Forwarded imports and API sets | **Partial** | **Partial** | Existing loader implementation. | Required-forwarder resolution, ordinals, API-set targets, missing targets, and cycles tested. | API-set handling is a supported heuristic, not a complete Windows loader schema implementation. |
 | DLL cache | **Implemented** | **Implemented** | Cache metadata, custom validator invocation, cold/warm command-line values, and per-process pointer reconstruction are verified. | Cold/warm execution verified with real payloads, per-process state, and exact cache-operation counts. | Verified for the exercised cache contract and workloads, not arbitrary DLL compatibility. |
-| Required DLL initialization error handling | **Partial** | **Implemented** | Observed bailouts in six otherwise-passing cases, including Hello World and the driver sample. | Failures in required ARM64 initialization are surfaced. | Status rates error handling, not successful initialization of every DLL; shared system-DLL policies still apply. |
+| Required DLL initialization error handling | **Partial** | **Implemented** | Observed bailouts in seven otherwise-passing cases, including Hello World, the DLL cache test, and the driver sample. | Failures in required ARM64 initialization are surfaced. | Status rates error handling, not successful initialization of every DLL; shared system-DLL policies still apply. |
 | Main module filename | **Implemented** | **Implemented** | Loader-owned guest path, separate from host source path. | Same path contract, including a sample built outside rootfs; A/W behavior tested. | Shared guest-path handling avoids exposing an invalid host-to-rootfs conversion. |
 | Threads and contexts | **Partial** | **Partial** | Existing simple Windows thread manager. | ARM64 entry registers, separate TEB, and full Unicorn context save/restore implemented and tested. | Not a promise of general Windows scheduler or multithreaded application compatibility. |
 | TLS and FLS | **Implemented** | **Unverified** | Both dedicated x64 TLS and FLS tests pass. | Basic per-thread state exists; no equivalent TLS/FLS executable pair was run for ARM64. | Verified x64 coverage exceeds ARM64's current test evidence. |
