@@ -27,16 +27,23 @@ shared Python environment goes into `.venv/`; neither is tracked by Git.
 | `Build/Unicorn/Release` / `Build/Unicorn/Debug` | Build only the native Unicorn backend. |
 | `Build/Qiling/Release` / `Build/Qiling/Debug` | Install editable Qiling and its dependencies, and verify the existing local backend without building Unicorn. Requires the matching Unicorn configuration to have been built once. |
 | `Build/All/Release` / `Build/All/Debug` | Build Unicorn first, then prepare and verify Qiling. Release is the default build. |
+| `Build/Windows ARM64 sample` | Build the guest `/MT` ARM64 PE sample at `build/guests/arm64_windows/hello.exe`, independent of backend configuration. |
 | `Test/Release` / `Test/Debug` | Run Unicorn's native CTest suite, seven Qiling CPU-model checks, and dynamic/static ARM64 Linux ELF tests. Release is the default test. |
+| `Test/Windows ARM64/Release` / `Test/Windows ARM64/Debug` | Run the seven `test_pe.QLWinSingleTestHelperTests`, the focused `test_windows_arm64` module, and the real `/MT` acceptance cases `test_pe.PETest.test_pe_win_arm64_hello_static` and `test_pe.PETest.test_pe_win_arm64_hello_static_cached`. |
 | `Run/Release` / `Run/Debug` | Build and run the native Unicorn ARM64 sample, then Qiling's ARM64 Linux Hello World using the same backend configuration. |
+| `Run/Windows ARM64/Release` / `Run/Windows ARM64/Debug` | Run the guest `/MT` ARM64 PE sample through Qiling with the selected local Unicorn backend after rootfs verification. |
 | `Setup/Qiling rootfs` | Initialize Qiling's nested rootfs submodule at its recorded revision; test and Qiling run tasks invoke this automatically. The initial download can be large. |
+| `Setup/Windows ARM64 rootfs` | Prepare the Release workspace environment, then prompt for an ARM64 `System32` source directory and a prepared registry-hive directory, and collect the exact DLLs and hives into `Qiling/examples/rootfs/arm64_windows`. This task does not download files or request elevation. |
+| `Verify/Windows ARM64 rootfs` | Prepare the Release workspace environment, then re-validate `Qiling/examples/rootfs/arm64_windows` with the strict manifest, DLL hashes, registry hashes, and the current `/MT` sample-derived preload set. |
 | `Clean/Release` / `Clean/Debug` | Remove native outputs for that configuration, retaining sources and the Python environment. |
 
 `Build/Release` and `Build/Debug` remain aliases for the corresponding
 `Build/All/*` tasks. Separate `Test/Unicorn/*`, `Test/Qiling/*`, and
 `Run/Unicorn/*` / `Run/Qiling/*` tasks are also available. Test and run tasks
 still build their prerequisites automatically. The original native x86-64
-sample and sample-picker tasks remain available.
+sample and sample-picker tasks remain available. The existing combined Linux
+and native default dependency chains are unchanged: the Windows ARM64 tasks are
+opt-in and do not alter `Build/All/*`, `Test/*`, `Run/*`, or `Setup/Qiling rootfs`.
 
 The combined tests are focused integration checks, not Qiling's complete
 multi-platform suite. Qiling's sample should print `Hello, World!`; no ARM64
@@ -58,6 +65,11 @@ installed dependency metadata; the integration tests exercise compatibility
 with the overridden source backend. This does not establish compatibility with
 Qiling's entire supported platform set.
 
+The Windows ARM64 guest build is separate from the backend configuration. It
+always emits the same `/MT` sample under `build/guests/arm64_windows`, while
+`Run/Windows ARM64/*` and `Test/Windows ARM64/*` switch only the local Unicorn
+DLL through `LIBUNICORN_PATH=build/Release` or `build/Debug`.
+
 To verify an existing build without reinstalling Python dependencies:
 
 ```powershell
@@ -68,3 +80,77 @@ To verify an existing build without reinstalling Python dependencies:
 The build tasks do not fetch or reset the source submodules. Their gitlinks
 record commits, not uncommitted edits: commit and publish submodule changes
 separately before recording updated revisions in the parent repository.
+
+## Windows ARM64 Rootfs
+
+The local `Qiling/examples/rootfs/arm64_windows` directory is populated with
+files from Microsoft's official
+[Windows 11 ARM64 ISO](https://www.microsoft.com/en-us/software-download/windows11arm64).
+This rootfs is now runnable for one narrow, verified scenario: the local `/MT`
+ARM64 `hello.exe` sample running through Qiling's native ARM64 PE view with the
+workspace Unicorn backend. It is not a general Windows compatibility claim.
+
+- Source: Windows 11 25H2 English, image index 1 (Home), build `26200.8037`.
+- ISO: `Win11_25H2_English_Arm64_v2.iso`, 7,994,415,104 bytes. Its SHA-256 matched
+  Microsoft's published value:
+  `638AA2C88E94385B00F4F178D071E3DF0B7D9E335577A83BD533B7F2EB65ADF0`.
+- Payload: 3,218 unmodified System32 DLLs, approximately 2.36 GiB, and five
+  genuine offline registry hives. Every copied DLL and hive was hash-checked
+  against the extracted image.
+- `HARDWARE` is an explicitly empty hive created with Microsoft's offline
+  registry API. The installation image does not contain this boot-generated
+  hive; no x64 host hardware values were copied. Qiling's registry loader can
+  parse all six prepared hives, but hardware registry contents are not modeled.
+- The previously built `/MT` ARM64 sample and its map were copied under `bin/`
+  during acquisition only; the live build, verify, run, and test tasks use the
+  current outputs at `build/guests/arm64_windows/hello.exe` and `.map`.
+- Large media and extracted sources remain in
+  `D:/Arm64Emu-cache/windows-arm64`; no Windows installation, boot, or elevation
+  was needed. This is a local acquisition note, not a runtime requirement.
+
+The local [acquisition manifest](Qiling/examples/rootfs/arm64_windows/acquisition-manifest.json)
+still records the broader copied payload hashes and origins, and the strict
+[runtime manifest](Qiling/examples/rootfs/arm64_windows/windows-manifest.json)
+now validates the exact `/MT` sample dependency set. At present that manifest
+contains exactly three preloaded DLLs: `ntdll.dll`, `KernelBase.dll`, and
+`kernel32.dll`, each accepted as `arm64x-native` with CHPE metadata version 2.
+The ISO/rootfs acquisition note stays at build `26200.8037`, but the structured
+runtime manifest records the actual DLL file versions separately: `kernel32.dll`
+is `10.0.26100.7920`, while `KernelBase.dll` and `ntdll.dll` are `10.0.26100.8036`.
+It does not preload `ucrtbase.dll` or `mscoree.dll` for this sample.
+
+The effective default Unicorn ARM64 CPU model reported by `Uc.ctl_get_cpu_model()`
+in this workspace is `UC_CPU_ARM64_A72` (`2`). The focused Windows ARM64 tasks
+run with the checked-out Unicorn Python bindings and either the Release or Debug
+workspace DLL, so guest coverage and backend configuration stay explicit.
+
+Typical non-interactive verification and run commands are:
+
+```powershell
+pwsh -NoProfile -File ./.vscode/build-windows-arm64.ps1
+& ./.venv/Scripts/python.exe ./Qiling/examples/scripts/dllscollector.py --arch arm64 --rootfs ./Qiling/examples/rootfs/arm64_windows --sample ./build/guests/arm64_windows/hello.exe --verify-only
+$env:PYTHONPATH = "$PWD/Unicorn/bindings/python"
+$env:LIBUNICORN_PATH = "$PWD/build/Release"
+& ./.venv/Scripts/python.exe ./Qiling/qltool run -f ./build/guests/arm64_windows/hello.exe --rootfs ./Qiling/examples/rootfs/arm64_windows --verbose off
+```
+
+From `Qiling/tests`, the exact acceptance selectors are `test_pe.PETest.test_pe_win_arm64_hello_static`
+and `test_pe.PETest.test_pe_win_arm64_hello_static_cached`. From `Qiling/`,
+the equivalent names are `tests.test_pe.PETest.test_pe_win_arm64_hello_static`
+and `tests.test_pe.PETest.test_pe_win_arm64_hello_static_cached`.
+
+Validated scope in this workspace:
+
+- The real `/MT` ARM64 `hello.exe` sample prints `Hello, World!` with the local Release and Debug backends.
+- The strict runtime manifest verifies exactly three shared preloads: `ntdll.dll`, `KernelBase.dll`, and `kernel32.dll`.
+- The native ARM64 PE view is accepted for Arm64X metadata; no alternate Arm64EC or Arm64X guest ABI path is claimed.
+- Windows ABI startup, process/thread setup, heap alignment, strict import resolution, guest module paths, metadata lookup, and `ExitProcess` are covered by the focused `test_windows_arm64` module and the helper/acceptance tests above.
+
+Current limits:
+
+- Explicit dynamic `ucrtbase.dll` loading still fails in `DllMain` and remains out of scope for these tasks.
+- No .NET / CLR, full SEH or GUI unwind, driver, or general-application compatibility claim is made here.
+- The `HARDWARE` hive stays intentionally empty because it is a runtime-generated hive, not a file present in the installation image.
+
+The entire local rootfs is Git-ignored; do not commit or redistribute the
+Microsoft DLLs, hives, or extracted source payloads.

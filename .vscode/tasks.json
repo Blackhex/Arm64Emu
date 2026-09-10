@@ -132,6 +132,19 @@
       "problemMatcher": []
     },
     {
+      "label": "Build/Windows ARM64 sample",
+      "detail": "Build the /MT Windows ARM64 guest sample used by the focused PE integration tests.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/build-windows-arm64.ps1"
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
       "label": "Setup/Qiling rootfs",
       "detail": "Initialize Qiling's recorded rootfs submodule for the ARM64 Linux tests and sample.",
       "type": "process",
@@ -146,6 +159,47 @@
         "--",
         "examples/rootfs"
       ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Setup/Windows ARM64 rootfs",
+      "detail": "Prepare the Release workspace environment, then collect the required ARM64 Windows DLLs and prepared registry hives into the local ARM64 Windows rootfs.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/examples/scripts/dllscollector.py",
+        "--arch",
+        "arm64",
+        "--system32",
+        "${input:windowsArm64System32}",
+        "--registry",
+        "${input:windowsArm64Registry}",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+        "--sample",
+        "${workspaceFolder}/build/guests/arm64_windows/hello.exe"
+      ],
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 sample"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify/Windows ARM64 rootfs",
+      "detail": "Prepare the Release workspace environment, then verify the local ARM64 Windows rootfs manifest, DLL hashes, hives, and sample-derived preload set.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/examples/scripts/dllscollector.py",
+        "--arch",
+        "arm64",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+        "--sample",
+        "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+        "--verify-only"
+      ],
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 sample"],
+      "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
@@ -209,6 +263,33 @@
       "problemMatcher": []
     },
     {
+      "label": "Test/Windows ARM64/Release",
+      "detail": "Run focused Windows ARM64 helper, module, and real /MT static-CRT acceptance tests against the Release backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "-v",
+        "test_pe.QLWinSingleTestHelperTests",
+        "test_windows_arm64",
+        "test_pe.PETest.test_pe_win_arm64_hello_static",
+        "test_pe.PETest.test_pe_win_arm64_hello_static_cached"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 sample", "Verify/Windows ARM64 rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
       "label": "Test/Qiling/Debug",
       "detail": "Run CPU-model checks and dynamic/static ARM64 Linux ELF integration tests.",
       "type": "process",
@@ -229,6 +310,33 @@
         }
       },
       "dependsOn": ["Build/All/Debug", "Setup/Qiling rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Windows ARM64/Debug",
+      "detail": "Run focused Windows ARM64 helper, module, and real /MT static-CRT acceptance tests against the Debug backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "-v",
+        "test_pe.QLWinSingleTestHelperTests",
+        "test_windows_arm64",
+        "test_pe.PETest.test_pe_win_arm64_hello_static",
+        "test_pe.PETest.test_pe_win_arm64_hello_static_cached"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Build/Windows ARM64 sample", "Verify/Windows ARM64 rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
@@ -299,6 +407,31 @@
       "problemMatcher": []
     },
     {
+      "label": "Run/Windows ARM64/Release",
+      "detail": "Run the /MT Windows ARM64 sample through Qiling and the local Release backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 sample", "Verify/Windows ARM64 rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
       "label": "Run/Qiling/Debug",
       "detail": "Run ARM64 Linux Hello World through Qiling and the local Debug backend.",
       "type": "process",
@@ -320,6 +453,31 @@
         }
       },
       "dependsOn": ["Build/All/Debug", "Setup/Qiling rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows ARM64/Debug",
+      "detail": "Run the /MT Windows ARM64 sample through Qiling and the local Debug backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Build/Windows ARM64 sample", "Verify/Windows ARM64 rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
@@ -421,6 +579,16 @@
         "sample_ctl",
         "mem_apis"
       ]
+    },
+    {
+      "id": "windowsArm64System32",
+      "type": "promptString",
+      "description": "Absolute path to the source ARM64 Windows System32 directory for collection"
+    },
+    {
+      "id": "windowsArm64Registry",
+      "type": "promptString",
+      "description": "Absolute path to the prepared ARM64 Windows registry hive directory"
     }
   ]
 }

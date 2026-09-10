@@ -2,7 +2,7 @@
 
 Date: 2026-09-09
 
-Status: Design sections approved; written specification pending user review.
+Status: Design sections and written specification approved by the user.
 
 ## Goal
 
@@ -31,12 +31,20 @@ milestone, not a claim that arbitrary Windows ARM64 applications work.
   ARM64 Linux workflows.
 
 Out of scope are general Windows application compatibility, GUI applications,
-drivers, .NET, ARM64EC executables, ARM64X or other mixed-architecture execution,
+drivers, .NET, ARM64EC executables, alternate-view or mixed-architecture execution,
 full Windows exception unwinding, and general multithreaded application support.
 The main-thread setup, TLS behavior, and architecture-correct thread creation
 and return primitives used by shared Windows code are in scope. Additional
 subsystems require an explicit scope decision if the selected workload needs
 them.
+
+After acquiring the official Windows 11 ARM64 image, the user requested continued
+implementation. Native ARM64 default views of AA64 Arm64X system DLLs are in
+scope; their presence does not by itself require mixed-architecture execution.
+Validate their native view and metadata without rewriting the binaries or
+applying alternate-view fixups. Require the .NET shim only for a guest that
+actually requests a managed dependency, which remains unsupported. This
+supersedes the initial assumption that all hybrid metadata must be rejected.
 
 ## Current Evidence
 
