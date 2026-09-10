@@ -554,6 +554,172 @@
       ],
       "dependsOn": "Configure/x64",
       "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "Build/Windows ARM64 MD sample",
+      "detail": "Build the isolated /MD ARMv8.0 Windows ARM64 guest.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/build-windows-arm64.ps1",
+        "-RuntimeLibrary",
+        "MD"
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Setup/Windows ARM64 MD rootfs",
+      "detail": "Collect the pinned Windows 11 UCRT and actual dynamic dependencies into an isolated fixture.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 MD sample"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify/Windows ARM64 MD rootfs",
+      "detail": "Verify the installed dynamic fixture without requiring its original source directories.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-VerifyOnly"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 MD sample"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows ARM64 MD/Release",
+      "detail": "Run the native /MD C sample with the local Release backend on Cortex-A72.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+        "--profile",
+        "${workspaceFolder}/Qiling/examples/profiles/windows_arm64_md.ql",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 MD sample", "Verify/Windows ARM64 MD rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows ARM64 MD/Debug",
+      "detail": "Run the same /MD C sample with the local Debug backend on Cortex-A72.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+        "--profile",
+        "${workspaceFolder}/Qiling/examples/profiles/windows_arm64_md.ql",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Build/Windows ARM64 MD sample", "Verify/Windows ARM64 MD rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Windows ARM64 MD/Release",
+      "detail": "Run native dynamic CRT unit, integration, workflow, and cache checks against Release.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "-v",
+        "test_windows_arm64_dynamic_crt"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 MD sample", "Verify/Windows ARM64 MD rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Windows ARM64 MD/Debug",
+      "detail": "Run the same native dynamic CRT checks against the Debug backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "-v",
+        "test_windows_arm64_dynamic_crt"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Build/Windows ARM64 MD sample", "Verify/Windows ARM64 MD rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
     }
   ],
   "inputs": [
