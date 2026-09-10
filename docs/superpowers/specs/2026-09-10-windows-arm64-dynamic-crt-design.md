@@ -2,7 +2,7 @@
 
 Date: 2026-09-10
 
-Status: Design sections approved; written specification awaiting user review.
+Status: Written specification approved; implementation planning requested by the user.
 
 ## Goal
 
