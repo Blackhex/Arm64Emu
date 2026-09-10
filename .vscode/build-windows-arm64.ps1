@@ -1,6 +1,8 @@
 param(
     [string]$VisualStudioRoot,
-    [string]$WindowsSdkVersion
+    [string]$WindowsSdkVersion,
+    [ValidateSet('MT', 'MD')]
+    [string]$RuntimeLibrary = 'MT'
 )
 
 Set-StrictMode -Version Latest
@@ -25,7 +27,8 @@ function Test-VersionDirectory {
 
 function Get-ValidatedToolsetDirectory {
     param(
-        [string]$RequestedRoot
+        [string]$RequestedRoot,
+        [string]$CrtLibraryName
     )
 
     if ($RequestedRoot) {
@@ -62,7 +65,7 @@ function Get-ValidatedToolsetDirectory {
             }
 
             $compilerPath = Join-Path $directory.FullName 'bin/Hostx64/arm64/cl.exe'
-            $runtimePath = Join-Path $directory.FullName 'lib/arm64/libcmt.lib'
+            $runtimePath = Join-Path $directory.FullName "lib/arm64/$CrtLibraryName"
             $includePath = Join-Path $directory.FullName 'include'
             if ((Test-Path -LiteralPath $compilerPath -PathType Leaf) -and
                 (Test-Path -LiteralPath $runtimePath -PathType Leaf) -and
@@ -79,10 +82,10 @@ function Get-ValidatedToolsetDirectory {
     $selected = $toolsets | Sort-Object Version -Descending | Select-Object -First 1
     if (-not $selected) {
         if ($RequestedRoot) {
-            throw "No ARM64 MSVC toolset with cl.exe and libcmt.lib was found under $(Join-Path $RequestedRoot 'VC/Tools/MSVC')"
+            throw "No ARM64 MSVC toolset with cl.exe and $CrtLibraryName was found under $(Join-Path $RequestedRoot 'VC/Tools/MSVC')"
         }
 
-        throw 'No ARM64 MSVC toolset with cl.exe and libcmt.lib was found in the installed Visual Studio roots.'
+        throw "No ARM64 MSVC toolset with cl.exe and $CrtLibraryName was found in the installed Visual Studio roots."
     }
 
     return $selected
@@ -178,9 +181,11 @@ function Assert-File {
 
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 $sourceFile = Join-Path $workspaceRoot 'Qiling/examples/src/windows/hello.c'
-$outputDirectory = Join-Path $workspaceRoot 'build/guests/arm64_windows'
+$crtLibraryName = @{ MT = 'libcmt.lib'; MD = 'msvcrt.lib' }[$RuntimeLibrary]
+$outputLeaf = if ($RuntimeLibrary -eq 'MD') { 'arm64_windows_md' } else { 'arm64_windows' }
+$outputDirectory = Join-Path $workspaceRoot "build/guests/$outputLeaf"
 
-$toolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot
+$toolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot -CrtLibraryName $crtLibraryName
 $visualStudioDirectory = $toolset.VisualStudioDirectory
 $toolsetDirectory = $toolset.Directory
 $sdk = Get-ValidatedWindowsSdk -RequestedVersion $WindowsSdkVersion
@@ -199,7 +204,7 @@ Assert-Directory -Path $toolsetLib
 Assert-Directory -Path $sdk.UcrtLib
 Assert-Directory -Path $sdk.UmLib
 Assert-File -Path $compiler
-Assert-File -Path (Join-Path $toolsetLib 'libcmt.lib')
+Assert-File -Path (Join-Path $toolsetLib $crtLibraryName)
 
 New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
 
@@ -211,7 +216,7 @@ $programPdb = Join-Path $outputDirectory 'hello.pdb'
 $manifestFile = Join-Path $outputDirectory 'build.json'
 
 $compilerArguments = @(
-    '/nologo', '/TC', '/W4', '/MT', '/Od', '/Ob0', '/GL-', '/Zi',
+    '/nologo', '/TC', '/W4', "/$RuntimeLibrary", '/Od', '/Ob0', '/GL-', '/Zi',
     "/I$toolsetInclude",
     "/I$($sdk.UcrtInclude)",
     "/I$($sdk.SharedInclude)",
@@ -219,7 +224,14 @@ $compilerArguments = @(
     "/Fo$objectFile",
     "/Fd$compilerPdb",
     "/Fe$executable",
-    $sourceFile,
+    $sourceFile
+)
+
+if ($RuntimeLibrary -eq 'MD') {
+    $compilerArguments += '/arch:armv8.0'
+}
+
+$compilerArguments += @(
     '/link', '/MACHINE:ARM64', '/SUBSYSTEM:CONSOLE', '/INCREMENTAL:NO',
     '/DEBUG:FULL', '/OPT:NOICF', "/MAP:$mapFile",
     "/PDB:$programPdb",
@@ -233,7 +245,7 @@ try {
     $env:PATH = "$(Split-Path -Parent $compiler);$originalPath"
     & $compiler @compilerArguments
     if ($LASTEXITCODE -ne 0) {
-        throw 'Building the ARM64 /MT sample failed.'
+        throw "Building the ARM64 /$RuntimeLibrary sample failed."
     }
 } finally {
     $env:PATH = $originalPath
@@ -246,6 +258,7 @@ Assert-File -Path $compilerPdb
 Assert-File -Path $programPdb
 
 $manifest = [ordered]@{
+    runtimeLibrary = $RuntimeLibrary
     source = [ordered]@{
         path = $sourceFile
         sha256 = (Get-FileHash -LiteralPath $sourceFile -Algorithm SHA256).Hash
