@@ -2,7 +2,7 @@
 
 Audited: 2026-09-10.
 
-Source revisions: Qiling `b599de3f07011cedb53a5d407a64713eca983204` and Unicorn
+Source revisions: Qiling `0dc7e9bce5847aaf6c417346d8566aff989ce066` and Unicorn
 `7c5db94191defc1e04a4f66f4eb1220903cba837` (local 2.1.4 source bindings).
 
 ## Scope and Reading Guide
@@ -52,16 +52,16 @@ The verified ARM64 workload is a native MSVC console executable built with
 and cold/warm DLL cache runs passed with both Release and Debug backends.
 
 The x64-only selection contains 28 cases, tested on **both Release and Debug**.
-Each configuration produced **23 passes, 3 errors, 2 skips, and no timeouts**.
-The selected x64 suite is **not green**.
+Each configuration produced **26 passes, zero failures or errors, two skips,
+and no timeouts**. The selected x64 suite passes with the documented skips.
 
 The measured x64 advantage is broader passing coverage: CRT console output,
-dynamic C++ runtime/type operations, TLS/FLS, clipboard, packed-PE execution,
-shellcode, and one emulated driver/IOCTL test. Caught C++ exceptions and software
-SEH fail, and the DLL-cache metadata test fails. ARM64's narrower `/MT`
-and cold/warm-cache acceptance is verified. Several x64 passes tolerate
-DLL-initialization errors, so their pass counts must not be equated with ARM64's
-stricter startup contract.
+dynamic C++ runtime/type operations, caught C++ exceptions, software SEH,
+TLS/FLS, clipboard, packed-PE execution, shellcode, and one emulated driver/IOCTL
+test. x64 DLL-cache metadata and command-line behavior pass. ARM64's narrower
+`/MT` and cold/warm-cache acceptance is verified. Several x64 passes tolerate
+DLL-initialization errors, so pass counts are not equivalent to strict startup
+or general Windows compatibility.
 
 **Assessment boundary:** the architectures have different workload coverage and
 Windows DLL versions. Passing test counts demonstrate specific capabilities,
@@ -82,38 +82,32 @@ structure helpers. x86, DOS, and x86 debugger tests are outside this assessment.
 
 | Backend | Selected | Passed | Errors | Skipped | Timed out |
 | --- | --- | --- | --- | --- | --- |
-| Release | 28 | 23 | 3 | 2 | 0 |
-| Debug | 28 | 23 | 3 | 2 | 0 |
+| Release | 28 | 26 | 0 | 2 | 0 |
+| Debug | 28 | 26 | 0 | 2 | 0 |
 
 Every test has the same outcome on both backends:
 
 | Test group | Cases | Outcome per backend |
 | --- | --- | --- |
-| x64 PE tests | 10 | 9 pass; DLL-cache test errors. |
-| x64 C++ / exception tests | 6 | 4 pass; caught C++ exceptions and software SEH error. |
+| x64 PE tests | 10 | All pass; some runs tolerate DLL-initialization errors. |
+| x64 C++ / exception tests | 6 | All pass, including caught C++ exceptions and software SEH. |
 | x64 driver / IOCTL sample | 1 | Pass, with tolerated initialization bailouts. |
 | x64 PE shellcode and pointer access | 2 | Both pass. |
 | Windows x64 structure helpers | 9 | 7 pass; 2 `broken wchar implementation` skips. |
 
-### Exact Failing Cases
+### Cache and Exception Coverage
 
-| Test | Observed error on both backends | Interpretation |
-| --- | --- | --- |
-| `test_pe.PETest.test_pe_win_x8664_libcache` | `AssertionError: 0 != 2`: two `msvcrt.dll` command-line records are expected, but the loader stores an empty tuple. | x64 cache-metadata compatibility fails; ARM64 cold/warm execution is verified. This does not prove all x64 cached execution is unusable. |
-| `test_windows_cpp_x8664.CppTests_x8664.test_soft_cppex` | `UC_ERR_EXCEPTION` on `FXSAVE` in `ntdll.dll`, with its destination misaligned by 8 bytes. | Caught x64 C++ exception recovery fails. ARM64 exception unwinding is explicitly unimplemented. |
-| `test_windows_cpp_x8664.CppTests_x8664.test_soft_seh` | The same misaligned `FXSAVE` destination and CPU exception. | x64 software SEH recovery fails. Neither architecture has verified full SEH support. |
+| Test | Verified behavior |
+| --- | --- |
+| `test_pe.PETest.test_pe_win_x8664_libcache` | Cold metadata contains both command-line records; warm execution uses the current narrow/wide command line and satisfies cache-hit/no-save assertions. |
+| `test_windows_cpp_x8664.CppTests_x8664.test_soft_cppex` | Caught C++ exceptions complete all 14 success checks with no failure markers and exit status zero. |
+| `test_windows_cpp_x8664.CppTests_x8664.test_soft_seh` | Software SEH completes all four success checks with no failure markers and exit status zero. |
 
-The alignment defect originates in the x64 EXE entry stack: the loader
-initializes `RSP % 16` to zero, whereas normal Win64 function entry expects
-eight after the pushed return address. Controlled checks confirm that the
-entry-stack correction restores the expected exception-test behavior and that
-`FXSAVE` works on an aligned destination. This is an unresolved Qiling ABI
-defect, **not missing FXSAVE support in Unicorn**. ARM64 requires 16-byte SP
-alignment and has a separate missing-unwinder limitation.
-
-The cache error is a contract mismatch: the loader stores an empty command-line
-tuple, but the test requires two records for `_acmdln` and `_wcmdln`. This is
-unrelated to instruction-set support.
+The x64 EXE entry frame provides a return slot and shadow space with
+`RSP % 16 == 8`. Dependency CPU contexts are restored independently of that
+frame. ARM64 retains 16-byte SP alignment, but its full exception unwinder is
+unimplemented. Passing the x64 exception samples does not establish complete
+Windows exception compatibility.
 
 The two skipped tests are `StructTestWindows.test_wchar` and
 `StructTestWindows.test_wchar_array`. They are decorated with
@@ -125,8 +119,8 @@ The two skipped tests are `StructTestWindows.test_wchar` and
    The latter checks RTTI, casts, virtual methods, and destruction. This supports
    those specific C++ features, not all C++ exception behavior.
 - `test_cppex_unhandled_filtered` and `test_cppex_unhandled_unfiltered` pass their
-   respective output and abnormal-exit assertions. They do not establish caught
-   exception recovery, which fails in the other two exception tests.
+   respective output and abnormal-exit assertions. The caught C++ exception and
+   software SEH tests also pass.
 - The x64 Hello World, command-line, and custom API cases pass while logging a
    tolerated `msvcrt.dll` initialization bailout. Return-from-main cases tolerate
    `mscoree.dll` and `ucrtbase.dll` initialization bailouts.
@@ -153,11 +147,11 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | C++ runtime/type features | **Implemented** | **Unverified** | C++ Hello World, RTTI, casts, virtual methods, and destruction assertions pass. | No corresponding ARM64 C++ integration suite was implemented or run. | x64 has verified coverage; ARM64 is unverified rather than automatically incapable of every C++ operation. |
 | Scalar function calling convention | **Implemented** | **Implemented** | Microsoft x64 scalar register/stack convention. | Windows ARM64 scalar convention: X0-X7, stack arguments, X0 result, LR return. | ARM64 integer/pointer calls tested; no blanket aggregate/FP callback ABI claim. |
 | Process environment (TEB/PEB) | **Implemented** | **Implemented** | x64 segment-based TEB setup and 64-bit Windows structures. | X18 points at a reserved TEB region; PEB links and initial register/stack state tested. | Shared structures where applicable, architecture-specific initialization. |
-| Stack and heap alignment | **Failing** | **Implemented** | Windows 64-bit heap alignment is 16 bytes; the x64 EXE entry-stack offset is incorrect and causes the observed exception-context misalignment. | 16-byte stack alignment and Windows heap alignment tested, including an actual exclusive load/store. | ARM64 stack/heap alignment is verified; the x64 entry-frame defect is an ABI issue, not missing instruction support. |
+| Stack and heap alignment | **Implemented** | **Implemented** | Ordinary x64 EXEs receive a return slot and shadow space with RSP modulo 16 equal to 8; Windows heap alignment is 16 bytes. | 16-byte stack and heap alignment tested, including exclusive load/store. | x64 EXE, dependency-call, and ARM64 entry requirements remain distinct; return-from-main modes pass. |
 | Win32 API dispatch | **Implemented** | **Implemented** | Shared hooks; custom API test passes. Missing-hook warnings occur in passing runs under the permissive policy. | Same hook collection; unknown called APIs fail explicitly. | Dispatch is implemented; different failure policies mean pass counts are not directly comparable evidence of API completeness. |
 | Required import diagnostics | **Partial** | **Implemented** | Existing more-permissive loader behavior remains. | Missing DLLs, names, ordinals, and unresolved required forwarders produce contextual errors. | Intentional behavior difference, not an x64 compatibility guarantee. |
 | Forwarded imports and API sets | **Partial** | **Partial** | Existing loader implementation. | Required-forwarder resolution, ordinals, API-set targets, missing targets, and cycles tested. | API-set handling is a supported heuristic, not a complete Windows loader schema implementation. |
-| DLL cache | **Failing** | **Implemented** | The cache test expects two `msvcrt.dll` command-line records but receives zero. Uncached command-line test passes. | Cold/warm execution verified with real cached payloads, per-process state, and exact cache-operation counts. | No cache parity claim until the x64 metadata contract is resolved. |
+| DLL cache | **Implemented** | **Implemented** | Cache metadata, custom validator invocation, cold/warm command-line values, and per-process pointer reconstruction are verified. | Cold/warm execution verified with real payloads, per-process state, and exact cache-operation counts. | Verified for the exercised cache contract and workloads, not arbitrary DLL compatibility. |
 | Required DLL initialization error handling | **Partial** | **Implemented** | Observed bailouts in six otherwise-passing cases, including Hello World and the driver sample. | Failures in required ARM64 initialization are surfaced. | Status rates error handling, not successful initialization of every DLL; shared system-DLL policies still apply. |
 | Main module filename | **Implemented** | **Implemented** | Loader-owned guest path, separate from host source path. | Same path contract, including a sample built outside rootfs; A/W behavior tested. | Shared guest-path handling avoids exposing an invalid host-to-rootfs conversion. |
 | Threads and contexts | **Partial** | **Partial** | Existing simple Windows thread manager. | ARM64 entry registers, separate TEB, and full Unicorn context save/restore implemented and tested. | Not a promise of general Windows scheduler or multithreaded application compatibility. |
@@ -168,7 +162,7 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | Files, handles, environment, registry | **Partial** | **Partial** | Existing shared hook implementations. | Reuses those implementations for the static CRT path. | Partial OS modeling; behavior beyond the exercised path remains API-dependent. |
 | Hardware enumeration | **Unverified** | **Unverified** | Registry-backed hardware descriptions are readable; general enumeration/API coverage is unverified. | Shared registry reader; no equivalent hardware-enumeration workload verified. | Reading saved descriptions does not implement devices, drivers, or a Windows kernel. |
 | Runtime function-table lookup | **Implemented** | **Partial** | Existing AMD64 12-byte records and lookup paths. | ARM64 8-byte records, packed/full-xdata function lengths, and lookup hooks tested. | Metadata lookup is not exception unwinding. Unsupported ARM64 entries raise when queried. |
-| Exception unwinding / SEH | **Failing** | **Missing** | Unhandled filtered/unfiltered C++ tests pass; caught C++ and software SEH tests fail at misaligned `FXSAVE`. | `RtlVirtualUnwind` explicitly raises not-implemented. | x64 has partial measured support, not full exception recovery. ARM64 full SEH/C++ exceptions remain unsupported. |
+| Exception unwinding / SEH | **Partial** | **Missing** | Unhandled filtered/unfiltered C++ tests, caught C++ exceptions, and software SEH pass. | RtlVirtualUnwind explicitly raises not-implemented. | x64 has measured exception recovery, not full Windows exception compatibility; ARM64 full SEH/C++ exception unwinding is missing. |
 | ARM64X / ARM64EC | **Unsupported** | **Partial** | No promised alternate-view transformation or ARM64EC execution within an x64 guest. | Validated AA64 native default views of acquired ARM64X DLLs are accepted. ARM64EC/alternate-view execution is unsupported. | ARM64X is a PE/ABI packaging format, not a separate ARM instruction set. |
 | Windows ARM32 | **Unsupported** | **Unsupported** | Not implied by x86/x64 guest support. | No Windows ARM32 calling-convention/runtime selection. | Unsupported even though Unicorn has A32/T32 CPU backends. |
 | GUI / desktop applications | **Unverified** | **Unverified** | Clipboard and shellcode cases pass; no complete desktop application suite was run. | Shares hook code, but no GUI application milestone was implemented or verified. | Do not equate these API samples with general GUI compatibility. |
@@ -178,23 +172,14 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 
 ### Gap Priorities
 
-1. **Resolve the x64 cache-metadata mismatch.** The cache test errors on both
-   backends.
-2. **Correct the x64 process-entry stack layout.** The controlled return-slot
-   adjustment identifies the source of the misaligned `FXSAVE` destination.
-   A production fix must preserve caught exceptions, return-from-main behavior,
-   and ARM64 stack alignment, not skip the save or weaken the tests.
-3. **Separate permissive x64 success from strict startup parity.** Resolve or
-   explicitly characterize tolerated DLL-initialization bailouts before claiming
-   that these x64 passes represent complete Windows initialization.
-4. **Expand ARM64 workloads deliberately.** Dynamic CRT and C++ runtime tests,
-   TLS/FLS, clipboard, and packed PE are the next useful parity measurements.
-   Full exception unwinding and driver support are larger missing subsystems.
-5. **Implement missing ARM64 subsystems before claiming full parity.** Runtime
-   function-table lookup is not exception unwinding, and shared Win32 hooks do
-   not provide a kernel or general driver compatibility.
-
-The cache and x64 entry-stack defects are unresolved.
+1. **Characterize tolerated DLL-initialization failures.** Passing x64 workloads
+   do not establish complete Windows initialization or strict startup parity.
+2. **Expand ARM64 workload coverage.** Dynamic CRT, C++ runtime/type operations,
+   TLS/FLS, clipboard, and packed PE need corresponding application tests.
+3. **Implement ARM64 exception unwinding.** Function-table lookup is not enough
+   for SEH or C++ exception recovery.
+4. **Keep kernel and driver claims bounded.** One x64 IOCTL sample and shared
+   Win32 hooks do not establish general driver or hardware compatibility.
 
 ## CPU Compatibility Limits
 
@@ -227,12 +212,11 @@ Recorded application evidence includes:
 - Normal `/MT` Hello World, on both Release and Debug local backends.
 - Cold cache creation and warm restoration of the three required DLLs, with
    actual CRT execution, output, and guest exit status checked on every run.
-- Passing Windows ARM64 acceptance on Debug (109 tests) and Release, plus
-   passing native CTest, CPU-model, and ARM64 Linux regression checks.
+- Passing Windows ARM64 acceptance on Release and Debug, including cache and entry-frame regressions, plus the recorded native CTest, CPU-model, and ARM64 Linux regression checks.
 - Focused x86/x64 calling-convention, process-state, heap, and import
    regression checks.
-- The x64-only audit: 28 selected cases per backend, with 23 passes, 3 errors,
-   and 2 skips. The three failing cases prevent a full x64 compatibility claim.
+- The x64-only audit: 28 selected cases per backend, with 26 passes and two
+   unchanged wchar skips; no failures, errors, or timeouts.
 
 These checks are workload evidence, not exhaustive API or ISA conformance.
 ARM64 dynamic CRT initialization, alternate ARM64EC execution, full exception
