@@ -188,7 +188,7 @@ compatibility.
 Validated scope in this workspace:
 
 - The real `/MT` ARM64 `hello.exe` sample prints `Hello, World!` with the local Release and Debug backends.
-- The separate `/MD` ARM64 `hello.exe` sample runs with the same Cortex-A72 profile and Release or Debug backend selection when its isolated dynamic fixture is prepared.
+- The separate `/MD` ARM64 `hello.exe` workflows are configured for Cortex-A72 with either Release or Debug backend selection.
 - The strict runtime manifest verifies exactly three shared preloads: `ntdll.dll`, `KernelBase.dll`, and `kernel32.dll`.
 - The native ARM64 PE view is accepted for Arm64X metadata; no alternate Arm64EC or Arm64X guest ABI path is claimed.
 - Windows ABI startup, process/thread setup, heap alignment, strict import resolution, guest module paths, metadata lookup, and `ExitProcess` are covered by the focused `test_windows_arm64` module and the helper/acceptance tests above.
