@@ -2,7 +2,7 @@
 
 Date: 2026-09-10
 
-Status: Implemented and verified on Release and Debug; per-task reviews complete, broad final review pending.
+Status: Implemented and verified on Release and Debug; per-task and broad final reviews approved.
 
 ## Goal
 
@@ -278,9 +278,10 @@ The approved design has been implemented for the bounded native C workload.
 The [completed implementation plan](../plans/2026-09-10-windows-arm64-dynamic-crt.md)
 records the reviewed corrections and verification results: on each backend,
 50 dynamic tests and 115 existing Windows ARM64 tests pass, and the original
-x64 selection retains 26 passes with two existing wchar skips. Broad final
-whole-change review remains the last finishing gate. Design and completion
-documentation receive a scoped commit separate from runtime integration.
+x64 selection retains 26 passes with two existing wchar skips. Independent
+broad whole-change review approved the implementation with no unresolved
+findings. Design and completion documentation have scoped commits separate
+from runtime integration.
 
 ## Relevant Sources
 
