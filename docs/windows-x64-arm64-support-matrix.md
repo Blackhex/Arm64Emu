@@ -1,8 +1,8 @@
 # Windows x64 / ARM64 Feature Parity Assessment
 
-Audited: 2026-09-10.
+Audited: 2026-09-11.
 
-Source revisions: Qiling `0dc7e9bce5847aaf6c417346d8566aff989ce066` and Unicorn
+Source revisions: Qiling `45e1246f9a8a527c8d3fe45291434381dfdfcc59` and Unicorn
 `7c5db94191defc1e04a4f66f4eb1220903cba837` (local 2.1.4 source bindings).
 
 ## Scope and Reading Guide
@@ -46,10 +46,12 @@ Windows ARM64 shares Qiling's Windows PE loader, Win32 hook collection,
 filesystem/registry abstractions, and process components with Windows x64.
 It is **not at general application-compatibility parity** with the x64 path.
 
-The verified ARM64 workload is a native MSVC console executable built with
-`/MT`, using normal CRT startup and its statically linked `printf`, printing
-`Hello, World!`, and terminating with guest exit status zero. Normal execution
-and cold/warm DLL cache runs passed with both Release and Debug backends.
+The ARM64 C Hello World is verified with both static `/MT` and dynamic `/MD`
+linkage on Cortex-A72. The dynamic case uses Windows 11 UCRT 10.0.22621.7582,
+normal CRT startup, successful required CRT initialization, native formatting,
+and observed zero-status process termination. Uncached and cold/warm-cache runs
+pass on both Release and Debug backends. This is one native C workload, not
+general C++ or full Windows application parity.
 
 The x64-only selection contains 28 cases, tested on **both Release and Debug**.
 Each configuration produced **26 passes, zero failures or errors, two skips,
@@ -58,8 +60,9 @@ and no timeouts**. The selected x64 suite passes with the documented skips.
 The measured x64 advantage is broader passing coverage: CRT console output,
 dynamic C++ runtime/type operations, caught C++ exceptions, software SEH,
 TLS/FLS, clipboard, packed-PE execution, shellcode, and one emulated driver/IOCTL
-test. x64 DLL-cache metadata and command-line behavior pass. ARM64's narrower
-`/MT` and cold/warm-cache acceptance is verified. Several x64 passes tolerate
+test. x64 DLL-cache metadata and command-line behavior pass. ARM64 now has
+verified `/MT` and native `/MD` C acceptance on both backends, but that is still
+materially narrower than the current x64 workload. Several x64 passes tolerate
 DLL-initialization errors, so pass counts are not equivalent to strict startup
 or general Windows compatibility.
 
@@ -145,7 +148,7 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | Main EXE mapping and relocation | **Implemented** | **Implemented** | Shared existing PE loader. | Shared loader with ARM64 validation; real forced DIR64 relocation and IAT contents tested. | Implemented for the exercised paths, not arbitrary PE compatibility. |
 | Native Windows DLL loading | **Implemented** | **Implemented** | AMD64 dependencies use the shared PE loader. | Native AA64 dependencies supported, including validated ARM64X default views. | Architecture-specific DLLs are required; successful loading does not imply complete initialization or API compatibility. |
 | Static CRT console application | **Unverified** | **Implemented** | A same-source MSVC `/MT` comparison was not run; the legacy x64 Hello World imports `msvcrt.dll`. | Verified normal MSVC `/MT` startup, static `printf`, output, and termination. | Do not label the dynamically linked x64 fixture as `/MT` coverage. |
-| Dynamic CRT application | **Partial** | **Failing** | CRT console output and dynamic C++ output/type tests pass; some other CRT initializations are tolerated failures. | Explicit loading of the acquired `ucrtbase.dll` fails during initialization. | Concrete broader x64 workload coverage, not universal dynamic-CRT support; ARM64 `/MD` is outside the supported workload. |
+| Dynamic CRT application | **Partial** | **Partial** | CRT console output and dynamic C++ output/type tests pass; some other CRT initializations are tolerated failures. | One native C `/MD` workload is verified on Cortex-A72 with Windows 11 UCRT 10.0.22621.7582, normal CRT startup, successful required initialization, native formatting, zero exit status, and uncached plus cold/warm cache passes on Release and Debug. | x64 still has broader verified dynamic-CRT workload coverage; ARM64 broad CRT compatibility, C++, and other application classes remain unverified. |
 | C++ runtime/type features | **Implemented** | **Unverified** | C++ Hello World, RTTI, casts, virtual methods, and destruction assertions pass. | No corresponding ARM64 C++ integration suite was implemented or run. | x64 has verified coverage; ARM64 is unverified rather than automatically incapable of every C++ operation. |
 | Scalar function calling convention | **Implemented** | **Implemented** | Microsoft x64 scalar register/stack convention. | Windows ARM64 scalar convention: X0-X7, stack arguments, X0 result, LR return. | ARM64 integer/pointer calls tested; no blanket aggregate/FP callback ABI claim. |
 | Process environment (TEB/PEB) | **Implemented** | **Implemented** | x64 segment-based TEB setup and 64-bit Windows structures. | X18 points at a reserved TEB region; PEB links and initial register/stack state tested. | Shared structures where applicable, architecture-specific initialization. |
@@ -176,8 +179,9 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 
 1. **Characterize tolerated DLL-initialization failures.** Passing x64 workloads
    do not establish complete Windows initialization or strict startup parity.
-2. **Expand ARM64 workload coverage.** Dynamic CRT, C++ runtime/type operations,
-   TLS/FLS, clipboard, and packed PE need corresponding application tests.
+2. **Expand ARM64 workload coverage.** C++ runtime/type operations, TLS/FLS,
+   clipboard, packed PE, and additional dynamic-CRT applications need
+   corresponding application tests.
 3. **Implement ARM64 exception unwinding.** Function-table lookup is not enough
    for SEH or C++ exception recovery.
 4. **Keep kernel and driver claims bounded.** One x64 IOCTL sample and shared
@@ -212,19 +216,26 @@ parity; the stated Windows ARM64 ABI coverage is scalar integer/pointer calls.
 Recorded application evidence includes:
 
 - Normal `/MT` Hello World, on both Release and Debug local backends.
-- Cold cache creation and warm restoration of the three required DLLs, with
-   actual CRT execution, output, and guest exit status checked on every run.
-- Passing Windows ARM64 acceptance on Release and Debug, including cache and entry-frame regressions, plus the recorded native CTest, CPU-model, and ARM64 Linux regression checks.
+- Normal `/MD` Hello World on Cortex-A72, using Windows 11 UCRT 10.0.22621.7582,
+   with successful required CRT initialization, native formatting, and observed
+   zero-status termination on both Release and Debug.
+- Uncached dynamic execution plus cold cache creation and warm restoration of the
+   required ARM64 dynamic CRT DLL set on both backends, with actual CRT
+   execution, output, and guest exit status checked on every run.
+- Passing Windows ARM64 acceptance on Release and Debug, including cache and
+   entry-frame regressions, plus the recorded native CTest, CPU-model, and ARM64
+   Linux regression checks.
 - Focused x86/x64 calling-convention, process-state, heap, and import
    regression checks.
 - The x64-only audit: 28 selected cases per backend, with 26 passes and two
    unchanged wchar skips; no failures, errors, or timeouts.
 
 These checks are workload evidence, not exhaustive API or ISA conformance.
-ARM64 dynamic CRT initialization, alternate ARM64EC execution, full exception
-unwinding, GUI applications, drivers, and general application compatibility
-are outside the verified workload. Neither architecture provides a booted
-Windows system or general hardware emulation through this user-program path.
+ARM64 broad dynamic-CRT compatibility beyond the verified native C workload,
+alternate ARM64EC execution, full exception unwinding, GUI applications,
+drivers, and general application compatibility are outside the verified
+workload. Neither architecture provides a booted Windows system or general
+hardware emulation through this user-program path.
 
 ## Source References
 
