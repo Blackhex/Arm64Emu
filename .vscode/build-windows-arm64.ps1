@@ -2,7 +2,9 @@ param(
     [string]$VisualStudioRoot,
     [string]$WindowsSdkVersion,
     [ValidateSet('MT', 'MD')]
-    [string]$RuntimeLibrary = 'MT'
+    [string]$RuntimeLibrary = 'MT',
+    [ValidateSet('C', 'Cpp')]
+    [string]$SampleSet = 'C'
 )
 
 Set-StrictMode -Version Latest
@@ -28,7 +30,8 @@ function Test-VersionDirectory {
 function Get-ValidatedToolsetDirectory {
     param(
         [string]$RequestedRoot,
-        [string]$CrtLibraryName
+        [string]$CrtLibraryName,
+        [string[]]$RequiredLibraries = @()
     )
 
     if ($RequestedRoot) {
@@ -65,11 +68,14 @@ function Get-ValidatedToolsetDirectory {
             }
 
             $compilerPath = Join-Path $directory.FullName 'bin/Hostx64/arm64/cl.exe'
-            $runtimePath = Join-Path $directory.FullName "lib/arm64/$CrtLibraryName"
             $includePath = Join-Path $directory.FullName 'include'
+            $libraryNames = if ($RequiredLibraries.Count) { $RequiredLibraries } else { @($CrtLibraryName) }
+            $missingLibraries = @($libraryNames | Where-Object {
+                -not (Test-Path -LiteralPath (Join-Path $directory.FullName "lib/arm64/$_") -PathType Leaf)
+            })
             if ((Test-Path -LiteralPath $compilerPath -PathType Leaf) -and
-                (Test-Path -LiteralPath $runtimePath -PathType Leaf) -and
-                (Test-Path -LiteralPath $includePath -PathType Container)) {
+                (Test-Path -LiteralPath $includePath -PathType Container) -and
+                ($missingLibraries.Count -eq 0)) {
                 [pscustomobject]@{
                     Version = $version
                     Directory = $directory.FullName
@@ -179,13 +185,62 @@ function Assert-File {
     }
 }
 
+# Guard: Cpp mode rejects a single RuntimeLibrary override
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
-$sourceFile = Join-Path $workspaceRoot 'Qiling/examples/src/windows/hello.c'
-$crtLibraryName = @{ MT = 'libcmt.lib'; MD = 'msvcrt.lib' }[$RuntimeLibrary]
-$outputLeaf = if ($RuntimeLibrary -eq 'MD') { 'arm64_windows_md' } else { 'arm64_windows' }
-$outputDirectory = Join-Path $workspaceRoot "build/guests/$outputLeaf"
+if ($SampleSet -eq 'Cpp' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
+    throw 'Cpp builds both MT and MD; RuntimeLibrary applies only to the C sample.'
+}
 
-$toolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot -CrtLibraryName $crtLibraryName
+# Build descriptor setup
+$cppRoot = Join-Path $workspaceRoot 'build/guests/arm64_windows_cpp'
+$builds = if ($SampleSet -eq 'Cpp') {
+    $items = @()
+    foreach ($linkage in @('MT','MD')) {
+        foreach ($sample in @(
+            @{ Name = 'hello'; BaseName = 'CppHelloWorld'; Optimization = 'Od' },
+            @{ Name = 'types'; BaseName = 'TestCppTypes'; Optimization = 'Od' },
+            @{ Name = 'exceptions-od'; BaseName = 'TestCppEx'; Optimization = 'Od' },
+            @{ Name = 'exceptions-o2'; BaseName = 'TestCppEx'; Optimization = 'O2' }
+        )) {
+            $items += [pscustomobject]@{
+                Id = "$linkage/$($sample.Name)"
+                Sample = $sample.Name
+                BaseName = $sample.BaseName
+                Optimization = $sample.Optimization
+                RuntimeLibrary = $linkage
+                SourceFile = Join-Path $workspaceRoot "Qiling/examples/src/windows/except/$($sample.BaseName).cpp"
+                OutputDirectory = Join-Path $cppRoot "$linkage/$($sample.Name)"
+                IsCpp = $true
+            }
+        }
+    }
+    $items
+} else {
+    $outputLeaf = if ($RuntimeLibrary -eq 'MD') { 'arm64_windows_md' } else { 'arm64_windows' }
+    @([pscustomobject]@{
+        Id = 'hello'
+        Sample = 'hello'
+        BaseName = 'hello'
+        Optimization = 'Od'
+        RuntimeLibrary = $RuntimeLibrary
+        SourceFile = Join-Path $workspaceRoot 'Qiling/examples/src/windows/hello.c'
+        OutputDirectory = Join-Path $workspaceRoot "build/guests/$outputLeaf"
+        IsCpp = $false
+    })
+}
+
+$crtLibraryName = $null
+$requiredLibsArr = @()
+if ($SampleSet -eq 'Cpp') {
+    $requiredLibsArr = @('libcmt.lib','msvcrt.lib','libcpmt.lib','msvcprt.lib')
+    $crtLibraryName = $requiredLibsArr[0]
+} else {
+    $single = @{ MT = 'libcmt.lib'; MD = 'msvcrt.lib' }[$RuntimeLibrary]
+    $crtLibraryName = $single
+    $requiredLibsArr = @($single)
+}
+
+$toolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot -CrtLibraryName $crtLibraryName -RequiredLibraries $requiredLibsArr
 $visualStudioDirectory = $toolset.VisualStudioDirectory
 $toolsetDirectory = $toolset.Directory
 $sdk = Get-ValidatedWindowsSdk -RequestedVersion $WindowsSdkVersion
@@ -195,7 +250,6 @@ $compiler = Join-Path $toolsetDirectory 'bin/Hostx64/arm64/cl.exe'
 $toolsetInclude = Join-Path $toolsetDirectory 'include'
 $toolsetLib = Join-Path $toolsetDirectory 'lib/arm64'
 
-Assert-File -Path $sourceFile
 Assert-Directory -Path $toolsetInclude
 Assert-Directory -Path $sdk.UcrtInclude
 Assert-Directory -Path $sdk.SharedInclude
@@ -204,83 +258,121 @@ Assert-Directory -Path $toolsetLib
 Assert-Directory -Path $sdk.UcrtLib
 Assert-Directory -Path $sdk.UmLib
 Assert-File -Path $compiler
-Assert-File -Path (Join-Path $toolsetLib $crtLibraryName)
 
-New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
+foreach ($build in $builds) {
+    Assert-File -Path $build.SourceFile
+    New-Item -ItemType Directory -Path $build.OutputDirectory -Force | Out-Null
 
-$objectFile = Join-Path $outputDirectory 'hello.obj'
-$compilerPdb = Join-Path $outputDirectory 'hello-compiler.pdb'
-$executable = Join-Path $outputDirectory 'hello.exe'
-$mapFile = Join-Path $outputDirectory 'hello.map'
-$programPdb = Join-Path $outputDirectory 'hello.pdb'
-$manifestFile = Join-Path $outputDirectory 'build.json'
+    $objectFile = Join-Path $build.OutputDirectory ($build.BaseName + '.obj')
+    $compilerPdb = Join-Path $build.OutputDirectory ($build.BaseName + '-compiler.pdb')
+    $executable = Join-Path $build.OutputDirectory ($build.BaseName + '.exe')
+    $mapFile = Join-Path $build.OutputDirectory ($build.BaseName + '.map')
+    $programPdb = Join-Path $build.OutputDirectory ($build.BaseName + '.pdb')
+    $manifestFile = Join-Path $build.OutputDirectory 'build.json'
 
-$compilerArguments = @(
-    '/nologo', '/TC', '/W4', "/$RuntimeLibrary", '/Od', '/Ob0', '/GL-', '/Zi',
-    "/I$toolsetInclude",
-    "/I$($sdk.UcrtInclude)",
-    "/I$($sdk.SharedInclude)",
-    "/I$($sdk.UmInclude)",
-    "/Fo$objectFile",
-    "/Fd$compilerPdb",
-    "/Fe$executable",
-    $sourceFile
-)
+    $compilerArguments = @('/nologo', '/W4', "/$($build.RuntimeLibrary)", '/GL-', '/Zi')
+    if ($build.IsCpp) {
+        $compilerArguments += @('/TP', '/EHsc', '/GR', '/arch:armv8.0', "/$($build.Optimization)", '/DQL_CPP_ACCEPTANCE=1')
+        if ($build.Optimization -eq 'Od') { $compilerArguments += '/Ob0' }
+    } else {
+        $compilerArguments += @('/TC', '/Od', '/Ob0')
+        if ($build.RuntimeLibrary -eq 'MD') { $compilerArguments += '/arch:armv8.0' }
+    }
 
-if ($RuntimeLibrary -eq 'MD') {
-    $compilerArguments += '/arch:armv8.0'
+    $compilerArguments += @(
+        "/I$toolsetInclude",
+        "/I$($sdk.UcrtInclude)",
+        "/I$($sdk.SharedInclude)",
+        "/I$($sdk.UmInclude)",
+        "/Fo$objectFile",
+        "/Fd$compilerPdb",
+        "/Fe$executable",
+        $build.SourceFile
+    )
+
+    $compilerArguments += @(
+        '/link', '/MACHINE:ARM64', '/SUBSYSTEM:CONSOLE', '/INCREMENTAL:NO',
+        '/DEBUG:FULL', '/OPT:NOICF', "/MAP:$mapFile",
+        "/PDB:$programPdb",
+        "/LIBPATH:$toolsetLib",
+        "/LIBPATH:$($sdk.UcrtLib)",
+        "/LIBPATH:$($sdk.UmLib)"
+    )
+
+    $originalPath = $env:PATH
+    try {
+        $env:PATH = "$(Split-Path -Parent $compiler);$originalPath"
+        & $compiler @compilerArguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "Building the ARM64 /$($build.RuntimeLibrary) sample '$($build.Id)' failed."
+        }
+    } finally {
+        $env:PATH = $originalPath
+    }
+
+    Assert-File -Path $executable
+    Assert-File -Path $mapFile
+    Assert-File -Path $objectFile
+    Assert-File -Path $compilerPdb
+    Assert-File -Path $programPdb
+
+    $manifest = [ordered]@{
+        runtimeLibrary = $build.RuntimeLibrary
+        source = [ordered]@{
+            path = $build.SourceFile
+            sha256 = (Get-FileHash -LiteralPath $build.SourceFile -Algorithm SHA256).Hash
+        }
+        compiler = [ordered]@{
+            path = $compiler
+            toolsetVersion = $toolset.Version.ToString()
+            toolsetDirectory = $toolsetDirectory
+            arguments = $compilerArguments
+        }
+        windowsSdk = [ordered]@{
+            root = $sdkDirectory
+            version = $sdkVersion
+        }
+        outputs = [ordered]@{
+            executable = $executable
+            executableSha256 = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash
+            map = $mapFile
+            object = $objectFile
+            compilerPdb = $compilerPdb
+            programPdb = $programPdb
+        }
+    }
+
+    if ($build.IsCpp) {
+        $manifest.id = $build.Id
+        $manifest.sample = $build.Sample
+        $manifest.optimization = $build.Optimization
+        $manifest.language = 'C++'
+        $inputPaths = @($build.SourceFile)
+        $eventHeader = Join-Path (Split-Path -Parent $build.SourceFile) 'CppTestEvents.h'
+        if (Test-Path -LiteralPath $eventHeader -PathType Leaf) { $inputPaths += $eventHeader }
+        $manifest.inputs = @($inputPaths | ForEach-Object {
+            [ordered]@{ path = $_; sha256 = (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash }
+        })
+        $manifest.outputs.mapSha256 = (Get-FileHash -LiteralPath $mapFile -Algorithm SHA256).Hash
+    }
+
+    $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestFile -Encoding utf8
 }
 
-$compilerArguments += @(
-    '/link', '/MACHINE:ARM64', '/SUBSYSTEM:CONSOLE', '/INCREMENTAL:NO',
-    '/DEBUG:FULL', '/OPT:NOICF', "/MAP:$mapFile",
-    "/PDB:$programPdb",
-    "/LIBPATH:$toolsetLib",
-    "/LIBPATH:$($sdk.UcrtLib)",
-    "/LIBPATH:$($sdk.UmLib)"
-)
-
-$originalPath = $env:PATH
-try {
-    $env:PATH = "$(Split-Path -Parent $compiler);$originalPath"
-    & $compiler @compilerArguments
-    if ($LASTEXITCODE -ne 0) {
-        throw "Building the ARM64 /$RuntimeLibrary sample failed."
+if ($SampleSet -eq 'Cpp') {
+    $index = [ordered]@{
+        schema = 1
+        architecture = 'arm64'
+        samples = @($builds | ForEach-Object {
+            [ordered]@{
+                id = $_.Id
+                sample = $_.Sample
+                runtimeLibrary = $_.RuntimeLibrary
+                optimization = $_.Optimization
+                manifest = "$($_.Id)/build.json"
+            }
+        })
     }
-} finally {
-    $env:PATH = $originalPath
+    New-Item -ItemType Directory -Path $cppRoot -Force | Out-Null
+    $index | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $cppRoot 'samples.json') -Encoding utf8
 }
-
-Assert-File -Path $executable
-Assert-File -Path $mapFile
-Assert-File -Path $objectFile
-Assert-File -Path $compilerPdb
-Assert-File -Path $programPdb
-
-$manifest = [ordered]@{
-    runtimeLibrary = $RuntimeLibrary
-    source = [ordered]@{
-        path = $sourceFile
-        sha256 = (Get-FileHash -LiteralPath $sourceFile -Algorithm SHA256).Hash
-    }
-    compiler = [ordered]@{
-        path = $compiler
-        toolsetVersion = $toolset.Version.ToString()
-        toolsetDirectory = $toolsetDirectory
-        arguments = $compilerArguments
-    }
-    windowsSdk = [ordered]@{
-        root = $sdkDirectory
-        version = $sdkVersion
-    }
-    outputs = [ordered]@{
-        executable = $executable
-        executableSha256 = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash
-        map = $mapFile
-        object = $objectFile
-        compilerPdb = $compilerPdb
-        programPdb = $programPdb
-    }
-}
-
-$manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestFile -Encoding utf8
