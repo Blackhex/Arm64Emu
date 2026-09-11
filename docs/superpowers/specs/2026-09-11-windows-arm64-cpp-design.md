@@ -2,28 +2,31 @@
 
 Date: 2026-09-11
 
-Status: Design sections approved; written specification awaiting user review.
+Status: Design sections and dual-linkage scope approved; revised written specification awaiting user review.
 
 ## Goal
 
 Run native MSVC ARM64 C++ console programs on the Windows x64 host through
 the existing Qiling/Unicorn stack. Verify both core C++ runtime/type features
-and standard C++ exception recovery, using real C++ runtime and Windows
-exception code on Cortex-A72.
+and standard C++ exception recovery in both `/MT` and `/MD` builds, using
+real C++ runtime and Windows exception code on Cortex-A72.
 
 This is one milestone with two ordered, mandatory acceptance gates:
 
 1. Core C++ output, allocation, object lifetime, virtual dispatch, and RTTI.
 2. Standard C++ throw/catch, cross-function unwinding, rethrow, and RAII cleanup.
 
-Passing the first gate alone does not complete C++ support for this milestone.
-Success must be demonstrated uncached, cold-cache, and warm-cache on both
-local Release and Debug backends. Existing C and x64 coverage must remain intact.
+Both gates must pass for each linkage. Passing only the core gate or only one
+linkage does not complete this milestone. Success must be demonstrated
+uncached, cold-cache, and warm-cache on both local Release and Debug backends.
+Existing C and x64 coverage must remain intact.
 
 ## Fixed Scope
 
 - Keep the Windows x64 host and Cortex-A72 guest CPU. No ARM64_MAX workaround.
-- Build native AA64 PE32+ executables with MSVC `/MD /EHsc /GR /arch:armv8.0`.
+- Build each required native AA64 PE32+ sample with both MSVC `/MT` and `/MD`,
+  using `/EHsc /GR /arch:armv8.0` for each build. Use the same source and
+  semantic assertions for both linkages, not separate emulator implementations.
 - Use normal compiler/linker CRT startup and normal termination. Do not use
   `/ENTRY`, `/NODEFAULTLIB`, substituted entry points, or disabled security
   checks to bypass runtime requirements.
@@ -40,8 +43,8 @@ local Release and Debug backends. Existing C and x64 coverage must remain intact
 
 Out of scope: software SEH using `RaiseException` with `__try`/`__except`,
 filtered/unfiltered unhandled-exception parity, `/EHa` asynchronous exceptions,
-general multithreaded applications, exhaustive STL coverage, C++ `/MT` or
-`/MDd`, GUI/driver/kernel execution, ARM64EC guest images, alternate-view
+general multithreaded applications, exhaustive STL coverage, debug CRT linkage
+(`/MTd` and `/MDd`), GUI/driver/kernel execution, ARM64EC guest images, alternate-view
 transformation, and arbitrary Windows application compatibility.
 
 The runtime may internally use Windows exception mechanisms for `/EHsc`.
@@ -61,7 +64,10 @@ needed for the selected C++ exceptions.
 
 The completed C `/MD` milestone verifies real native formatting, required
 CRT initialization, normal exit, and all three cache modes. It does not
-establish C++ library or exception compatibility.
+establish C++ library or exception compatibility. Existing C `/MT` support
+also remains implemented, but its coverage does not verify the statically
+linked C++ library, RTTI, or exception helpers. This milestone adds that
+coverage alongside dynamic C++ runtime coverage.
 
 The existing x64 C++ suite covers `std::cout`, `typeid`, `dynamic_cast`, virtual
 methods, and virtual destruction. Its caught-exception sample checks typed
@@ -77,8 +83,9 @@ and guest control flow must all pass the new gates.
 
 ## Approaches Considered
 
-1. **Native-first, selected.** Reuse the real MSVC C++ runtime and native
-   Windows exception routines. Fix demonstrated loader, state, ABI, or OS
+1. **Native-first, selected.** Reuse real MSVC C++ runtime code linked into
+  the executable or runtime DLLs, together with native Windows exception
+  routines. Fix demonstrated loader, state, ABI, or OS
    boundary defects in their existing owners. This follows the shared x64
    direction and avoids reproducing the C++ ABI in Python, but native DLL
    paths and their platform dependencies still need verification.
@@ -132,15 +139,17 @@ The harness compares the complete expected sequence, not just counts of
 printed success markers. Expectations must not depend on optional copy
 elision or other compiler-permitted differences in temporary-object creation.
 
-Compile the exception probe in separate `/Od` and `/O2` variants. Keep the
-cross-function frames present with targeted no-inline annotations and without
-whole-program optimization that removes the tested boundary. Do not disable
-the optimizer globally in the `/O2` variant or hardcode one stack layout.
+Compile the exception probe in separate `/Od` and `/O2` variants for both
+`/MT` and `/MD`. Keep the cross-function frames present with targeted no-inline
+annotations and without whole-program optimization that removes the tested
+boundary. Do not disable the optimizer globally in the `/O2` variant or
+hardcode one stack layout.
 
 The required set is Hello World, type checks, unoptimized exception checks,
-and optimized exception checks. All four run in every required cache/backend
-combination. A failed semantic check must produce an observable failure and
-nonzero guest result, not merely a log message followed by success.
+and optimized exception checks, each built with both linkages: eight distinct
+build variants. All eight run in every required cache/backend combination.
+A failed semantic check must produce an observable failure and nonzero guest
+result, not merely a log message followed by success.
 
 ## Component Design
 
@@ -152,29 +161,38 @@ second independent MSVC setup implementation. Existing C defaults and command
 lines retain their meaning.
 
 Write C++ executables, object files, maps, PDBs, and build manifests beneath
-`build/guests/arm64_windows_cpp`. Each sample and optimization variant has a
-distinct output identity, with no shared writable intermediate files.
+`build/guests/arm64_windows_cpp`, separated into `MT` and `MD` subdirectories.
+Each linkage, sample, and optimization variant has a distinct output identity,
+with no shared writable intermediate files or overwriting between linkages.
 
 Record source hashes, the actual compiler/toolset/SDK, linker arguments,
 optimization mode, runtime linkage, and output hashes per sample. Verify
-AA64/PE32+ identity and actual dynamic C++ imports from the emitted PEs.
-Release/Debug select the host Unicorn backend, not different guest CRT linkage.
+AA64/PE32+ identity and inspect the emitted PE's imports for linkage evidence.
+For `/MD`, verify the required dynamic C++ runtime imports. For `/MT`, verify
+static runtime selection and that the executable's direct imports do not
+require dynamic C/C++ CRT libraries; Windows system DLL imports remain valid.
+Release/Debug select the host Unicorn backend independently of guest linkage
+and optimization, and never imply `/MTd` or `/MDd`.
 
 ### Dependency Collection and Fixtures
 
 Use `Qiling/examples/rootfs/arm64_windows_cpp` as the private C++ fixture.
 Extend the existing collector to compute the union of required imports,
-API-set targets, and required forwarders for the selected sample set.
-Associate dependencies with the samples that require them; do not infer
-requirements by enumerating every export or every DLL in the source directory.
+API-set targets, and required forwarders for the selected sample set across
+both linkages. Associate dependencies with each linkage/sample/optimization
+identity; do not infer requirements by enumerating every export or every DLL
+in the source directory.
 
 Begin with the verified Windows 11 UCRT `10.0.22621.7582`, retained separately
 at `build/windows11-arm64-23h2-ucrt/ucrtbase.dll`, SHA-256
 `5e693cedd61141542b3ba319cf24d91d2915ee27ed6b1a0b8e11b5d289359cf9`.
-Use the installed ARM64 VC runtime source directory as the initial source of
-C++ dependencies such as `msvcp140.dll`; the actual imports determine which
-runtime and auxiliary DLLs are consumed. Do not assume all files have the
-same version as `vcruntime140.dll`.
+For dynamically required C++ dependencies such as `msvcp140.dll`, use the
+installed ARM64 VC runtime source directory initially; actual imports
+determine which runtime and auxiliary DLLs are consumed. Do not assume all
+files have the same version as `vcruntime140.dll`. `/MT` gets its static C++
+runtime from the recorded MSVC/SDK libraries at build time. Do not force-load
+dynamic CRT DLLs for `/MT` just because they exist in the fixture union or
+are needed by `/MD`; follow its actual required system dependency closure.
 
 Validate consumed files' architecture/native view, versions, signatures, and
 hashes, and record their sources. Do not claim the resulting individually
@@ -200,17 +218,26 @@ the existing per-emulator native-runtime policy. Extend the bounded CRT
 module allowlist only for the required MSVC C++ runtime families; the sample
 closure, not the allowlist, determines what is loaded.
 
+Use the same shared policy and exception opt-in for both linkages. `/MT`
+runtime bodies linked into the main executable execute as ordinary guest
+code; they do not require synthetic DLL registration or a second CRT engine.
+The DLL allowlist applies only when the actual dependency closure loads a
+runtime DLL.
+
 Eligibility depends on the resolved address's actual validated loaded-image
 owner and executable native/default-view ranges. Retain compatible shared
 AArch64 ranges inside validated AA64 images while excluding x64 code and
 unsupported guest-image machines. Do not equate a C++ export name or import
 label with native eligibility.
 
-Required C++ runtime initializers must execute and return success using the
-existing strict initialization contract. Preserve full caller CPU-context
-restoration, native return-observer semantics, and explicit user CALL
-overrides. Acceptance uses observation, not overrides that manufacture C++
-results. Default C and x64 policies remain unchanged.
+For each actually loaded required CRT DLL, its initializer must execute and
+return success using the existing strict initialization contract. `/MT`
+instead proves its linked runtime startup and teardown through the normal
+EXE path; absence of a dynamic CRT DLL is not a missing DllMain failure.
+Preserve full caller CPU-context restoration, native return-observer
+semantics, and explicit user CALL overrides. Acceptance uses observation, not
+overrides that manufacture C++ results. Default C and x64 policies remain
+unchanged.
 
 ### Native Exception Path
 
@@ -225,7 +252,9 @@ The intended flow is normal CRT startup, guest `main`, native C++ throw and
 language handlers, native Windows dispatch/stack walking/unwinding, guest
 cleanup and catch continuation, normal return, and CRT termination. Reuse
 the existing function-table lookup, PE mapping, passthrough hooks, and
-Windows state services where their contracts apply.
+Windows state services where their contracts apply. The same machinery must
+handle compiler/CRT code and metadata residing in the `/MT` executable or
+the `/MD` runtime DLLs; do not assume language handlers always live in a DLL.
 
 Correct missing ARM64 context or OS-boundary behavior at its existing owner
 with focused regressions. Use the Windows ARM64 context layout and calling
@@ -249,11 +278,14 @@ boundaries, document the reduced blocker and obtain a design amendment.
 Acceptance must establish all of the following for every workload variant:
 
 - The actual local Qiling import, local Unicorn bindings/DLL, guest machine,
-  compiler flags, runtime files, and Cortex-A72 model are verified.
-- Applicable required C++ runtime DLL initialization reaches its expected
-  return boundary with nonzero BOOL before normal startup proceeds.
+  compiler flags, linkage, runtime files, and Cortex-A72 model are verified.
+- Every actually required CRT DLL initializer reaches its expected return
+  boundary with nonzero BOOL before normal startup proceeds. Do not require
+  or fabricate DLL initialization records for statically linked CRT code.
 - Normal CRT startup and `main` execute, and core operations reach genuine
-  C++ runtime implementation code rather than only an export thunk.
+  C++ runtime implementation code rather than only an export thunk. Use EXE
+  map/symbol and instruction evidence for `/MT`, and the actual loaded runtime
+  implementation for `/MD`. Prove normal runtime teardown in both cases.
 - Exception workloads visit native dispatch/unwind and language-handler
   paths, execute guest destructors/catches, and satisfy the complete event
   record, payload, identity, and continuation assertions.
@@ -268,10 +300,11 @@ Acceptance must establish all of the following for every workload variant:
   timeout, missing handler, or partial success output is insufficient.
 
 Keep bounded guest execution and external process timeouts and record their
-limits. Exceptions, failed initializers, unsupported instructions, unexpected
-missing APIs, false returns, or failed semantic assertions must fail the gate
-with module/API or guest-PC context. Do not replace them with unconditional
-success stubs or suppressed errors.
+limits. Unexpected emulator/host exceptions, failed initializers, unsupported
+instructions, unexpected missing APIs, false returns, or failed semantic
+assertions must fail the gate with module/API or guest-PC context. Expected
+guest C++ exceptions must instead satisfy their catch/unwind assertions.
+Do not replace failures with unconditional success stubs or suppressed errors.
 
 Use focused synthetic tests for validation and failure policies where useful,
 but never treat a synthetic DLL, patched runtime, or monkeypatched dispatcher
@@ -281,16 +314,23 @@ stand-alone PE runner.
 
 ## Cache and Regression Gates
 
-Run all four C++ variants uncached, cold-cache, and warm-cache in separate
-emulator instances on both Release and Debug. Reconstruct current-process
-imports, runtime state, exception policy, and required initialization on every
-load. A cache hit is not an initialized C++ runtime or a saved exception state.
+Run all four workload/optimization variants for each of `/MT` and `/MD`
+uncached, cold-cache, and warm-cache in separate emulator instances on both
+Release and Debug: 48 required workload executions before focused and legacy
+regression tests. Stage an independent cold/warm cache pair for each build
+identity/backend. Its warm run reuses only the cache files produced by its
+paired cold run, not a different build identity or backend's cache; each run
+gets a fresh registry overlay. Reconstruct current-process imports, runtime
+state, exception policy, and required initialization on every load. A cache
+hit is not an initialized C++ runtime or a saved exception state.
 
 Retain the five-field cache contract and private per-load payloads. Derive
 cache expectations from each executed workload's actual dependency closure,
 not the complete fixture union or the C sample's five DLLs. Cold runs must
 create the expected entries; warm runs must restore them without unexpected
-rewrites. Do not reuse writable process state between test cases.
+rewrites. `/MT` still exercises the cache for its required Windows DLLs, not
+for its statically linked runtime. Do not reuse writable process state between
+test cases.
 
 Run the entire existing C dynamic/static ARM64 selections and the original
 x64 selection on both backends. Retain the two existing x64 wchar skips and
@@ -301,19 +341,23 @@ Check source/fixture integrity, not just test exit codes.
 ## Workflows and Documentation
 
 Add explicit C++ build, setup, verify, run, and test tasks. The run task offers
-the four named workloads through a sample selector. Normal runs and tests use
-the same profile, runtime policy, CPU, and selected optimization artifact.
+the four named workloads and an explicit `/MT` or `/MD` linkage selection.
+Both linkages are included in the C++ build/test selections; a default run
+choice must not hide either one. Normal runs and tests use the same profile,
+runtime policy, CPU, linkage, and selected optimization artifact.
 
 New C++ environment inputs are separate from existing C variables. Preserve
 all existing task labels, default build/test chains, and C output paths.
 The implementation plan will keep names consistent across build manifests,
 the sample selector, fixture verification, and test inputs.
 
-After both gates pass, document usage in README and update the current-only
-x64/ARM64 parity assessment with explicit status columns and tested limits.
-Standard C++ exception recovery is not a claim of software SEH, unhandled
-exception parity, or a complete ARM64 unwind implementation. Do not reintroduce
-setup history or provenance walkthroughs into the assessment.
+After both gates pass for both linkages, document usage in README and update
+the current-only x64/ARM64 parity assessment with explicit status columns and
+tested limits. Report `/MT` and `/MD` evidence separately; a pass in one is
+not verification of the other. Standard C++ exception recovery is not a claim
+of software SEH, unhandled exception parity, or a complete ARM64 unwind
+implementation. Do not reintroduce setup history or provenance walkthroughs
+into the assessment.
 
 ## Delivery and Review Gates
 
