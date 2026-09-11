@@ -720,6 +720,182 @@
       "dependsOn": ["Build/All/Debug", "Build/Windows ARM64 MD sample", "Verify/Windows ARM64 MD rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
+    },
+    {
+      "label": "Build/Windows ARM64 C++ samples",
+      "detail": "Build all eight ARM64 C++ MT/MD sample variants.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/build-windows-arm64.ps1",
+        "-SampleSet",
+        "Cpp"
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Setup/Windows ARM64 C++ rootfs",
+      "detail": "Collect and verify the C++ sample set's private Windows 11 dependencies.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-SampleSet",
+        "Cpp"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 C++ samples"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify/Windows ARM64 C++ rootfs",
+      "detail": "Verify current C++ sample identities and installed dependency closures.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-SampleSet",
+        "Cpp",
+        "-VerifyOnly"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 C++ samples"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows ARM64 C++/Release",
+      "detail": "Choose an MT/MD C++ workload and run it on Cortex-A72 with the Release backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/build/guests/arm64_windows_cpp/${input:windowsArm64CppLinkage}/${input:windowsArm64CppWorkload}.exe",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
+        "--profile",
+        "${workspaceFolder}/Qiling/examples/profiles/windows_arm64_cpp.ql",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 C++ samples", "Verify/Windows ARM64 C++ rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows ARM64 C++/Debug",
+      "detail": "Choose the same MT/MD C++ workloads with the Debug backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/build/guests/arm64_windows_cpp/${input:windowsArm64CppLinkage}/${input:windowsArm64CppWorkload}.exe",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
+        "--profile",
+        "${workspaceFolder}/Qiling/examples/profiles/windows_arm64_cpp.ql",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Build/Windows ARM64 C++ samples", "Verify/Windows ARM64 C++ rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Windows ARM64 C++/Release",
+      "detail": "Run both-linkage C++ runtime, native unwind, exception, and cache tests on Release.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "-v",
+        "test_windows_arm64_cpp",
+        "test_windows_arm64_cpp_exceptions"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
+          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
+          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64 C++ samples", "Verify/Windows ARM64 C++ rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Windows ARM64 C++/Debug",
+      "detail": "Run the same C++ acceptance matrix on the Debug backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "-v",
+        "test_windows_arm64_cpp",
+        "test_windows_arm64_cpp_exceptions"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
+          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
+          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Build/Windows ARM64 C++ samples", "Verify/Windows ARM64 C++ rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
     }
   ],
   "inputs": [
@@ -755,6 +931,40 @@
       "id": "windowsArm64Registry",
       "type": "promptString",
       "description": "Absolute path to the prepared ARM64 Windows registry hive directory"
+    },
+    {
+      "id": "windowsArm64CppLinkage",
+      "type": "pickString",
+      "description": "C++ runtime linkage",
+      "default": "MT",
+      "options": [
+        "MT",
+        "MD"
+      ]
+    },
+    {
+      "id": "windowsArm64CppWorkload",
+      "type": "pickString",
+      "description": "C++ workload",
+      "default": "hello/CppHelloWorld",
+      "options": [
+        {
+          "label": "Hello World",
+          "value": "hello/CppHelloWorld"
+        },
+        {
+          "label": "Types and object lifetime",
+          "value": "types/TestCppTypes"
+        },
+        {
+          "label": "Exceptions and RAII (/Od)",
+          "value": "exceptions-od/TestCppEx"
+        },
+        {
+          "label": "Exceptions and RAII (/O2)",
+          "value": "exceptions-o2/TestCppEx"
+        }
+      ]
     }
   ]
 }

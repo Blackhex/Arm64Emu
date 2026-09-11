@@ -29,17 +29,22 @@ shared Python environment goes into `.venv/`; neither is tracked by Git.
 | `Build/All/Release` / `Build/All/Debug` | Build Unicorn first, then prepare and verify Qiling. Release is the default build. |
 | `Build/Windows ARM64 sample` | Build the guest `/MT` ARM64 PE sample at `build/guests/arm64_windows/hello.exe`, independent of backend configuration. |
 | `Build/Windows ARM64 MD sample` | Build the separate `/MD /arch:armv8.0` ARM64 PE sample at `build/guests/arm64_windows_md/hello.exe`, independent of backend configuration. |
+| `Build/Windows ARM64 C++ samples` | Build all eight ARM64 C++ sample variants under `build/guests/arm64_windows_cpp`, covering `/MT` and `/MD` across the four supported workloads. |
 | `Test/Release` / `Test/Debug` | Run Unicorn's native CTest suite, seven Qiling CPU-model checks, and dynamic/static ARM64 Linux ELF tests. Release is the default test. |
 | `Test/Windows ARM64/Release` / `Test/Windows ARM64/Debug` | Run the seven `test_pe.QLWinSingleTestHelperTests`, the focused `test_windows_arm64` module, and the real `/MT` acceptance cases `test_pe.PETest.test_pe_win_arm64_hello_static` and `test_pe.PETest.test_pe_win_arm64_hello_static_cached`. |
 | `Test/Windows ARM64 MD/Release` / `Test/Windows ARM64 MD/Debug` | Run the native dynamic CRT unit, integration, workflow, and cache checks for the `/MD` ARM64 sample against the selected backend. |
+| `Test/Windows ARM64 C++/Release` / `Test/Windows ARM64 C++/Debug` | Run both-linkage ARM64 C++ runtime, exception, native unwind, and cache workflow tests with the selected backend. |
 | `Run/Release` / `Run/Debug` | Build and run the native Unicorn ARM64 sample, then Qiling's ARM64 Linux Hello World using the same backend configuration. |
 | `Run/Windows ARM64/Release` / `Run/Windows ARM64/Debug` | Run the guest `/MT` ARM64 PE sample through Qiling with the selected local Unicorn backend after rootfs verification. |
 | `Run/Windows ARM64 MD/Release` / `Run/Windows ARM64 MD/Debug` | Run the guest `/MD` ARM64 PE sample through Qiling with the selected local Unicorn backend after dynamic-rootfs verification. |
+| `Run/Windows ARM64 C++/Release` / `Run/Windows ARM64 C++/Debug` | Run the selected ARM64 C++ `/MT` or `/MD` workload through Qiling with the shared C++ profile and selected backend. |
 | `Setup/Qiling rootfs` | Initialize Qiling's nested rootfs submodule at its recorded revision; test and Qiling run tasks invoke this automatically. The initial download can be large. |
 | `Setup/Windows ARM64 rootfs` | Prepare the Release workspace environment, then prompt for an ARM64 `System32` source directory and a prepared registry-hive directory, and collect the exact DLLs and hives into `Qiling/examples/rootfs/arm64_windows`. This task does not download files or request elevation. |
 | `Verify/Windows ARM64 rootfs` | Prepare the Release workspace environment, then re-validate `Qiling/examples/rootfs/arm64_windows` with the strict manifest, DLL hashes, registry hashes, and the current `/MT` sample-derived preload set. |
 | `Setup/Windows ARM64 MD rootfs` | Collect the pinned Windows 11 ARM64 UCRT and the `/MD` sample's actual dynamic dependencies into the isolated `Qiling/examples/rootfs/arm64_windows_md` fixture. |
 | `Verify/Windows ARM64 MD rootfs` | Re-validate the isolated dynamic fixture, file hashes, and runtime closure without requiring the original source directories. |
+| `Setup/Windows ARM64 C++ rootfs` | Collect the pinned Windows 11 UCRT plus the current ARM64 C++ sample-set dependency closure into the isolated `Qiling/examples/rootfs/arm64_windows_cpp` fixture. |
+| `Verify/Windows ARM64 C++ rootfs` | Re-validate the installed ARM64 C++ fixture, current sample identities, and their recorded dependency closure without requiring the original source directories. |
 | `Clean/Release` / `Clean/Debug` | Remove native outputs for that configuration, retaining sources and the Python environment. |
 
 `Build/Release` and `Build/Debug` remain aliases for the corresponding
@@ -184,6 +189,42 @@ timing. Unknown native prototypes can still be observed with address hooks. Do
 not distribute Microsoft binaries or hive contents. This verifies the selected C
 workload, not general C++, exception unwinding, or arbitrary Windows 11 DLL
 compatibility.
+
+## Windows ARM64 C++
+
+The C++ workflows build the same sources with `/MT` and `/MD`, using
+`/EHsc /GR /arch:armv8.0`. Choose Hello World, type/lifetime checks, or
+exception/RAII checks in `/Od` or `/O2` form. Both linkage choices are available
+with the Release and Debug host backends; those backends do not select debug
+CRT linkage.
+
+Run `Build/Windows ARM64 C++ samples`, then `Setup/Windows ARM64 C++ rootfs`.
+Use `Run/Windows ARM64 C++/Release` or `Run/Windows ARM64 C++/Debug` and select
+the linkage and workload. The matching `Test/Windows ARM64 C++/*` tasks include
+both linkages, native context probes, and per-build cold/warm checks.
+
+C++ outputs are isolated below `build/guests/arm64_windows_cpp/MT` and `MD`.
+The private fixture is `Qiling/examples/rootfs/arm64_windows_cpp`; setup records
+each sample's dependencies and their union. `/MT` does not force-load DLLs
+needed only by `/MD`. Existing C and default native/Linux workflows are
+unchanged.
+
+The build task calls [.vscode/build-windows-arm64.ps1](.vscode/build-windows-arm64.ps1)
+with `-SampleSet Cpp`. The setup and verify tasks call
+[.vscode/setup-windows-arm64-md.ps1](.vscode/setup-windows-arm64-md.ps1) with
+`-SampleSet Cpp`, and verification adds `-VerifyOnly` so it stays independent of
+the original source directories. That setup script also accepts an optional
+`-SampleManifest` override for a different `samples.json`, along with the same
+`-System32`, `-Registry`, `-Ucrt`, `-VcRuntimeDirectory`, and `-Rootfs` source
+overrides used for explicit collection. The run tasks use the opt-in profile
+[Qiling/examples/profiles/windows_arm64_cpp.ql](Qiling/examples/profiles/windows_arm64_cpp.ql).
+Use the existing pinned Windows 11 23H2 ARM64 `ucrtbase.dll` retained at
+`build/windows11-arm64-23h2-ucrt/ucrtbase.dll`; the dynamic CRT section above
+records its concrete version, hash, and download source.
+
+The C++ profile opts into required native runtime modules and the bounded ARM64
+exception path. It does not enable general ARM64EC guests, software SEH,
+unhandled-exception parity, GUI applications, or an entire Windows system.
 
 Validated scope in this workspace:
 
