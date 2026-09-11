@@ -1,0 +1,352 @@
+# Windows ARM64 Native C++ Runtime and Exceptions
+
+Date: 2026-09-11
+
+Status: Design sections approved; written specification awaiting user review.
+
+## Goal
+
+Run native MSVC ARM64 C++ console programs on the Windows x64 host through
+the existing Qiling/Unicorn stack. Verify both core C++ runtime/type features
+and standard C++ exception recovery, using real C++ runtime and Windows
+exception code on Cortex-A72.
+
+This is one milestone with two ordered, mandatory acceptance gates:
+
+1. Core C++ output, allocation, object lifetime, virtual dispatch, and RTTI.
+2. Standard C++ throw/catch, cross-function unwinding, rethrow, and RAII cleanup.
+
+Passing the first gate alone does not complete C++ support for this milestone.
+Success must be demonstrated uncached, cold-cache, and warm-cache on both
+local Release and Debug backends. Existing C and x64 coverage must remain intact.
+
+## Fixed Scope
+
+- Keep the Windows x64 host and Cortex-A72 guest CPU. No ARM64_MAX workaround.
+- Build native AA64 PE32+ executables with MSVC `/MD /EHsc /GR /arch:armv8.0`.
+- Use normal compiler/linker CRT startup and normal termination. Do not use
+  `/ENTRY`, `/NODEFAULTLIB`, substituted entry points, or disabled security
+  checks to bypass runtime requirements.
+- Use genuine Windows 11 system DLLs and compatible native ARM64 MSVC runtime
+  DLLs. Do not substitute a Windows 10 runtime to evade an ISA requirement.
+- Execute C++ library operations, RTTI, language handlers, and destructor
+  bodies as guest code, not Python implementations that reproduce results.
+- Prefer the native Windows exception dispatch/unwind machinery, as the x64
+  implementation does. Emulate required OS boundaries through shared hooks.
+- Preserve the existing Windows loader, scalar ABI, native-runtime policy,
+  cache, thread/context abstractions, and strict ARM64 diagnostics.
+- Keep C++ build outputs, profiles, fixtures, and writable runtime state
+  separate from both existing C fixtures.
+
+Out of scope: software SEH using `RaiseException` with `__try`/`__except`,
+filtered/unfiltered unhandled-exception parity, `/EHa` asynchronous exceptions,
+general multithreaded applications, exhaustive STL coverage, C++ `/MT` or
+`/MDd`, GUI/driver/kernel execution, ARM64EC guest images, alternate-view
+transformation, and arbitrary Windows application compatibility.
+
+The runtime may internally use Windows exception mechanisms for `/EHsc`.
+Excluding a separate SEH workload does not permit bypassing the mechanisms
+needed for the selected C++ exceptions.
+
+## Baseline and Existing Evidence
+
+| Component | Revision or evidence |
+| --- | --- |
+| Parent | `63ad216620855fabcd5403249873bc769365a4d2` |
+| Qiling | `45e1246f9a8a527c8d3fe45291434381dfdfcc59` |
+| Unicorn | `7c5db94191defc1e04a4f66f4eb1220903cba837` |
+| Existing dynamic C tests | 50 passes on each backend |
+| Existing static Windows ARM64 selection | 115 passes on each backend |
+| Existing x64 selection | 26 passes and two existing wchar skips on each backend |
+
+The completed C `/MD` milestone verifies real native formatting, required
+CRT initialization, normal exit, and all three cache modes. It does not
+establish C++ library or exception compatibility.
+
+The existing x64 C++ suite covers `std::cout`, `typeid`, `dynamic_cast`, virtual
+methods, and virtual destruction. Its caught-exception sample checks typed
+and nested catches, but does not establish rethrow identity or exact RAII
+cleanup order. Its SEH and unhandled-exception cases are separate tests and
+remain outside the new ARM64 workload selection.
+
+The shared Windows hooks already delegate much x64 exception processing to
+native DLL routines. ARM64 `RtlVirtualUnwind` explicitly raises
+not-implemented. Removing that rejection alone is not evidence of correct
+unwinding; native metadata handling, context restoration, handler execution,
+and guest control flow must all pass the new gates.
+
+## Approaches Considered
+
+1. **Native-first, selected.** Reuse the real MSVC C++ runtime and native
+   Windows exception routines. Fix demonstrated loader, state, ABI, or OS
+   boundary defects in their existing owners. This follows the shared x64
+   direction and avoids reproducing the C++ ABI in Python, but native DLL
+   paths and their platform dependencies still need verification.
+2. **Qiling-managed ARM64 unwinder.** Keep C++ library code native while
+   implementing unwind decoding and context restoration in Qiling. This
+   offers direct control but introduces a substantial architecture-specific
+   subsystem and a larger conformance burden. It is not authorized as an
+   automatic fallback if native-first work encounters a blocker.
+
+Both selected gates remain mandatory. A change of architecture requires a
+reviewed design amendment rather than a reduced definition of success.
+
+## Workload Contract
+
+### Gate 1: Core Runtime and Types
+
+Reuse the existing C++ Hello World and type-test sources, extending the latter
+only where its checks are insufficient for the agreed contract:
+
+- `std::cout` produces the exact expected Hello World line, accepting LF or
+  CRLF line endings only.
+- `new` allocates an object used by the guest and `delete` destroys it through
+  the intended base pointer.
+- Construction and normal destruction occur in the expected order.
+- Virtual dispatch reaches the derived implementation.
+- `typeid` returns the expected type identities.
+- A successful pointer cross-cast resolves the correct subobject, and a
+  failing pointer `dynamic_cast` returns null without throwing.
+- Virtual destruction runs the appropriate derived and base destructors once.
+
+Preserve the meaning of existing x64 assertions and fixtures. Additional
+ARM64 checks must not remove the existing success/failure coverage or require
+rewriting the recorded x64 binaries just to fit new expectations.
+
+### Gate 2: Standard C++ Exceptions
+
+Extend the existing caught-exception fixture for these explicit cases:
+
+| Case | Required observation |
+| --- | --- |
+| Typed catch | The matching handler runs and receives the original type and payload. |
+| Nonmatching handler | A wrong-type handler is bypassed; the appropriate outer handler runs. |
+| Nested exceptions | Inner handling preserves the correct outer exception state and continuation. |
+| Cross-function throw | A throw crosses real call frames and resumes at the correct catch location. |
+| Rethrow | `throw;` preserves exception identity and payload through an outer catch. |
+| RAII cleanup | Fully constructed automatic objects are destroyed exactly once in reverse lifetime order as their frames unwind. |
+| Constructor failure | Fully constructed members/bases are cleaned up; the incomplete object's own destructor is not called. |
+
+Use a deterministic guest-owned event record and explicit payload/state checks.
+The harness compares the complete expected sequence, not just counts of
+printed success markers. Expectations must not depend on optional copy
+elision or other compiler-permitted differences in temporary-object creation.
+
+Compile the exception probe in separate `/Od` and `/O2` variants. Keep the
+cross-function frames present with targeted no-inline annotations and without
+whole-program optimization that removes the tested boundary. Do not disable
+the optimizer globally in the `/O2` variant or hardcode one stack layout.
+
+The required set is Hello World, type checks, unoptimized exception checks,
+and optimized exception checks. All four run in every required cache/backend
+combination. A failed semantic check must produce an observable failure and
+nonzero guest result, not merely a log message followed by success.
+
+## Component Design
+
+### Build and Sample Identity
+
+Extend the existing ARM64 build tooling with a named C++ sample set. Reuse
+toolchain/SDK discovery and output-manifest generation; do not introduce a
+second independent MSVC setup implementation. Existing C defaults and command
+lines retain their meaning.
+
+Write C++ executables, object files, maps, PDBs, and build manifests beneath
+`build/guests/arm64_windows_cpp`. Each sample and optimization variant has a
+distinct output identity, with no shared writable intermediate files.
+
+Record source hashes, the actual compiler/toolset/SDK, linker arguments,
+optimization mode, runtime linkage, and output hashes per sample. Verify
+AA64/PE32+ identity and actual dynamic C++ imports from the emitted PEs.
+Release/Debug select the host Unicorn backend, not different guest CRT linkage.
+
+### Dependency Collection and Fixtures
+
+Use `Qiling/examples/rootfs/arm64_windows_cpp` as the private C++ fixture.
+Extend the existing collector to compute the union of required imports,
+API-set targets, and required forwarders for the selected sample set.
+Associate dependencies with the samples that require them; do not infer
+requirements by enumerating every export or every DLL in the source directory.
+
+Begin with the verified Windows 11 UCRT `10.0.22621.7582`, retained separately
+at `build/windows11-arm64-23h2-ucrt/ucrtbase.dll`, SHA-256
+`5e693cedd61141542b3ba319cf24d91d2915ee27ed6b1a0b8e11b5d289359cf9`.
+Use the installed ARM64 VC runtime source directory as the initial source of
+C++ dependencies such as `msvcp140.dll`; the actual imports determine which
+runtime and auxiliary DLLs are consumed. Do not assume all files have the
+same version as `vcruntime140.dll`.
+
+Validate consumed files' architecture/native view, versions, signatures, and
+hashes, and record their sources. Do not claim the resulting individually
+verified file set is a single matched Windows installation. If a required
+native path uses an ISA unavailable on A72, investigate the actual instruction
+and state, then review a compatible Windows 11 dependency selection and
+reverify closure. Do not silently change a pin, patch instructions, or use MAX.
+
+Preserve source and installed C fixture hashes. C++ registry overlays and
+caches must not share writable paths with the C fixtures. Keep Microsoft
+DLLs, hives, caches, and generated manifests ignored and private.
+
+Verify-only operates on installed files and the current sample set, without
+requiring original source directories. It verifies file hashes, runtime
+identity, and exact required closure. Preserve hash-matched provenance
+annotations during collection, without claiming independent authentication
+of those labels during source-independent verification.
+
+### Native C++ Runtime Policy
+
+Add a minimal `Qiling/examples/profiles/windows_arm64_cpp.ql` overlay and reuse
+the existing per-emulator native-runtime policy. Extend the bounded CRT
+module allowlist only for the required MSVC C++ runtime families; the sample
+closure, not the allowlist, determines what is loaded.
+
+Eligibility depends on the resolved address's actual validated loaded-image
+owner and executable native/default-view ranges. Retain compatible shared
+AArch64 ranges inside validated AA64 images while excluding x64 code and
+unsupported guest-image machines. Do not equate a C++ export name or import
+label with native eligibility.
+
+Required C++ runtime initializers must execute and return success using the
+existing strict initialization contract. Preserve full caller CPU-context
+restoration, native return-observer semantics, and explicit user CALL
+overrides. Acceptance uses observation, not overrides that manufacture C++
+results. Default C and x64 policies remain unchanged.
+
+### Native Exception Path
+
+Introduce a per-instance ARM64 native C++ exception opt-in in the C++ profile,
+defaulting off for existing C workflows. This controls the architecture-specific
+native exception path, not general permission to run unimplemented OS APIs.
+Only validated, exercised exception entry points receive the necessary
+native delegation. Do not add all of `ntdll.dll` to the CRT allowlist or
+disable ARM64 missing-API diagnostics globally.
+
+The intended flow is normal CRT startup, guest `main`, native C++ throw and
+language handlers, native Windows dispatch/stack walking/unwinding, guest
+cleanup and catch continuation, normal return, and CRT termination. Reuse
+the existing function-table lookup, PE mapping, passthrough hooks, and
+Windows state services where their contracts apply.
+
+Correct missing ARM64 context or OS-boundary behavior at its existing owner
+with focused regressions. Use the Windows ARM64 context layout and calling
+convention; x64 and ARM64 context structures are not interchangeable merely
+because both use 64-bit pointers. Preserve X18/TEB ownership, stack alignment,
+PC/SP/LR control flow, and applicable nonvolatile scalar/SIMD state.
+
+Native routines must consume the real function/unwind metadata for the
+executed frames. Do not invent handler addresses, skip invalid metadata,
+translate a failed lookup into a successful unwind, or force a catch to run.
+Unexercised metadata forms remain unverified, not implicitly supported.
+
+An actual syscall boundary reached by the selected user-mode path may need
+a specific faithful OS-service implementation. This does not authorize a
+general Windows kernel dispatcher, scheduler, or Python C++ exception engine.
+If native-first execution cannot satisfy the agreed gates within these
+boundaries, document the reduced blocker and obtain a design amendment.
+
+## Verification and Failure Semantics
+
+Acceptance must establish all of the following for every workload variant:
+
+- The actual local Qiling import, local Unicorn bindings/DLL, guest machine,
+  compiler flags, runtime files, and Cortex-A72 model are verified.
+- Applicable required C++ runtime DLL initialization reaches its expected
+  return boundary with nonzero BOOL before normal startup proceeds.
+- Normal CRT startup and `main` execute, and core operations reach genuine
+  C++ runtime implementation code rather than only an export thunk.
+- Exception workloads visit native dispatch/unwind and language-handler
+  paths, execute guest destructors/catches, and satisfy the complete event
+  record, payload, identity, and continuation assertions.
+- Focused frame/context probes check restored PC/SP/LR and nonvolatile
+  values, including saved SIMD state where the exercised ABI frame requires
+  it. A correct output string is not a substitute for context correctness.
+- No Python C++/CRT substitute supplies iostream, RTTI, exception, or lifetime
+  results. Observe startup as well as main-time code to catch substitution
+  during DLL initialization.
+- The program terminates through the normal CRT path with an observed guest
+  zero exit status. A host command returning zero, early emulator stop,
+  timeout, missing handler, or partial success output is insufficient.
+
+Keep bounded guest execution and external process timeouts and record their
+limits. Exceptions, failed initializers, unsupported instructions, unexpected
+missing APIs, false returns, or failed semantic assertions must fail the gate
+with module/API or guest-PC context. Do not replace them with unconditional
+success stubs or suppressed errors.
+
+Use focused synthetic tests for validation and failure policies where useful,
+but never treat a synthetic DLL, patched runtime, or monkeypatched dispatcher
+as successful application evidence. Extend the existing test framework and
+helpers rather than duplicating the completed C harness or building a new
+stand-alone PE runner.
+
+## Cache and Regression Gates
+
+Run all four C++ variants uncached, cold-cache, and warm-cache in separate
+emulator instances on both Release and Debug. Reconstruct current-process
+imports, runtime state, exception policy, and required initialization on every
+load. A cache hit is not an initialized C++ runtime or a saved exception state.
+
+Retain the five-field cache contract and private per-load payloads. Derive
+cache expectations from each executed workload's actual dependency closure,
+not the complete fixture union or the C sample's five DLLs. Cold runs must
+create the expected entries; warm runs must restore them without unexpected
+rewrites. Do not reuse writable process state between test cases.
+
+Run the entire existing C dynamic/static ARM64 selections and the original
+x64 selection on both backends. Retain the two existing x64 wchar skips and
+do not introduce new skips, expected-failure substitutions, timeouts, or
+weakened assertions. Record actual final counts when focused coverage grows.
+Check source/fixture integrity, not just test exit codes.
+
+## Workflows and Documentation
+
+Add explicit C++ build, setup, verify, run, and test tasks. The run task offers
+the four named workloads through a sample selector. Normal runs and tests use
+the same profile, runtime policy, CPU, and selected optimization artifact.
+
+New C++ environment inputs are separate from existing C variables. Preserve
+all existing task labels, default build/test chains, and C output paths.
+The implementation plan will keep names consistent across build manifests,
+the sample selector, fixture verification, and test inputs.
+
+After both gates pass, document usage in README and update the current-only
+x64/ARM64 parity assessment with explicit status columns and tested limits.
+Standard C++ exception recovery is not a claim of software SEH, unhandled
+exception parity, or a complete ARM64 unwind implementation. Do not reintroduce
+setup history or provenance walkthroughs into the assessment.
+
+## Delivery and Review Gates
+
+Write the implementation plan only after the user reviews and approves this
+written specification. No implementation, sample compilation, or runtime
+probe has been performed for this C++ milestone during brainstorming.
+
+Implementation proceeds through core-runtime and exception gates with
+test-backed changes and independent review according to the selected
+execution workflow. New blockers require a concrete hypothesis, focused
+regression, and reviewed correction within the approved scope. Architecture
+changes require an explicit design amendment, not silent fallback.
+
+Design, plan, and completion documentation receive their own scoped commits.
+Preserve dirty user files and the completed C milestone; do not recreate its
+removed execution ledger or redispatch its tasks. Runtime changes and parent
+submodule updates remain in their owning repositories. Do not publish private
+runtime files or push changes without authorization.
+
+## Relevant Sources
+
+- [Existing x64 C++ tests](../../../Qiling/tests/test_windows_cpp_x8664.py).
+- [C++ Hello World](../../../Qiling/examples/src/windows/except/CppHelloWorld.cpp).
+- [C++ type fixture](../../../Qiling/examples/src/windows/except/TestCppTypes.cpp).
+- [Caught C++ exception fixture](../../../Qiling/examples/src/windows/except/TestCppEx.cpp).
+- [Windows exception hooks](../../../Qiling/qiling/os/windows/dlls/ntdll.py).
+- [Shared error/exception API hooks](../../../Qiling/qiling/os/windows/dlls/kernel32/errhandlingapi.py).
+- [Native runtime policy](../../../Qiling/qiling/os/windows/windows.py).
+- [PE loader and cache](../../../Qiling/qiling/loader/pe.py).
+- [Existing ARM64 builder](../../../.vscode/build-windows-arm64.ps1).
+- [Dynamic fixture setup](../../../.vscode/setup-windows-arm64-md.ps1).
+- [Shared dependency collector](../../../Qiling/examples/scripts/dllscollector.py).
+- [Native C runtime acceptance](../../../Qiling/tests/test_windows_arm64_dynamic_crt.py).
+- [Current parity assessment](../../windows-x64-arm64-support-matrix.md).
+- [Microsoft ARM64 ABI](https://learn.microsoft.com/en-us/cpp/build/arm64-windows-abi-conventions).
+- [Microsoft ARM64 exception handling](https://learn.microsoft.com/en-us/cpp/build/arm64-exception-handling).
