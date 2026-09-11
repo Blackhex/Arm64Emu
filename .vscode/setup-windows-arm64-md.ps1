@@ -6,24 +6,111 @@ param(
     [string]$Sample,
     [string]$Rootfs,
     [switch]$VerifyOnly,
-    [switch]$Overwrite
+    [switch]$Overwrite,
+    [ValidateSet('C', 'Cpp')]
+    [string]$SampleSet = 'C',
+    [string]$SampleManifest
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+function Assert-MicrosoftSignature {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -ne 'Valid' -or
+        $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation(?:,|$)') {
+        throw "Invalid Microsoft signature: $Path"
+    }
+}
+
+function Read-CppSampleSet {
+    param([Parameter(Mandatory = $true)][string]$IndexPath)
+
+    $indexPathFull = [IO.Path]::GetFullPath($IndexPath)
+    $directory = Split-Path -Parent $indexPathFull
+    $index = Get-Content -LiteralPath $indexPathFull -Raw | ConvertFrom-Json -AsHashtable
+    $expectedIds = @(foreach ($linkage in @('MT', 'MD')) {
+        foreach ($workload in @('hello', 'types', 'exceptions-od', 'exceptions-o2')) { "${linkage}/${workload}" }
+    })
+    $ids = @($index.samples | ForEach-Object { [string]$_.id })
+    if ($index.schema -ne 1 -or $index.architecture -cne 'arm64' -or $ids.Count -ne 8 -or
+        (($ids | Sort-Object) -join ',') -cne (($expectedIds | Sort-Object) -join ',')) {
+        throw 'C++ sample IDs do not match the required matrix.'
+    }
+
+    foreach ($entry in $index.samples) {
+        $identity = [string]$entry.id
+        if ([string]$entry.manifest -cne "$identity/build.json") { throw "Invalid build manifest path: $identity" }
+        $manifestPath = Join-Path $directory $entry.manifest
+        $build = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
+        $parts = $identity.Split('/')
+        $optimization = if ($parts[1] -eq 'exceptions-o2') { 'O2' } else { 'Od' }
+        if ($build.id -cne $identity -or $build.language -cne 'C++' -or
+            $build.runtimeLibrary -cne $parts[0] -or $build.sample -cne $parts[1] -or
+            $build.optimization -cne $optimization -or $entry.runtimeLibrary -cne $parts[0] -or
+            $entry.sample -cne $parts[1] -or $entry.optimization -cne $optimization) {
+            throw "C++ build identity mismatch: $identity"
+        }
+
+        $arguments = @($build.compiler.arguments)
+        foreach ($flag in @('/TP', '/EHsc', '/GR', '/arch:armv8.0', "/$($parts[0])", "/$optimization")) {
+            if ($flag -cnotin $arguments) { throw "Missing C++ build flag $flag for $identity" }
+        }
+        if (@($arguments | Where-Object { $_ -match '^/(ENTRY|NODEFAULTLIB|MTd$|MDd$)' }).Count -or
+            ($optimization -eq 'O2' -and ('/Od' -in $arguments -or '/Ob0' -in $arguments))) {
+            throw "Unsupported C++ build flags: $identity"
+        }
+
+        foreach ($output in @(@{ Path = $build.outputs.executable; Hash = $build.outputs.executableSha256 },
+                               @{ Path = $build.outputs.map; Hash = $build.outputs.mapSha256 })) {
+            $file = [IO.Path]::GetFullPath($output.Path)
+            if ((Split-Path -Parent $file) -ine (Split-Path -Parent ([IO.Path]::GetFullPath($manifestPath)))) {
+                throw "C++ output path escaped its identity: $identity"
+            }
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ine $output.Hash) {
+                throw "C++ output hash mismatch: $identity"
+            }
+        }
+
+        [pscustomobject]@{ Id = $identity; Path = [string]$build.outputs.executable }
+    }
+}
+
 $workspace = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $workspace '.venv/Scripts/python.exe'
 $collector = Join-Path $workspace 'Qiling/examples/scripts/dllscollector.py'
 $staticRoot = [IO.Path]::GetFullPath((Join-Path $workspace 'Qiling/examples/rootfs/arm64_windows')).TrimEnd('\', '/')
-if (-not $Rootfs) { $Rootfs = Join-Path $workspace 'Qiling/examples/rootfs/arm64_windows_md' }
-if (-not $Sample) { $Sample = Join-Path $workspace 'build/guests/arm64_windows_md/hello.exe' }
+$dynamicCRoot = Join-Path $workspace 'Qiling/examples/rootfs/arm64_windows_md'
+
+if ($SampleSet -eq 'Cpp' -and $Sample) { throw 'Sample applies only to the C fixture.' }
+if ($SampleSet -eq 'C' -and $SampleManifest) { throw 'SampleManifest applies only to the C++ fixture.' }
+
+if ($SampleSet -eq 'Cpp') {
+    if (-not $Rootfs) { $Rootfs = Join-Path $workspace 'Qiling/examples/rootfs/arm64_windows_cpp' }
+    if (-not $SampleManifest) { $SampleManifest = Join-Path $workspace 'build/guests/arm64_windows_cpp/samples.json' }
+    $cppSamples = @(Read-CppSampleSet -IndexPath $SampleManifest)
+} else {
+    if (-not $Rootfs) { $Rootfs = $dynamicCRoot }
+    if (-not $Sample) { $Sample = Join-Path $workspace 'build/guests/arm64_windows_md/hello.exe' }
+}
+
 $root = [IO.Path]::GetFullPath($Rootfs).TrimEnd('\', '/')
 
-if ($root.Equals($staticRoot, [StringComparison]::OrdinalIgnoreCase) -or
-    ($root + '\').StartsWith($staticRoot + '\', [StringComparison]::OrdinalIgnoreCase) -or
-    ($staticRoot + '\').StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'Dynamic output must not overlap the static fixture.'
+$protectedRoots = @($staticRoot)
+if ($SampleSet -eq 'Cpp') { $protectedRoots += $dynamicCRoot }
+foreach ($protected in $protectedRoots) {
+    $protected = [IO.Path]::GetFullPath($protected).TrimEnd('\', '/')
+    if ($root.Equals($protected, [StringComparison]::OrdinalIgnoreCase) -or
+        ($root + '\').StartsWith($protected + '\', [StringComparison]::OrdinalIgnoreCase) -or
+        ($protected + '\').StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) {
+        if ($SampleSet -eq 'Cpp') { throw 'C++ output must not overlap an existing C fixture.' }
+        throw 'Dynamic output must not overlap the static fixture.'
+    }
 }
 
 $ancestor = [IO.DirectoryInfo]::new($root)
@@ -38,19 +125,6 @@ while ($null -ne $ancestor) {
 }
 
 $expectedHash = '5e693cedd61141542b3ba319cf24d91d2915ee27ed6b1a0b8e11b5d289359cf9'
-
-function Assert-MicrosoftSignature {
-    param(
-        [Parameter(Mandatory = $true)]
-        [string]$Path
-    )
-
-    $signature = Get-AuthenticodeSignature -LiteralPath $Path
-    if ($signature.Status -ne 'Valid' -or
-        $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation(?:,|$)') {
-        throw "Invalid Microsoft signature: $Path"
-    }
-}
 
 function Assert-UcrtPin {
     param(
@@ -70,7 +144,13 @@ function Assert-UcrtPin {
     Assert-MicrosoftSignature -Path $Path
 }
 
-$arguments = @($collector, '--arch', 'arm64', '--rootfs', $root, '--sample', $Sample)
+$verificationArguments = @($collector, '--arch', 'arm64', '--rootfs', $root)
+if ($SampleSet -eq 'Cpp') {
+    foreach ($entry in $cppSamples) { $verificationArguments += @('--sample-set', $entry.Id, $entry.Path) }
+} else {
+    $verificationArguments += @('--sample', $Sample)
+}
+$arguments = @($verificationArguments)
 
 if ($VerifyOnly) {
     Assert-UcrtPin -Path (Join-Path $root 'Windows/System32/ucrtbase.dll')
@@ -86,7 +166,13 @@ if ($VerifyOnly) {
     $arguments += @('--system32', $System32, '--registry', $Registry,
                     '--dll-override', 'ucrtbase.dll', $Ucrt)
 
-    foreach ($name in @('vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll')) {
+    $runtimeNames = @('vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll')
+    if ($SampleSet -eq 'Cpp') {
+        $runtimeNames += @('msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
+                           'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll', 'concrt140.dll')
+    }
+
+    foreach ($name in $runtimeNames) {
         $source = Join-Path $VcRuntimeDirectory $name
         if (Test-Path -LiteralPath $source -PathType Leaf) {
             $arguments += @('--dll-override', $name, $source)
@@ -101,11 +187,16 @@ if ($VerifyOnly) {
     $manifestPath = Join-Path $root 'windows-manifest.json'
     $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
     $manifest.runtime = @{
-        linkage = 'MD'
         ucrt_release = 'Windows 11 23H2'
         ucrt_sha256 = $expectedHash
         ucrt_source = [IO.Path]::GetFullPath($Ucrt)
         ucrt_download_uri = 'https://msdl.microsoft.com/download/symbols/ucrtbase.dll/15FCE4811f3000/ucrtbase.dll'
+    }
+    if ($SampleSet -eq 'Cpp') {
+        $manifest.runtime.sample_set = 'Cpp'
+        $manifest.runtime.linkages = @('MT', 'MD')
+    } else {
+        $manifest.runtime.linkage = 'MD'
     }
 
     $hiveOrigins = @{}
@@ -132,19 +223,26 @@ if ($VerifyOnly) {
 
     $manifest | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath $manifestPath -Encoding utf8
 
-    & $python $collector '--arch' 'arm64' '--rootfs' $root '--sample' $Sample '--verify-only'
+    & $python @verificationArguments '--verify-only'
     if ($LASTEXITCODE -ne 0) { throw 'Collected dynamic fixture did not verify.' }
 }
 
 $manifest = Get-Content -LiteralPath (Join-Path $root 'windows-manifest.json') -Raw | ConvertFrom-Json -AsHashtable
-if ($manifest.runtime.linkage -cne 'MD' -or
-    $manifest.runtime.ucrt_release -cne 'Windows 11 23H2' -or
-    $manifest.runtime.ucrt_sha256 -ne $expectedHash) {
+$runtime = $manifest.runtime
+if ($SampleSet -eq 'Cpp') {
+    if ($runtime['sample_set'] -cne 'Cpp' -or (@($runtime['linkages']) -join ',') -cne 'MT,MD') {
+        throw 'C++ runtime manifest does not match the selected contract.'
+    }
+} elseif ($runtime['linkage'] -cne 'MD') {
     throw 'Dynamic runtime manifest does not match the selected contract.'
+}
+if ($runtime['ucrt_release'] -cne 'Windows 11 23H2' -or
+    $runtime['ucrt_sha256'] -ine $expectedHash) {
+    throw 'Runtime manifest UCRT pin does not match the selected contract.'
 }
 
 foreach ($entry in $manifest.required_dlls) {
     Assert-MicrosoftSignature -Path (Join-Path $root ('Windows/System32/' + $entry.path))
 }
 
-Write-Output "Verified Windows ARM64 /MD fixture: $root"
+Write-Output "Verified Windows ARM64 $SampleSet fixture: $root"
