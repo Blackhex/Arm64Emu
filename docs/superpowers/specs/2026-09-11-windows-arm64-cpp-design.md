@@ -2,7 +2,7 @@
 
 Date: 2026-09-11
 
-Status: Design sections and dual-linkage scope approved; revised written specification awaiting user review.
+Status: Revised dual-linkage specification approved; implementation planning requested by the user.
 
 ## Goal
 
