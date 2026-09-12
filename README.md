@@ -228,16 +228,19 @@ unhandled-exception parity, GUI applications, or an entire Windows system.
 
 Validated scope in this workspace:
 
-- The real `/MT` ARM64 `hello.exe` sample prints `Hello, World!` with the local Release and Debug backends.
-- The separate `/MD` ARM64 `hello.exe` workflows are configured for Cortex-A72 with either Release or Debug backend selection.
-- The strict runtime manifest verifies exactly three shared preloads: `ntdll.dll`, `KernelBase.dll`, and `kernel32.dll`.
+- On both Release and Debug backends, the selected ARM64 C++ matrix passes 77 tests per backend plus 24 exclusive cache records per backend, covering `/MT` and `/MD` across Hello World, type/lifetime, and `/EHsc` exception workloads.
+- Within those selected workloads, native ARM64 C++ output, allocation, RTTI and cross-casts, virtual dispatch, object lifetime, typed and nested catches, cross-function unwinding, rethrow identity, RAII cleanup, and incomplete-constructor cleanup are verified on Cortex-A72.
+- The strict runtime manifest verifies exactly three shared preloads for the shared Windows loader path: `ntdll.dll`, `KernelBase.dll`, and `kernel32.dll`.
 - The native ARM64 PE view is accepted for Arm64X metadata; no alternate Arm64EC or Arm64X guest ABI path is claimed.
 - Windows ABI startup, process/thread setup, heap alignment, strict import resolution, guest module paths, metadata lookup, and `ExitProcess` are covered by the focused `test_windows_arm64` module and the helper/acceptance tests above.
 
+For the current parity assessment and the bounded support matrix, see
+[docs/windows-x64-arm64-support-matrix.md](docs/windows-x64-arm64-support-matrix.md).
+
 Current limits:
 
-- The dynamic workflow is verified only for the retained `/MD` sample, its pinned UCRT, and the required VC runtime closure in the isolated fixture.
-- No .NET / CLR, full SEH or GUI unwind, driver, or general-application compatibility claim is made here.
+- Broad CRT compatibility outside the selected C and C++ workloads is unverified.
+- No general STL, threading, software SEH, unhandled-exception parity, full ARM64 unwind-format conformance, ARM64EC guest support, driver, GUI, or arbitrary-application compatibility claim is made here.
 - The `HARDWARE` hive stays intentionally empty because it is a runtime-generated hive, not a file present in the installation image.
 
 The entire local rootfs is Git-ignored; do not commit or redistribute the

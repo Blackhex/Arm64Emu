@@ -1,8 +1,8 @@
 # Windows x64 / ARM64 Feature Parity Assessment
 
-Audited: 2026-09-11.
+Audited: 2026-09-12.
 
-Source revisions: Qiling `45e1246f9a8a527c8d3fe45291434381dfdfcc59` and Unicorn
+Source revisions: Qiling `9ab80b57f8932efefb4ae05132940762ae440c4e` and Unicorn
 `7c5db94191defc1e04a4f66f4eb1220903cba837` (local 2.1.4 source bindings).
 
 ## Scope and Reading Guide
@@ -50,18 +50,26 @@ The ARM64 C Hello World is verified with both static `/MT` and dynamic `/MD`
 linkage on Cortex-A72. The dynamic case uses Windows 11 UCRT 10.0.22621.7582,
 normal CRT startup, successful required CRT initialization, native formatting,
 and observed zero-status process termination. Uncached and cold/warm-cache runs
-pass on both Release and Debug backends. This is one native C workload, not
-general C++ or full Windows application parity.
+pass on both Release and Debug backends.
+
+ARM64 C++ is also verified on Cortex-A72 with both `/MT` and `/MD` across the
+selected workloads: console output, allocation, RTTI and cross-casts, virtual
+dispatch, object lifetime, and standard `/EHsc` typed and nested catches,
+cross-function unwinding, rethrow identity, RAII destruction, and incomplete
+constructor cleanup. Each backend passes 77 C++ tests plus the full 24-record
+exclusive cache matrix. This is bounded workload evidence, not general C++,
+software SEH, unhandled-exception parity, exhaustive unwind-format coverage, or
+full Windows application parity.
 
 The x64-only selection contains 28 cases, tested on **both Release and Debug**.
 Each configuration produced **26 passes, zero failures or errors, two skips,
 and no timeouts**. The selected x64 suite passes with the documented skips.
 
 The measured x64 advantage is broader passing coverage: CRT console output,
-dynamic C++ runtime/type operations, caught C++ exceptions, software SEH,
-TLS/FLS, clipboard, packed-PE execution, shellcode, and one emulated driver/IOCTL
-test. x64 DLL-cache metadata and command-line behavior pass. ARM64 now has
-verified `/MT` and native `/MD` C acceptance on both backends, but that is still
+software SEH, TLS/FLS, clipboard, packed-PE execution, shellcode, and one
+emulated driver/IOCTL test. x64 DLL-cache metadata and command-line behavior
+pass. ARM64 now has verified `/MT` and native `/MD` C acceptance plus bounded
+C++ runtime and standard `/EHsc` coverage on both backends, but that is still
 materially narrower than the current x64 workload. Several x64 passes tolerate
 DLL-initialization errors, so pass counts are not equivalent to strict startup
 or general Windows compatibility.
@@ -148,8 +156,8 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | Main EXE mapping and relocation | **Implemented** | **Implemented** | Shared existing PE loader. | Shared loader with ARM64 validation; real forced DIR64 relocation and IAT contents tested. | Implemented for the exercised paths, not arbitrary PE compatibility. |
 | Native Windows DLL loading | **Implemented** | **Implemented** | AMD64 dependencies use the shared PE loader. | Native AA64 dependencies supported, including validated ARM64X default views. | Architecture-specific DLLs are required; successful loading does not imply complete initialization or API compatibility. |
 | Static CRT console application | **Unverified** | **Implemented** | A same-source MSVC `/MT` comparison was not run; the legacy x64 Hello World imports `msvcrt.dll`. | Verified normal MSVC `/MT` startup, static `printf`, output, and termination. | Do not label the dynamically linked x64 fixture as `/MT` coverage. |
-| Dynamic CRT application | **Partial** | **Partial** | CRT console output and dynamic C++ output/type tests pass; some other CRT initializations are tolerated failures. | One native C `/MD` workload is verified on Cortex-A72 with Windows 11 UCRT 10.0.22621.7582, normal CRT startup, successful required initialization, native formatting, zero exit status, and uncached plus cold/warm cache passes on Release and Debug. | x64 still has broader verified dynamic-CRT workload coverage; ARM64 broad CRT compatibility, C++, and other application classes remain unverified. |
-| C++ runtime/type features | **Implemented** | **Unverified** | C++ Hello World, RTTI, casts, virtual methods, and destruction assertions pass. | No corresponding ARM64 C++ integration suite was implemented or run. | x64 has verified coverage; ARM64 is unverified rather than automatically incapable of every C++ operation. |
+| Dynamic CRT application | **Partial** | **Partial** | CRT console output and dynamic C++ output/type tests pass; some other CRT initializations are tolerated failures. | One native C `/MD` workload and the selected `/MD` C++ workloads are verified on Cortex-A72 with Windows 11 UCRT 10.0.22621.7582, normal CRT startup, successful required initialization, native formatting, zero exit status, and uncached plus cold/warm cache passes on Release and Debug. | x64 still has broader verified dynamic-CRT workload coverage; ARM64 broad CRT compatibility outside the selected C and C++ workloads remains unverified. |
+| C++ runtime/type features | **Implemented** | **Implemented** | C++ Hello World, RTTI, casts, virtual methods, and destruction assertions pass. | Native ARM64 C++ output, allocation, RTTI and cross-casts, virtual dispatch, and object lifetime are verified with both `/MT` and `/MD` on Cortex-A72 across the selected workloads and cache modes on Release and Debug. | Implemented within the selected workloads; this is not a claim of general STL, threading, or arbitrary-application compatibility. |
 | Scalar function calling convention | **Implemented** | **Implemented** | Microsoft x64 scalar register/stack convention. | Windows ARM64 scalar convention: X0-X7, stack arguments, X0 result, LR return. | ARM64 integer/pointer calls tested; no blanket aggregate/FP callback ABI claim. |
 | Process environment (TEB/PEB) | **Implemented** | **Implemented** | x64 segment-based TEB setup and 64-bit Windows structures. | X18 points at a reserved TEB region; PEB links and initial register/stack state tested. | Shared structures where applicable, architecture-specific initialization. |
 | Stack and heap alignment | **Implemented** | **Implemented** | Ordinary x64 EXEs receive a return slot and shadow space with RSP modulo 16 equal to 8; Windows heap alignment is 16 bytes. | 16-byte stack and heap alignment tested, including exclusive load/store. | x64 EXE, dependency-call, and ARM64 entry requirements remain distinct; return-from-main modes pass. |
@@ -167,7 +175,7 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | Files, handles, environment, registry | **Partial** | **Partial** | Existing shared hook implementations. | Reuses those implementations for the static CRT path. | Partial OS modeling; behavior beyond the exercised path remains API-dependent. |
 | Hardware enumeration | **Unverified** | **Unverified** | Registry-backed hardware descriptions are readable; general enumeration/API coverage is unverified. | Shared registry reader; no equivalent hardware-enumeration workload verified. | Reading saved descriptions does not implement devices, drivers, or a Windows kernel. |
 | Runtime function-table lookup | **Implemented** | **Partial** | Existing AMD64 12-byte records and lookup paths. | ARM64 8-byte records, packed/full-xdata function lengths, and lookup hooks tested. | Metadata lookup is not exception unwinding. Unsupported ARM64 entries raise when queried. |
-| Exception unwinding / SEH | **Partial** | **Missing** | Unhandled filtered/unfiltered C++ tests, caught C++ exceptions, and software SEH pass. | RtlVirtualUnwind explicitly raises not-implemented. | x64 has measured exception recovery, not full Windows exception compatibility; ARM64 full SEH/C++ exception unwinding is missing. |
+| Exception unwinding / SEH | **Partial** | **Partial** | Unhandled filtered/unfiltered C++ tests, caught C++ exceptions, and software SEH pass. | Standard `/EHsc` typed and nested catches, cross-function unwinding, rethrow identity, RAII destruction, and incomplete-constructor cleanup are verified with both `/MT` and `/MD` in `/Od` and `/O2`, including uncached and cold/warm-cache execution on both backends. Broad CRT exceptions, software SEH, unhandled-exception parity, and broader unwind-format compatibility remain unverified or unsupported. | x64 has broader measured exception coverage; ARM64 verifies the selected standard C++ exception workloads, not full Windows exception compatibility. |
 | ARM64X / ARM64EC | **Unsupported** | **Partial** | No promised alternate-view transformation or ARM64EC execution within an x64 guest. | Validated AA64 native default views of acquired ARM64X DLLs are accepted. ARM64EC/alternate-view execution is unsupported. | ARM64X is a PE/ABI packaging format, not a separate ARM instruction set. |
 | Windows ARM32 | **Unsupported** | **Unsupported** | Not implied by x86/x64 guest support. | No Windows ARM32 calling-convention/runtime selection. | Unsupported even though Unicorn has A32/T32 CPU backends. |
 | GUI / desktop applications | **Unverified** | **Unverified** | Clipboard and shellcode cases pass; no complete desktop application suite was run. | Shares hook code, but no GUI application milestone was implemented or verified. | Do not equate these API samples with general GUI compatibility. |
@@ -179,11 +187,12 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 
 1. **Characterize tolerated DLL-initialization failures.** Passing x64 workloads
    do not establish complete Windows initialization or strict startup parity.
-2. **Expand ARM64 workload coverage.** C++ runtime/type operations, TLS/FLS,
-   clipboard, packed PE, and additional dynamic-CRT applications need
+2. **Expand ARM64 workload coverage.** TLS/FLS, clipboard, packed PE, broader
+   dynamic-CRT applications, and additional C++ library domains still need
    corresponding application tests.
-3. **Implement ARM64 exception unwinding.** Function-table lookup is not enough
-   for SEH or C++ exception recovery.
+3. **Broaden ARM64 exception coverage.** The selected standard C++ `/EHsc`
+   workloads pass, but software SEH, unhandled-exception parity, and broader
+   unwind-format compatibility remain out of scope.
 4. **Keep kernel and driver claims bounded.** One x64 IOCTL sample and shared
    Win32 hooks do not establish general driver or hardware compatibility.
 
@@ -219,6 +228,10 @@ Recorded application evidence includes:
 - Normal `/MD` Hello World on Cortex-A72, using Windows 11 UCRT 10.0.22621.7582,
    with successful required CRT initialization, native formatting, and observed
    zero-status termination on both Release and Debug.
+- ARM64 C++ on Cortex-A72 with both `/MT` and `/MD`: 77 tests per backend, 24
+   exclusive cache records per backend, native body evidence for normal main,
+   `ExitProcess`, and the selected standard C++ exception roles in uncached,
+   cold, and warm execution.
 - Uncached dynamic execution plus cold cache creation and warm restoration of the
    required ARM64 dynamic CRT DLL set on both backends, with actual CRT
    execution, output, and guest exit status checked on every run.
