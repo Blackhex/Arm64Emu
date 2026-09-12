@@ -2,7 +2,7 @@
 
 Date: 2026-09-11
 
-Status (2026-09-12): Approved dual-linkage implementation and both-backend acceptance are complete; broad whole-change review is pending.
+Status (2026-09-12): Dual-linkage implementation, both-backend acceptance and independent whole-change review are complete and approved.
 
 ## Goal
 
@@ -405,7 +405,10 @@ behavior outside ARM64 for the six newly introduced prototype names, rather
 than introducing hard failures there. Existing ARM64 validation and explicit
 user overrides remain intact. Integration is recorded in parent
 `50c0e07d8fd8268b5a5329fcd754b6505e55009e`; this completion record is separate.
-Broad whole-change review is still required before final approval.
+Independent whole-change review approved the complete implementation on
+2026-09-12 with no blocking findings or additional runtime fixes. The tested
+Qiling revision is unchanged, and the plan records the exact reviewed ranges,
+acceptance evidence and remaining scope limits.
 
 ## Delivery and Review Gates
 
