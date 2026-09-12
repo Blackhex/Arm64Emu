@@ -8,6 +8,8 @@
 
 **Tech Stack:** MSVC ARM64 cross tools, Windows 11 ARM64 system DLLs, Python 3.13, unittest, pefile, Capstone/Keystone, ctypes, Qiling, local Unicorn 2.1.4 bindings/backends, PowerShell 7, VS Code process tasks.
 
+**Status (2026-09-12):** All ten implementation tasks and required acceptance gates are complete and independently task-reviewed. Integration is committed separately. Broad whole-change review and its final approval record remain pending.
+
 ## Global Constraints
 
 - Keep the Windows x64 host and Cortex-A72 guest CPU. No ARM64_MAX workaround.
@@ -32,7 +34,7 @@ The [approved specification](../specs/2026-09-11-windows-arm64-cpp-design.md) re
 
 The planning parent baseline is `a5c87d0`; Qiling is `45e1246f9a8a527c8d3fe45291434381dfdfcc59` and Unicorn is `7c5db94191defc1e04a4f66f4eb1220903cba837`. The completed C milestone has 50 dynamic tests, 115 static Windows ARM64 tests, and 26 passing x64 cases plus two existing wchar skips on each backend. Those are starting counts, not permission to remove assertions when the new suite grows.
 
-No C++ executable has been built or run during design/planning. Native exception feasibility is not established by the existing ARM64 function-table lookup or by removing the current RtlVirtualUnwind rejection. Treat first real C++ runs as discriminating gates, and never introduce a Python C++ engine or change the CPU to make them pass.
+At design/planning time, no C++ executable had been built or run. Native exception feasibility was not established by the existing ARM64 function-table lookup or by removing the RtlVirtualUnwind rejection. The completed execution used the real C++ runs as discriminating gates, without introducing a Python C++ engine or changing the CPU.
 
 Select the execution workspace at execution time using the chosen execution skill. Do not create a worktree or branch while writing this plan. Parent, Qiling, Unicorn, and nested rootfs have separate Git ownership. Commit only named paths, keep reports/fixtures private, and never force-add ignored SDD artifacts. The previous native C plans are complete; do not recreate their ledgers or redispatch their tasks.
 
@@ -132,7 +134,7 @@ foreach ($configuration in @('Release', 'Debug')) {
 
 **Interfaces:** Add `-SampleSet C|Cpp`, default `C`. Existing `-RuntimeLibrary MT|MD` applies to `C` exactly as before. `-SampleSet Cpp` always builds the eight identities above and rejects an explicitly supplied `-RuntimeLibrary` rather than silently ignoring it. The suite index uses schema version1, architecture `arm64`, and a `samples` array containing `id`, `sample`, `runtimeLibrary`, `optimization`, and relative `manifest` for each identity. The individual build manifests retain existing source/compiler/SDK/output fields and add C++ identity fields.
 
-- [ ] **Step 1: Add isolated build-matrix tests**
+- [x] **Step 1: Add isolated build-matrix tests**
 
 Create the test module with the following imports, constants, and tests. Copy the existing guest source directory so the later shared event header is automatically included when it is introduced; do not invent a parallel source list inside toolchain discovery.
 
@@ -250,7 +252,7 @@ if __name__ == '__main__':
     unittest.main()
 ```
 
-- [ ] **Step 2: Run the focused RED in temporary workspaces**
+- [x] **Step 2: Run the focused RED in temporary workspaces**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -260,7 +262,7 @@ finally { Pop-Location }
 
 Expected: the old script has no C++ sample-set mode and cannot produce the eight identities; it may overwrite the temporary C sentinel because PowerShell accepts unbound script arguments. Never run the unsupported flag against the real workspace before implementing the selector. Fix missing environment/toolchain prerequisites before interpreting RED.
 
-- [ ] **Step 3: Create build descriptors and reuse the current compiler loop**
+- [x] **Step 3: Create build descriptors and reuse the current compiler loop**
 
 Add the new parameter and early argument guard before discovery or writes:
 
@@ -366,7 +368,7 @@ if ($SampleSet -eq 'Cpp') {
 }
 ```
 
-- [ ] **Step 4: Run GREEN and existing C builder checks**
+- [x] **Step 4: Run GREEN and existing C builder checks**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -387,7 +389,7 @@ foreach ($sample in $before.Keys) {
 
 The first substantive implementation edit is followed by `CppBuildTests`, before the real build. Require eight distinct output identities, correct imports/flags, both existing C builder tests, and unchanged active C sample hashes. This is build evidence, not C++ emulation acceptance.
 
-- [ ] **Step 5: Commit the tested builder slice in its owning repositories**
+- [x] **Step 5: Commit the tested builder slice in its owning repositories**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -400,6 +402,8 @@ git -C $workspace commit --only -m 'feat: build the ARM64 C++ sample matrix' -- 
 
 Check every exit code and preserve pending parent gitlink/planning changes. Do not commit generated build artifacts or ignored reports.
 
+Execution record: Task 1 committed as parent `682600f` and Qiling `0ab3242c` and independently reviewed. Four C++/C builder tests pass and all eight actual builds preserve the existing C samples. Intended old-builder RED was verified retrospectively against identical baseline source, not before implementation; the user explicitly accepted this one-time process deviation. The completed RED checkbox records that accepted evidence, not test-first chronology. Unchanged TestCppEx C4702 warnings remain for Task 7/final-review triage. Subsequent tasks retain the required test-first ordering.
+
 ### Task 2: Collect a Sample-Set Union Without Losing Per-Sample Requirements
 
 **Files:** Modify [Qiling/examples/scripts/dllscollector.py](../../../Qiling/examples/scripts/dllscollector.py) and `Qiling/tests/test_windows_arm64_cpp.py`.
@@ -408,7 +412,7 @@ Check every exit code and preserve pending parent gitlink/planning changes. Do n
 
 The new manifest retains `required_dlls` as the exact union and adds `samples[ID] = {path, sha256_at_collection, required_dlls}`. The per-ID DLL lists are normalized relative paths, not file counts guessed from another workload. `sha256_at_collection` records provenance, not an immutable compiler-output pin: current explicitly supplied samples may be rebuilt, but their current machine/import closure must still match the recorded per-ID requirements. Task 3 separately checks their fresh build manifests and current output hashes before invoking the collector.
 
-- [ ] **Step 1: Add union, identity, and source-independent verification tests**
+- [x] **Step 1: Add union, identity, and source-independent verification tests**
 
 Add imports `mock` and the existing test module by module reference, not an imported TestCase class:
 
@@ -496,7 +500,7 @@ class CppCollectorTests(unittest.TestCase):
 
 The mocked PE metadata above isolates collection and manifest contracts, not architecture validation. Real PE validation remains covered by existing tests and Task 3's installed eight-binary verification. Preserve their malformed-machine, missing-DLL/export, and nested-forwarder tests.
 
-- [ ] **Step 2: Run focused RED**
+- [x] **Step 2: Run focused RED**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -506,7 +510,7 @@ finally { Pop-Location }
 
 Expected: missing sample-set interfaces/keyword and CLI option. Do not rewrite the test to collect only the dynamic sample or assert the union for every identity.
 
-- [ ] **Step 3: Compose the existing closure builder and extend the manifest branch**
+- [x] **Step 3: Compose the existing closure builder and extend the manifest branch**
 
 Add these helpers near the existing override/closure helpers:
 
@@ -606,7 +610,7 @@ sample = None if samples is not None else optional_path(args.sample, env_var_nam
 
 Forward `samples=samples` through both existing collection calls, including verify-only. Do not resolve sample-set files in the argument parser; the actual collector verifies them, keeping CLI unit tests and current separation of responsibilities intact.
 
-- [ ] **Step 4: Run GREEN and existing collection regressions**
+- [x] **Step 4: Run GREEN and existing collection regressions**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -620,7 +624,7 @@ try {
 
 Require unchanged single-sample APIs, exact union, distinct per-ID closures, rebuilt-current-sample acceptance with the same closure, missing-identity rejection, and source-independent verification. Do not interpret synthetic metadata tests as real C++ runtime success.
 
-- [ ] **Step 5: Commit sample-set collection**
+- [x] **Step 5: Commit sample-set collection**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -634,7 +638,7 @@ git -C (Join-Path $workspace 'Qiling') commit --only -m 'feat(windows): collect 
 
 **Interfaces:** Add `-SampleSet C|Cpp`, default `C`, and `-SampleManifest` for C++'s suite index. C mode retains existing `-Sample` and all defaults. Cpp mode defaults to the suite index and `arm64_windows_cpp` rootfs; it rejects `-Sample`. `Read-CppSampleSet(IndexPath) -> object[]` returns validated `{Id, Path}` entries from the current eight build manifests. Reuse Task 2's repeatable `--sample-set` collector input. C++ fixture runtime metadata has `sample_set='Cpp'`, `linkages=['MT','MD']`, and the same existing UCRT pin/source metadata; C's `runtime.linkage='MD'` contract stays unchanged.
 
-- [ ] **Step 1: Add setup and verify-only contract tests**
+- [x] **Step 1: Add setup and verify-only contract tests**
 
 Add these tests to the C++ module. Task 1's actual eight builds and the existing C source fixtures are explicit prerequisites; missing inputs fail this required selection, not skip it.
 
@@ -706,7 +710,7 @@ finally { Pop-Location }
 
 Expected: no C++ mode or missing sample identities/runtime metadata. Both selected tests write only to temporary output roots, even if the old script ignores its new options. Use this same safe two-test selection immediately after each early script edit. Do not execute the real-C-root negative test until Step 3's early protected-root guard is implemented; it joins the full GREEN selection in Step 4. Never run an unsupported new setup mode with a real C fixture as its output.
 
-- [ ] **Step 2: Validate the current suite index without duplicating build logic**
+- [x] **Step 2: Validate the current suite index without duplicating build logic**
 
 Append parameters to the existing script and reject ambiguous combinations before any writes:
 
@@ -785,7 +789,7 @@ function Read-CppSampleSet {
 
 The EXE still goes through the collector's actual AA64/native-view validation. Do not treat the JSON linkage label alone as proof; Task 1's PE import checks and later acceptance's own linkage checks remain mandatory.
 
-- [ ] **Step 3: Branch inputs and reuse existing pin/provenance/signature checks**
+- [x] **Step 3: Branch inputs and reuse existing pin/provenance/signature checks**
 
 Set mode-specific defaults before the existing normalized destination checks:
 
@@ -862,7 +866,7 @@ if ($runtime['ucrt_release'] -cne 'Windows 11 23H2' -or $runtime['ucrt_sha256'] 
 
 Retain the common UCRT release/hash check and signature check for every actually collected DLL. Preserve the agreed provenance boundary: annotations are copied on matching hashes, not independently recertified on source-independent verify-only. C mode's public inputs and semantics stay unchanged; the final success message may name the selected mode.
 
-- [ ] **Step 4: Validate both setup modes and create only the new fixture**
+- [x] **Step 4: Validate both setup modes and create only the new fixture**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -879,7 +883,7 @@ git -C (Join-Path $workspace 'Qiling/examples/rootfs') check-ignore arm64_window
 
 After the first substantive script edit, run the focused setup check immediately. If the last ignore check fails, add only `arm64_windows_cpp/` to the nested rootfs's local exclude using its actual `git rev-parse --git-path info/exclude` location. Do not alter its revision or track DLLs/hives/manifests. Record actual per-ID closures and each consumed file's version/hash/source without exposing registry contents. This verifies fixture preparation, not native C++ execution.
 
-- [ ] **Step 5: Commit the setup mode and its tests**
+- [x] **Step 5: Commit the setup mode and its tests**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -894,9 +898,11 @@ git -C $workspace commit --only -m 'feat: prepare an ARM64 C++ sample-set fixtur
 
 **Files:** Modify [windows.py](../../../Qiling/qiling/os/windows/windows.py), [pe.py](../../../Qiling/qiling/loader/pe.py), [ntdll.py](../../../Qiling/qiling/os/windows/dlls/ntdll.py), and [the existing synthetic test helper](../../../Qiling/tests/test_windows_arm64_dynamic_crt.py). Extend `Qiling/tests/test_windows_arm64_cpp.py`; create `Qiling/examples/profiles/windows_arm64_cpp.ql`.
 
-**Interfaces:** `[WINDOWS] native_cpp_exceptions` is a boolean, default false, accepted only for ARM64. `QlOsWindows.is_native_cpp_exception_target(api_name, address) -> bool` initially permits only `RtlVirtualUnwind` at its actual validated ntdll export. `Process.register_native_exception_image(dll, base, name)` and `is_native_exception_address(address) -> bool` use a separate process-local map. Extract `_validated_native_code_ranges(dll, base, name)` from existing CRT registration so validation is not duplicated. Cache format is unchanged. Extend `make_test_ql(..., windows_profile=None)` in the existing test helper to merge only the supplied Windows profile keys.
+**Interfaces:** `[WINDOWS] native_cpp_exceptions` is a boolean, default false, accepted only for ARM64. `QlOsWindows.is_native_cpp_exception_target(api_name, address) -> bool` initially permits only `RtlVirtualUnwind` at its actual validated ntdll export. `Process.register_native_exception_image(dll, base, name)` and `is_native_exception_address(address) -> bool` use a separate process-local map. Extract `_validated_native_code_ranges(dll, base, name, required_addresses=None)` from existing CRT registration so validation is not duplicated. Cache format is unchanged. Extend `make_test_ql(..., windows_profile=None)` in the existing test helper to merge only the supplied Windows profile keys.
 
-- [ ] **Step 1: Add native-policy tests using the existing synthetic helper**
+Approved amendment (2026-09-11): the real ntdll warm-cache probe found an unrelated type0/1 range at `0x304000 + 0x1100` outside executable sections. The user explicitly approved target-scoped exception validation with regressions. Keep complete validation for CRT registration and structural PE/CHPE validation for both paths; exception registration validates/stores only the admitted native range containing the actual authorized export. Missing exports must not fall back to whole-image eligibility. Add focused cases for an invalid selected range, an unrelated out-of-section range, unchanged full CRT rejection, and an absent export. This replaces only the original whole-range exception-registration requirement, not strict target ownership, defaults, or later native acceptance gates.
+
+- [x] **Step 1: Add native-policy tests using the existing synthetic helper**
 
 Add imports `SimpleNamespace`, Qiling constants/exceptions, `Image`, `QlOsWindows`, `fncc`, `ntdll`, and `test_windows_arm64_dynamic_crt as crt_tests`. Do not import its TestCase classes directly. The new test module's helper use is `crt_tests.make_test_ql(self, windows_profile={...})`.
 
@@ -933,8 +939,8 @@ class CppNativePolicyTests(unittest.TestCase):
             sections=[SimpleNamespace(VirtualAddress=0x1000, Misc_VirtualSize=0x1000,
                                       SizeOfRawData=0x1000, Characteristics=0x60000020)])
         ql.loader.images.append(Image(base, base + 0x3000, owner))
-        ql.loader.register_native_exception_image(image, base, owner)
         ql.loader.import_address_table[owner] = {b'RtlVirtualUnwind': entry}
+        ql.loader.register_native_exception_image(image, base, owner)
         ql.loader.import_symbols[entry] = {'name': b'RtlVirtualUnwind', 'ordinal': 1, 'dll': 'misleading_label'}
         ql.arch.regs.x0 = 7
         ql.arch.regs.x30 = returned
@@ -1010,7 +1016,7 @@ class CppNativePolicyTests(unittest.TestCase):
 
 The stub checks dispatch and true return timing, not actual unwind semantics. Actual native frame restoration is a separate mandatory gate in Task 6; this task cannot claim exception support from `ADD; RET` alone.
 
-- [ ] **Step 2: Run RED, then extend the helper and profile policy**
+- [x] **Step 2: Run RED, then extend the helper and profile policy**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1042,15 +1048,19 @@ native_crt_init_timeout = 30000000
 native_cpp_exceptions = true
 ```
 
-- [ ] **Step 3: Reuse native range validation and delegate only the actual unwind export**
+- [x] **Step 3: Reuse native range validation and delegate only the actual unwind export**
 
-Extract the existing validation/range computation from `register_native_crt_image` into `_validated_native_code_ranges`; keep its exact AA64/default-view validation, type0/1 admission, type2 exclusion, executable-section checks, and rejection of an empty range set. The helper returns the tuple that the current method stores. Keep the old public method as a thin caller, and add:
+Extract the existing validation/range computation from `register_native_crt_image` into `_validated_native_code_ranges`; keep its exact AA64/default-view validation, type0/1 admission, type2 exclusion, executable-section checks, and rejection of an empty range set. Without `required_addresses`, the helper validates every admitted range exactly as before. When supplied for exception registration, select only ranges containing an authorized address before applying executable-section bounds; structural PE/CHPE checks remain mandatory. The helper returns the tuple that the current method stores. Keep the old public method as an unfiltered thin caller, and add:
 
 ```python
 def register_native_exception_image(self, dll, image_base, dll_name):
     if not self.ql.os.native_cpp_exceptions or ntpath.basename(dll_name).casefold() != 'ntdll.dll':
         return
-    self.native_exception_images[image_base] = self._validated_native_code_ranges(dll, image_base, dll_name)
+    target = self.import_address_table.get('ntdll.dll', {}).get(b'RtlVirtualUnwind')
+    if target is None:
+        return
+    self.native_exception_images[image_base] = self._validated_native_code_ranges(
+        dll, image_base, dll_name, required_addresses=(target,))
 
 def is_native_exception_address(self, address):
     image = self.find_containing_image(address)
@@ -1090,7 +1100,7 @@ return
 
 Import `QlErrorArch` using the hook module's existing conventions. Do not bypass every ntdll export or implement an unwinder in this hook. Existing native Raise/Dispatch/Restore passthrough hooks keep their current behavior; if another explicitly gated API is needed by the real workload, add it only through a reduced, reviewed amendment with a real native probe.
 
-- [ ] **Step 4: Add real-image cache/policy isolation and run the complete policy gate**
+- [x] **Step 4: Add real-image cache/policy isolation and run the complete policy gate**
 
 Add a cache-isolation method to `CppNativePolicyTests` using the existing helper and actual ntdll bytes. It intentionally suppresses import/entrypoint execution only to isolate registration/cache state:
 
@@ -1141,7 +1151,7 @@ try {
 
 Run the focused tests after each substantive policy/registration edit before proceeding. No production acceptance claim yet: enabling native delegation and testing dispatch is not proof of real unwind behavior.
 
-- [ ] **Step 5: Commit the permission slice**
+- [x] **Step 5: Commit the permission slice**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -1155,7 +1165,51 @@ git -C (Join-Path $workspace 'Qiling') commit --only -m 'feat(windows): opt nati
 
 **Interfaces:** Guest globals `ql_cpp_event_count`, `ql_cpp_events[128]`, and `ql_cpp_failures` are 32-bit unsigned values with C linkage. `ql_cpp_record(event)` is no-inline and records without host intervention. Events1/2 are process-probe construction/destruction,3/4 main begin/end,10-18 core object events. `load_cpp_builds() -> dict` reads current suite/build manifests; `stage_cpp_case(directory, identity)` returns `(sample, rootfs, dll_paths, build)` using only that identity's required DLLs. `run_cpp_case(...) -> dict` executes a real case with native/code/event/exit observations. Exception checks extend this same helper in Task7.
 
-- [ ] **Step 1: Define the core acceptance assertions before changing guest sources**
+### Reviewed Blocker Amendment: Native Pointer APIs
+
+The first real core gate reached `kernel32!EncodePointer`, forwarded to
+`ntdll!RtlEncodePointer`, before guest main. The actual A72 routine and matching
+`RtlDecodePointer` round-trip null and high-bit pointers; import interception,
+not missing C++ behavior, blocked them. An independent review approved this
+bounded correction before production implementation:
+
+- Extend only the existing C++ opt-in on ARM64; default C/x64 behavior remains strict. Keep `is_native_cpp_exception_target` limited to its authorized unwind export and use a separate pointer-target decision.
+- Add loader-owned, process-local exact eligibility for actual ntdll `RtlEncodePointer` and `RtlDecodePointer` exports via `_validated_native_code_ranges(..., required_addresses=...)`. Missing exports, wrong owners, invalid selected ranges and nonnative code grant no permission. Reconstruct on cold/warm load and clear failed-load state without serializing cache fields.
+- Delegate only the corresponding `EncodePointer`/`DecodePointer` names at those exact validated addresses through the existing native observer path. Preserve explicit CALL overrides. Add shared winsdkapi `PVOID Ptr -> PVOID` prototype metadata with rejecting unsupported fallbacks, not Python pointer encoding or identity stubs.
+- Additional owning production files for this reduced correction are windows.py, pe.py and the existing kernel32/winbase.py hook module. Forwarder binding and guest instructions remain unchanged. This is not blanket ntdll delegation or a new exception engine.
+- Add a desired-success real native round-trip/typed-observer test first and observe the missing-API RED before the fix; do not remove interception in acceptance. Derive addresses from the loaded export tables. Cover strict default/wrong-owner/nonentry/type2 cases, overrides and warm-instance isolation, then rerun native-policy tests, the existing static C smoke and the unchanged complete core gate.
+- Commit the reduced runtime fix and focused regressions separately from the pending Task5 guest/harness slice. Any next runtime blocker requires a new reduction and reviewed amendment; this permission is only for the two named APIs.
+
+### Reviewed Blocker Amendment: Native SList State
+
+After pointer delegation, both type workloads reached the forwarded native
+`InterlockedPushEntrySList` boundary. The existing `InitializeSListHead` hook
+stores a Python list handle and leaves the guest header unchanged, so native
+push cannot safely be enabled alone. Real A72 ntdll init/push/flush operate on
+the SDK's aligned 16-byte header. Independent review approved this correction:
+
+- Under the same ARM64 C++ opt-in only, admit exactly the validated ntdll exports for `RtlInitializeSListHead`, `RtlInterlockedPushEntrySList` and `RtlInterlockedFlushSList`. Require the complete three-export family to prevent mixed Python/native state. Reuse the existing target-range validation/registration logic and keep unwind and pointer allowlists distinct.
+- Normal native dispatch bypasses the legacy Python initializer only for an eligible target. Off-scope initializer behavior is unchanged. Typed push/flush prototype fallbacks reject every noneligible path on every architecture; no generic success or global passthrough. Explicit CALL overrides and actual ENTER/EXIT timing remain intact.
+- Keep target state process-local, reconstructed on cold/warm load and cleared on load failure; do not change the five-field cache. Owning files are pe.py, windows.py, the existing kernel32/interlockedapi.py and the existing C++ test module.
+- Add a desired-success real native regression before production: nonzero aligned header becomes zero without a Python handle, push links a real entry and returns null, flush returns that entry and clears the header, then empty flush returns null. Observe non-control body instructions beyond branch thunks, use actual export addresses and honor the VOID initializer contract.
+- Prove default/non-ARM64/wrong-owner/nonentry/type2/malformed target rejection, absent-family-export rejection, override precedence, warm-instance isolation and real failed-load cleanup. Rerun the native policy/static C gate and unchanged both-linkage core gate. No Pop/QueryDepth/FirstEntry or general threading support is implied.
+- Commit only this reduced Qiling correction and focused regressions separately; preserve pending guest/harness work and do not update the parent gitlink. A later unrelated API failure needs its own reviewed reduction.
+
+### Reviewed Blocker Amendment: ARM64 Assembler Mode
+
+The actual classifier test exposed `KS_ERR_MODE` in the existing ARM64
+assembler. Both `QlArchARM64.assembler` and the shared CLI assembler map use
+Keystone's ARM32 mode value 1 for ARM64; little-endian mode 0 accepts the same
+instruction. Independent review approved correcting only those two existing
+ARM64 selections to `KS_MODE_LITTLE_ENDIAN`, preserving all other architecture
+mappings, Unicorn/Capstone modes and Cortex-A72. Restore the required real
+assembler/decoder classifier test first, add a focused shared-utility check,
+observe the invalid-mode RED through both entry points, and rerun GREEN.
+Fabricated instruction-group objects are not a substitute for this evidence.
+The additional owning files are qiling/arch/arm64.py and qiling/arch/utils.py;
+this is a tool-abstraction correction, not an ISA or guest-code workaround.
+
+- [x] **Step 1: Define the core acceptance assertions before changing guest sources**
 
 Add `CORE_EVENTS` and the two core tests. First implement only `load_cpp_builds`/`stage_cpp_case` and the observer helper below, then run the existing uninstrumented Hello World to the intended missing-event-symbol RED before changing guest code. A missing input or helper NameError is not the intended RED.
 
@@ -1277,7 +1331,7 @@ class ObservedPeCache(QlPeCache):
 
 In `run_dynamic_case`, use `cache = ObservedPeCache() if libcache else None`, pass `cache if cache is not None else False`, and return the instance lists (or empty lists when disabled) under the existing `restores`/`saves` keys. Delete the now-redundant nested class; do not keep two copies.
 
-- [ ] **Step 2: Add native execution observation and run the intended RED**
+- [x] **Step 2: Add native execution observation and run the intended RED**
 
 Implement the common runner in the C++ test module. The map format's last field is the owning library/object (for example `LIBCMT:atomics.obj`); this is the grounding for static-library attribution. Combine that attribution with actual executed non-control instructions and guest effects, rather than guessing a template's decorated symbol.
 
@@ -1432,7 +1486,7 @@ try {
 } finally { Pop-Location }
 ```
 
-- [ ] **Step 3: Add the shared guest state contract and core instrumentation**
+- [x] **Step 3: Add the shared guest state contract and core instrumentation**
 
 Create the following header. It does not print extra markers or perform the operation under test. Legacy builds without `QL_CPP_ACCEPTANCE` retain their original output behavior.
 
@@ -1522,7 +1576,7 @@ if (pk == nullptr) {
 
 After the existing final GOOD message, record4 and return `ql_cpp_result()`. The automatic base object's destructor runs after record4, then the process probe records2 during CRT teardown. The exact expected sequence above accounts for this order. No extra GOOD output is added, preserving the legacy twelve-marker contract.
 
-- [ ] **Step 4: Rebuild and run the real core gate**
+- [x] **Step 4: Rebuild and run the real core gate**
 
 ```powershell
 & (Join-Path $workspace '.vscode/build-windows-arm64.ps1') -SampleSet Cpp
@@ -1540,7 +1594,7 @@ The build plus focused core test is the immediate validation for a guest source 
 
 If native initialization/output/type handling exposes a real blocker, retain the failing gate and record module/API/PC, actual A72 model, imported target owner, and expected OS contract. First check native eligibility and actual imports: a missing Python CRT hook may mean code was incorrectly intercepted, not that a substitute should be added. Reduce the fault at the existing owner, add the exact regression and minimal correction to a reviewed amendment, and rerun this same gate. No speculative success stubs, Python RTTI/iostream, or CPU changes. Do not mark this task complete while either linkage fails.
 
-- [ ] **Step 5: Commit the passing core gate and shared helpers**
+- [x] **Step 5: Commit the passing core gate and shared helpers**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -1556,7 +1610,7 @@ git -C (Join-Path $workspace 'Qiling') commit --only -m 'test(windows): verify n
 
 The Windows 11 ntdll currently exports RtlVirtualUnwind at RVA0x45770. Static inspection shows it calls an internal worker at0x47a38, not the separately exported RtlVirtualUnwind2. Resolve the export from the loaded table instead of hardcoding those RVAs in production. The existing opt-in can therefore remain initially restricted to RtlVirtualUnwind; widen it only on actual exercised evidence.
 
-- [ ] **Step 1: Add SDK layout assertions and a native frame probe**
+- [x] **Step 1: Add SDK layout assertions and a native frame probe**
 
 Use the following code in the new exception test module, importing test helpers as modules to avoid duplicate unittest discovery:
 
@@ -1692,7 +1746,7 @@ if __name__ == '__main__':
 
 The saved stack represents the end of the four-instruction prologue. The packed record has RegI2, RegF1 (two D registers), CR3, FrameSize4 (64 bytes), length9 instructions. The full xdata describes the same frame: `set_fp`, `save_fplr_x 32`, `save_fregp d8/d9 +16`, `save_r19r20_x 32`, `end`; the epilogue starts at unwind index1 because it omits `set_fp`. These encodings are from Microsoft's ARM64 exception format, not guesses from x64. Only the lower64 bits of D8/D9 are required preserved by this frame/ABI; do not require the volatile upper vector halves to match.
 
-- [ ] **Step 2: Run the real native probe and preserve the default-off negative control**
+- [x] **Step 2: Run the real native probe and preserve the default-off negative control**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1704,13 +1758,13 @@ This verification task may pass immediately after Task4; do not deliberately bre
 
 Only direct native RtlVirtualUnwind is measured here. Existing x64 passthrough behavior and native C defaults must remain unchanged. Do not claim full Windows exception compatibility from these two deterministic frames.
 
-- [ ] **Step 3: Reduce any real blocker before changing the OS boundary**
+- [x] **Step 3: Reduce any real blocker before changing the OS boundary**
 
 If the real export calls an unavailable OS service or another intercepted native helper, capture the first failure with its loaded module, PC/RVA, arguments, and context state. Prove actual ownership and native instruction bytes before expanding a target allowlist. If the fault is an unsupported instruction, reproduce the exact instruction with correct state on A72 and select a compatible Windows 11 dependency when required; no MAX or instruction patch.
 
 Any production correction must be specified as an exact failing test plus owning implementation in an amendment reviewed before execution. Do not add a Python unwind interpreter, fake handler address, or unconditional success return. If the problem requires a different exception architecture or an excluded kernel dispatcher, stop for a user-approved design amendment. Otherwise fix the reduced owner, immediately rerun its focused RED/GREEN, then rerun this probe. This is an explicit blocking gate, not an unspecified later implementation.
 
-- [ ] **Step 4: Run the native/default metadata checks and commit only verified probes**
+- [x] **Step 4: Run the native/default metadata checks and commit only verified probes**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -1731,7 +1785,49 @@ Existing malformed function-table/xdata checks must still reject invalid metadat
 
 **Interfaces:** Event IDs20-58 below describe deterministic lifetimes and catch order;90/91 represent forbidden paths and accompany `ql_cpp_require(false)`. The same `run_cpp_case` adds `exception_bodies` for roles `throw`, `handler`, `dispatch`, and `unwind`. Both exception workloads use identical source/assertions with different optimizer flags and both linkages. A `throw;` identity check compares the same live caught object by reference, not compiler-optional copies of throw operands.
 
-- [ ] **Step 1: Add the exception acceptance contract and capture RED**
+### Reviewed Blocker Amendment: ARM64 NtContinue
+
+The first real exception run reached the native ntdll NtContinue/ZwContinue
+syscall stub with `TestAlert=0` and an SDK ARM64 context whose flags are
+`0x20400007` (FULL plus UNWOUND_TO_CALL). Native code had already selected the
+continuation; the missing behavior is this specific OS context handoff, not
+Python exception dispatch. Independent review approved the bounded contract:
+
+- Authorize exact validated ntdll NtContinue/ZwContinue addresses under the existing ARM64 C++ opt-in only, with cold/warm reconstruction and failed-load cleanup outside the five-field cache. Treat the aliases as equivalent for CALL/ENTER lookup, preferring the intercepted alias when both are registered. Unknown names, other owners/nonentry addresses and default/non-ARM64 paths remain strict.
+- Use a dedicated QlOsWindows branch after explicit CALL selection and before ordinary API return/native-return processing. Typed ntdll prototypes describe ContextRecord and TestAlert but must not implement success as a normal winsdkapi return. Honor ENTER argument changes or stop, suppress EXIT on success and do not create a continuation return frame. RtlRestoreContext stays native and unchanged.
+- Validate the complete aligned/readable 0x390-byte SDK context and all flags before mutation. Require the ARM64 tag, CONTROL and TestAlert zero; accept INTEGER, FLOATING_POINT, explicit X18 and observed UNWOUND_TO_CALL metadata. Reject debug/xstate, other unreviewed flags and unsupported alerting rather than simulate them.
+- CONTROL restores FP/LR/SP/PC/CPSR, INTEGER restores X0-X28 except X18, FLOATING_POINT restores full Q0-Q31 and FPCR/FPSR, and only the explicit X18 flag restores X18. Preserve unrequested groups. Roll back register-write failures with a full Unicorn context; never modify the supplied context buffer after validation to fake success.
+- Transfer directly to restored PC/SP with no normal API writeback/unwind. Remove only abandoned same-thread native observer frames and the matching continuation frame using existing stack/return metadata, preserve other-thread/non-abandoned frames, and prune unused return hooks.
+- Focused tests first prove the missing boundary, then group-masked full readback, X18 preservation, invalid-input no-change, write rollback, alias/override precedence, ENTER/no EXIT, sentinel continuation instead of old LR, observer cleanup, default strictness and cache isolation. The unchanged four-identity exception gate remains mandatory afterward.
+- Owning files are existing pe.py registration, windows.py dispatch/context helper, ntdll.py prototypes and the existing Windows structure module if a reusable SDK layout is needed. Focused regressions stay in the exception test module; production never imports its test-only layout. Commit this reduced correction separately, preserving the pending exception guest/harness slice and parent gitlink.
+
+### Approved Amendment: Exact Native Memset Thunk
+
+The full-run audit found calls to the existing empty Python memset passthrough
+wrapper. The real ntdll memset export is a direct AArch64 branch thunk; its
+enclosing CHPE kind1 range spans an executable-section gap. Independent review
+and the user approved the following exact-target rule, without changing the
+existing CRT or other native-family range validators:
+
+- Under ARM64 C++ opt-in only, validate the actual loaded ntdll memset export instruction and its same-image native destination. Require strict AA64/default-view and structural CHPE metadata, type0/1 membership, aligned executable entry and destination, and a single direct unconditional B to a real non-control body instruction. Reject type2, gaps, non-export entries, cross-image destinations, conditional/indirect/call branches and multi-hop veneers.
+- Store only exact export eligibility, not the enclosing range. Reconstruct it on cold/warm loads and clear it on failure, preserving the five-field cache. Reuse the existing memset prototype for native ENTER/EXIT observation without invoking its Python body. Default/x64 behavior and explicit CALL overrides stay unchanged.
+- Add desired-success RED/GREEN tests through ordinary interception with the full Python-hook audit: exact fill bounds, low-byte truncation, zero-count no writes, return-pointer identity, and actually executed non-control destination instructions. Cover wrong owners, unsupported instructions, type2/gap targets, missing export, cache isolation and failure cleanup. Do not invent a null/nonzero-size C contract.
+- Owning production changes are confined to the existing loader and Windows dispatch policy, with focused tests in the existing C++ modules. Preserve A72, the original timeout, all events and the full no-Python-CRT assertion.
+
+### Reviewed Amendment: Private Dispatcher Evidence
+
+The pinned ARM64 ntdll does not export RtlDispatchException. Its exact Microsoft
+public PDB identifies that function at RVA 0x44420, size 0x478, not the earlier
+disproved RtlLookupFunctionEntry candidate at 0x44920. Independent review
+approved a test-only verified symbol record keyed by the actual file hash,
+CodeView GUID/age, timestamp and image size. Validate that identity and the
+complete native executable function span before observing its entry and real
+non-control instructions. Unknown identities fail closed. Do not fabricate a
+loader export, grant runtime permission, download symbols during tests, or
+replace the named dispatch role with a heuristic. The same helper must serve
+all exception linkages, optimizations and later cache modes.
+
+- [x] **Step 1: Add the exception acceptance contract and capture RED**
 
 In the exception test module, define the complete expected sequence and run the shared native harness:
 
@@ -1771,7 +1867,7 @@ try { & $python -m unittest -v test_windows_arm64_cpp_exceptions.CppExceptionAcc
 finally { Pop-Location }
 ```
 
-- [ ] **Step 2: Extend native observation without changing guest behavior**
+- [x] **Step 2: Extend native observation without changing guest behavior**
 
 In the shared runner, classify actual main-image map symbols and loaded export symbols by role:
 
@@ -1840,7 +1936,7 @@ if build['sample'].startswith('exceptions-'):
 
 The dictionary above supplies the additional result field, not a replacement for the other observations. These shared-runner assertions also apply to cold/warm exception runs in Task8. No exception-role requirement is imposed on Hello World/type workloads. The existing Python audit includes the C++/CRT module families; pure Windows OS service hooks remain allowed.
 
-- [ ] **Step 3: Add the deterministic guest exception cases**
+- [x] **Step 3: Add the deterministic guest exception cases**
 
 Include `CppTestEvents.h` and keep the existing test1/test2/test3 functions unchanged. Under `#ifdef QL_CPP_ACCEPTANCE`, add these probes before `main`:
 
@@ -1984,7 +2080,7 @@ int main() {
 
 The volatile event writes prevent dead-code elimination of lifetime observations. No-inline applies only to the cross-frame/constructor boundaries that the test needs; `/O2` otherwise remains enabled. Do not count exception-object constructor copies or destructors, because copy elision is not the behavior under test. The guard objects themselves are noncopyable and have a deterministic lifetime sequence.
 
-- [ ] **Step 4: Build both optimizations/linkages and run the exception gate**
+- [x] **Step 4: Build both optimizations/linkages and run the exception gate**
 
 ```powershell
 & (Join-Path $workspace '.vscode/build-windows-arm64.ps1') -SampleSet Cpp
@@ -2002,7 +2098,7 @@ This is the immediate check after guest code edits. If a new real runtime blocke
 
 An actual ARM64 continuation/context service reached at a syscall boundary can be implemented only with the SDK layout/flag contract and a focused restore/readback regression. Task6's test layout is evidence, not permission to pass an x64 CONTEXT or overwrite X18 when the flags do not request it. If the missing behavior needs a general kernel dispatcher or a custom Python unwinder, stop for user approval of a changed design. All four exception build identities must pass before this task completes.
 
-- [ ] **Step 5: Commit the verified standard C++ exception gate**
+- [x] **Step 5: Commit the verified standard C++ exception gate**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -2016,7 +2112,7 @@ git -C (Join-Path $workspace 'Qiling') commit --only -m 'test(windows): verify A
 
 **Interfaces:** `reset_cpp_overlay(rootfs, sample) -> None` removes only the selected temporary rootfs's `<targetname>_diff.json` overlay, preserving source hives and DLL caches. `assert_cpp_workload_output(workload, output)` centralizes existing output assertions. Optional `QL_WINDOWS_ARM64_CPP_RESULTS` selects an empty results directory; `record_cpp_result(identity, mode, result)` writes one exclusive JSON file per identity/mode after all assertions pass. A core/exception uncached run is recorded once, and each cold/warm pair adds two records, totaling24 per backend and48 across both.
 
-- [ ] **Step 1: Add an overlay-isolation test and matrix acceptance**
+- [x] **Step 1: Add an overlay-isolation test and matrix acceptance**
 
 Add this focused test to the core module:
 
@@ -2097,7 +2193,7 @@ class CppCacheMatrixTests(unittest.TestCase):
 
 Because `run_cpp_case` checks required initialization records, real native bodies, events, normal main return, and observed exit on every call, the warm run cannot pass by inheriting a cold initialized instance. The per-ID rootfs only contains its own DLL closure. No comparison uses the entire eight-sample union as an expected load set.
 
-- [ ] **Step 2: Implement the small shared helpers and extend serializable evidence**
+- [x] **Step 2: Implement the small shared helpers and extend serializable evidence**
 
 ```python
 def reset_cpp_overlay(rootfs, sample):
@@ -2144,7 +2240,7 @@ Add actual `cpu_model`, `main_returns`, and `python_crt_calls` to `run_cpp_case`
 
 Return `exception_bodies` as sorted lists and `initializers`/`termination`/`restores`/`saves` as the already validated observations. Do not serialize emulator objects, process context objects, or registry content.
 
-- [ ] **Step 3: Run the isolation unit and complete Release cache matrix**
+- [x] **Step 3: Run the isolation unit and complete Release cache matrix**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -2158,7 +2254,7 @@ try {
 
 Run the unit immediately after the helper edit, then the matrix. Both linkage/optimization sets must succeed with exact DLL counts and no warm rewrites. If a metadata rebasing or runtime-state bug appears, reduce and repair at its existing owner through a reviewed amendment; do not invalidate all caches on warm load or relax the hit/count assertions.
 
-- [ ] **Step 4: Commit the cache-matrix gate**
+- [x] **Step 4: Commit the cache-matrix gate**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -2172,7 +2268,7 @@ git -C (Join-Path $workspace 'Qiling') commit --only -m 'test(windows): verify C
 
 **Interfaces:** Add seven task labels: `Build/Windows ARM64 C++ samples`, `Setup/Windows ARM64 C++ rootfs`, `Verify/Windows ARM64 C++ rootfs`, `Run/Windows ARM64 C++/Release`, `Run/Windows ARM64 C++/Debug`, `Test/Windows ARM64 C++/Release`, and `Test/Windows ARM64 C++/Debug`. Add `windowsArm64CppLinkage` and `windowsArm64CppWorkload` inputs. The sample selector values include the workload directory and basename; neither selection changes the shared profile. All old task definitions/defaults and C environment variables remain unchanged.
 
-- [ ] **Step 1: Add task-graph and ordinary-run tests**
+- [x] **Step 1: Add task-graph and ordinary-run tests**
 
 ```python
 class CppWorkflowTests(unittest.TestCase):
@@ -2226,7 +2322,7 @@ try { & $python -m unittest -v test_windows_arm64_cpp.CppWorkflowTests.test_task
 finally { Pop-Location }
 ```
 
-- [ ] **Step 2: Append the task objects and selectors**
+- [x] **Step 2: Append the task objects and selectors**
 
 Append these objects to the existing tasks array, keeping the neighboring format and all existing objects unchanged:
 
@@ -2341,7 +2437,7 @@ Append these two input objects; do not replace the existing sample/System32/regi
 
 The CLI still uses its actual A72 default; Task6's real backend query and all acceptance's explicit model selection verify the same CPU. If a future CLI model option is introduced, using it must not silently change the current task/acceptance match. Do not add a new runner merely for model selection.
 
-- [ ] **Step 3: Run workflow GREEN and document available commands accurately**
+- [x] **Step 3: Run workflow GREEN and document available commands accurately**
 
 ```powershell
 Push-Location (Join-Path $workspace 'Qiling/tests')
@@ -2379,7 +2475,7 @@ unhandled-exception parity, GUI applications, or an entire Windows system.
 
 Link the new profile and existing setup/build scripts once they exist. Explain `-SampleSet Cpp`, optional `-SampleManifest`, source overrides, and source-independent `-VerifyOnly`; refer to the existing pinned Windows 11 UCRT instructions rather than duplicate a second pin. Do not claim both-backend verification has completed until Task10 actually passes. Add no setup/history narrative to the parity matrix in this task.
 
-- [ ] **Step 4: Check diagnostics and commit workflow changes**
+- [x] **Step 4: Check diagnostics and commit workflow changes**
 
 ```powershell
 git -C (Join-Path $workspace 'Qiling') diff --check
@@ -2398,7 +2494,22 @@ Check editor diagnostics in the task JSON and scripts. No duplicate labels, miss
 
 **Interfaces:** The complete C++ selection is `test_windows_arm64_cpp` plus `test_windows_arm64_cpp_exceptions`. Per backend it must produce exactly24 exclusive result records: every `CPP_IDS` identity in `uncached`, `cold`, and `warm` modes. The existing C dynamic/static selections and original x64 28-case selection remain required. Both backends use exactly the same guest builds and fixture bytes; only the local Unicorn DLL path changes.
 
-- [ ] **Step 1: Run final same-code suites and capture complete output**
+### Approved Compatibility Correction
+
+The final x64 regression gate exposed that the new ARM64-only prototype hooks
+changed previously missing APIs into hard failures on x64. The user explicitly
+chose to restore original x64 behavior, superseding earlier amendment wording
+that required unconditional non-ARM64 rejection for these six new names:
+EncodePointer, DecodePointer, InterlockedPushEntrySList, InterlockedFlushSList,
+NtContinue and ZwContinue. Keep their prototypes invisible to ordinary
+non-ARM64 lookup and the early continuation branch, but preserve explicit CALL
+overrides. The existing missing-API policy still warns/continues when debug_stop
+is false and raises QlErrorSyscallNotFound when true. ARM64 strict validation,
+eligible native observers, continuation aliases and preexisting hooks remain
+unchanged. Add per-name, both-mode and override regressions before fixing the
+dispatcher, then rerun original x64 and both-backend C++/C gates on final code.
+
+- [x] **Step 1: Run final same-code suites and capture complete output**
 
 Use the execution-start `$baselinePath` and shared input variables. The existing x64 runner at `build/x64-parity/run_suite.py` is private tooling whose selection must remain unchanged; do not reimplement the suite or count unhandled-exception output as success independently of its own assertions. Preserve prior summaries before it writes new ones. Create a fresh result-run directory, not one previously populated by a partial run:
 
@@ -2446,7 +2557,7 @@ if ((git -C (Join-Path $workspace 'Qiling') rev-parse HEAD) -ne $testedQiling) {
 
 Run these one-shot commands synchronously and wait for completion. Do not infer the full task's success from a preceding runtime/setup log. Record actual test totals and every exit status; no required test may skip for missing fixtures, missing imports, or unfinished code. If a command fails, inspect its log and fix only the owning defect via focused tests before rerunning the necessary final selection on the final code.
 
-- [ ] **Step 2: Check all48 records and the unchanged fixture hashes**
+- [x] **Step 2: Check all48 records and the unchanged fixture hashes**
 
 Validate each backend's record set and x64 outcomes with structured JSON, and compare the pre-implementation file hashes. These are verification artifacts, not data to rewrite until green:
 
@@ -2530,7 +2641,7 @@ git -C (Join-Path $workspace 'Unicorn') status --short
 git -C (Join-Path $workspace 'Qiling/examples/rootfs') status --short
 ```
 
-- [ ] **Step 3: Update the current-only parity assessment from the completed gates**
+- [x] **Step 3: Update the current-only parity assessment from the completed gates**
 
 Use the measured Qiling/Unicorn revisions and actual result counts. Preserve the x64/ARM64 status columns and existing x64 tolerated-startup qualification; do not turn a native-first ARM64 exception pass into general SEH or kernel coverage. Use this bounded wording for the relevant runtime/type and exception rows:
 
@@ -2552,7 +2663,7 @@ Use **Implemented** only for the stated core runtime/type workload row. The broa
 
 README may now state the actual verified backend matrix and link the recorded limits. Do not change already correct configured-task descriptions just for wording churn. Update only statements whose evidence status changed.
 
-- [ ] **Step 4: Commit integration and completion documentation separately**
+- [x] **Step 4: Commit integration and completion documentation separately**
 
 ```powershell
 git -C $workspace diff --check
@@ -2583,6 +2694,52 @@ Run the execution skill's broad whole-change review after all task gates pass, w
 | Preserve C dynamic/static and x64 original outcomes without new skips or mutated fixtures | Task10 complete same-code suite/log gates and execution-start hash snapshot. |
 | Current-only bounded parity, usage docs, explicit planning/completion commits | Tasks9-10 and the writing-phase documentation commit. |
 
-Every implementation checkbox is intentionally unchecked before execution. The design's new native C++ and exception behavior remains unverified until its actual gates run; static inspection and snippet validation during planning are not runtime acceptance.
+## Completion Record
 
-This plan requires inline self-review against the spec, placeholder/interface consistency checks, snippet syntax/JSON task-graph validation, and a documentation-only commit of this plan plus the approved-spec status before handoff. Do not execute tasks, create worktrees/branches, build C++ samples, or invoke subagents while completing the plan. Offer Subagent-Driven or Inline Execution after the plan is complete and wait for the user's selection.
+The user selected Subagent-Driven Development and explicitly authorized scoped
+edits and commits in the existing master checkout. All 46 implementation steps
+are complete. Each task and each required fix round received independent
+review. The final task review accepted the assessment and integration after
+the report explicitly qualified expected negative-test diagnostic noise.
+
+- Tested Qiling: `9ab80b57f8932efefb4ae05132940762ae440c4e`.
+- Unicorn: `7c5db94191defc1e04a4f66f4eb1220903cba837`, unchanged.
+- Nested rootfs: `f71f45fe1a39d58d8b8cae717f55cebeb37f63c7`, unchanged.
+- Parent integration: `50c0e07d8fd8268b5a5329fcd754b6505e55009e`; the completion documentation is committed separately.
+- Final retained evidence: [acceptance summary](../../../build/windows-arm64-cpp-acceptance/20260911T2302026275470Z/summary.json), with full per-suite logs and 48 exclusive workload records alongside it.
+
+| Final Selection | Release | Debug |
+| --- | --- | --- |
+| Complete C++ modules | 77 passed | 77 passed |
+| Native C /MD | 50 passed | 50 passed |
+| Static Windows ARM64 selection | 115 passed | 115 passed |
+| Original x64 selection | 26 passed, 2 existing wchar skips | 26 passed, 2 existing wchar skips |
+
+All eight build identities passed uncached, cold-cache and warm-cache on both
+backends. Structured verification confirmed native runtime and exception body
+evidence, exact events, main return and observed ExitProcess zero, no Python
+CRT hook execution, per-identity dependency/cache contracts and all 3283
+protected C/x64 file hashes unchanged. Fixture verify-only checks passed.
+
+The accepted Task1 test-first chronology deviation remains documented in its
+execution record: the old-builder discriminator was verified retrospectively,
+and the user approved that one-time deviation. Required subsequent behavioral
+gates were not replaced by retrospective claims. The direct Task8 matrix
+driver was rejected as acceptance evidence; the official subprocess-isolated
+unittest matrix completed successfully and is the authoritative cache gate.
+
+Reviewed amendments above cover target-scoped native validation, exact memset
+thunk admission, native pointer/SList services, the existing ARM64 assembler
+mode correction, private dispatcher evidence and the specific NtContinue
+handoff. The final user-approved x64 compatibility correction supersedes the
+earlier non-ARM64 hard-reject wording for only the six new prototype names;
+the existing x64 missing-API policy and ARM64 strictness are preserved.
+
+Raw successful logs retain expected strict-negative warnings/tracebacks and
+the established x64 DLL-initialization bailout qualification; they are not
+pristine output or evidence of broader compatibility. General STL, threading,
+software SEH, unhandled-exception parity, kernel execution, ARM64EC transitions
+and exhaustive ARM64 unwind-format support remain outside the verified scope.
+
+Broad whole-change review and its separately committed approval record remain
+pending. No push or branch change has been performed.

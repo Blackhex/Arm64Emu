@@ -2,7 +2,7 @@
 
 Date: 2026-09-11
 
-Status: Revised dual-linkage specification approved; implementation planning requested by the user.
+Status (2026-09-12): Approved dual-linkage implementation and both-backend acceptance are complete; broad whole-change review is pending.
 
 ## Goal
 
@@ -248,6 +248,29 @@ Only validated, exercised exception entry points receive the necessary
 native delegation. Do not add all of `ntdll.dll` to the CRT allowlist or
 disable ARM64 missing-API diagnostics globally.
 
+Approved validation amendment (2026-09-11): exception-image eligibility
+validates the native code range containing the authorized export, initially
+only `RtlVirtualUnwind`, rather than every ntdll code-map range. The real
+Windows 11 ntdll has an unrelated out-of-section range at RVA `0x304000`.
+Structural PE/CHPE checks and executable bounds for the selected range remain
+strict; an absent export or invalid target must not enable whole-image
+eligibility. Unrelated ranges receive no permission from this registration.
+CRT registration retains full admitted-range validation. Regression tests
+must distinguish malformed selected ranges from unrelated ranges, and the
+real native unwind and exception acceptance gates remain mandatory.
+
+The same C++ opt-in may delegate the separately validated ntdll pointer
+encoding/decoding pair reached by real CRT startup. This bounded OS-service
+correction uses actual native routines and typed observers, preserves strict
+default C/x64 policy, and does not implement C++ operations in Python. Only
+the exact corresponding forwarded API/export addresses receive permission.
+
+The core type workload also requires the coherent native SList initializer,
+push and flush family. Under the same opt-in, all three validated ntdll
+exports must be present before native use of the guest's aligned header;
+off-scope Python initializer behavior remains unchanged. This does not imply
+other SList operations or general threading support.
+
 The intended flow is normal CRT startup, guest `main`, native C++ throw and
 language handlers, native Windows dispatch/stack walking/unwinding, guest
 cleanup and catch continuation, normal return, and CRT termination. Reuse
@@ -358,6 +381,31 @@ not verification of the other. Standard C++ exception recovery is not a claim
 of software SEH, unhandled exception parity, or a complete ARM64 unwind
 implementation. Do not reintroduce setup history or provenance walkthroughs
 into the assessment.
+
+## Verified Completion
+
+The approved implementation passed both mandatory gates for both `/MT` and
+`/MD` on Cortex-A72. Qiling `9ab80b57f8932efefb4ae05132940762ae440c4e` was tested
+with the unchanged local Unicorn revision on Release and Debug. Each backend
+passed 77 C++ tests, 50 native C /MD tests and the 115-test static Windows ARM64
+selection. The original x64 selection retained 26 passes and the same two
+wchar skips per backend.
+
+All 48 required workload executions were recorded and checked, including all
+eight identities in uncached, cold and warm modes on each backend. Native
+runtime/exception evidence, exact lifetime and exception events, normal
+termination, strict initialization and process/cache isolation were verified.
+All 3283 protected C/x64 file hashes remained unchanged. The
+[implementation plan](../plans/2026-09-11-windows-arm64-cpp.md) records the
+reviewed amendments, retained acceptance evidence and user-approved Task1
+chronology deviation. No out-of-scope compatibility is implied by these gates.
+
+The final x64 compatibility ruling preserves the preexisting missing-API
+behavior outside ARM64 for the six newly introduced prototype names, rather
+than introducing hard failures there. Existing ARM64 validation and explicit
+user overrides remain intact. Integration is recorded in parent
+`50c0e07d8fd8268b5a5329fcd754b6505e55009e`; this completion record is separate.
+Broad whole-change review is still required before final approval.
 
 ## Delivery and Review Gates
 
