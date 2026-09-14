@@ -3,8 +3,10 @@
 Date: 2026-09-14
 
 Status: The architecture, three-stage split, foundation design, and foundation
-acceptance criteria were approved during brainstorming. Written-specification
-review is pending. No implementation or new runtime verification has occurred.
+acceptance criteria were approved during brainstorming. The written
+specification was approved by the user's writing-plans invocation on
+2026-09-14. Stage 1 implementation planning is authorized; no implementation
+or new runtime verification has occurred.
 
 ## Goal and Completion Boundary
 
@@ -412,10 +414,13 @@ changes. Persist reduced evidence for a blocker instead of masking it.
 ## Review and Next Step
 
 The staged approach and all foundation design sections were approved in the
-brainstorming dialogue. This written specification requires a separate user
-review before invoking implementation planning. After approval, use the
-writing-plans workflow for stage 1 only; later stages retain their own
-specification and approval gates.
+brainstorming dialogue. The user approved the written specification by
+invoking writing-plans on 2026-09-14. Use the writing-plans workflow for stage 1
+only; later stages retain their own specification and approval gates.
+
+The [stage 1 implementation plan](../plans/2026-09-14-windows-arm64ec-mixed-execution.md)
+records task interfaces, feasibility gates, and the required acceptance matrix.
+Implementation awaits the user's execution-workflow selection.
 
 No visual companion was offered because all design decisions were clearer
 as textual contracts and trade-offs. No runtime changes, builds, emulator
