@@ -3,7 +3,7 @@ param(
     [string]$WindowsSdkVersion,
     [ValidateSet('MT', 'MD')]
     [string]$RuntimeLibrary = 'MT',
-    [ValidateSet('C', 'Cpp')]
+    [ValidateSet('C', 'Cpp', 'Arm64EC')]
     [string]$SampleSet = 'C'
 )
 
@@ -31,7 +31,8 @@ function Get-ValidatedToolsetDirectory {
     param(
         [string]$RequestedRoot,
         [string]$CrtLibraryName,
-        [string[]]$RequiredLibraries = @()
+        [string[]]$RequiredLibraries = @(),
+        [string[]]$RequiredTools = @('bin/Hostx64/arm64/cl.exe')
     )
 
     if ($RequestedRoot) {
@@ -67,13 +68,21 @@ function Get-ValidatedToolsetDirectory {
                 continue
             }
 
-            $compilerPath = Join-Path $directory.FullName 'bin/Hostx64/arm64/cl.exe'
             $includePath = Join-Path $directory.FullName 'include'
-            $libraryNames = if ($RequiredLibraries.Count) { $RequiredLibraries } else { @($CrtLibraryName) }
+            $libraryNames = if ($RequiredLibraries.Count) {
+                $RequiredLibraries
+            } elseif ($CrtLibraryName) {
+                @($CrtLibraryName)
+            } else {
+                @()
+            }
             $missingLibraries = @($libraryNames | Where-Object {
                 -not (Test-Path -LiteralPath (Join-Path $directory.FullName "lib/arm64/$_") -PathType Leaf)
             })
-            if ((Test-Path -LiteralPath $compilerPath -PathType Leaf) -and
+            $missingTools = @($RequiredTools | Where-Object {
+                -not (Test-Path -LiteralPath (Join-Path $directory.FullName $_) -PathType Leaf)
+            })
+            if (($missingTools.Count -eq 0) -and
                 (Test-Path -LiteralPath $includePath -PathType Container) -and
                 ($missingLibraries.Count -eq 0)) {
                 [pscustomobject]@{
@@ -99,7 +108,8 @@ function Get-ValidatedToolsetDirectory {
 
 function Get-ValidatedWindowsSdk {
     param(
-        [string]$RequestedVersion
+        [string]$RequestedVersion,
+        [string[]]$RequiredUmArchitectures = @('arm64')
     )
 
     $sdkRoot = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits/10'
@@ -139,10 +149,18 @@ function Get-ValidatedWindowsSdk {
         $umInclude = Join-Path $includeRoot "$sdkVersion/um"
         $ucrtLib = Join-Path $libRoot "$sdkVersion/ucrt/arm64"
         $umLib = Join-Path $libRoot "$sdkVersion/um/arm64"
+        $umLibByArchitecture = [ordered]@{}
+        foreach ($architecture in $RequiredUmArchitectures) {
+            $umLibByArchitecture[$architecture] = Join-Path $libRoot "$sdkVersion/um/$architecture"
+        }
+        $missingUmLibraries = @($umLibByArchitecture.Values | Where-Object {
+            -not (Test-Path -LiteralPath $_ -PathType Container)
+        })
         if ((Test-Path -LiteralPath $ucrtInclude -PathType Container) -and
             (Test-Path -LiteralPath $sharedInclude -PathType Container) -and
             (Test-Path -LiteralPath $umInclude -PathType Container) -and
             (Test-Path -LiteralPath $ucrtLib -PathType Container) -and
+            ($missingUmLibraries.Count -eq 0) -and
             (Test-Path -LiteralPath $umLib -PathType Container)) {
             return [pscustomobject]@{
                 Root = $sdkRoot
@@ -152,6 +170,7 @@ function Get-ValidatedWindowsSdk {
                 UmInclude = $umInclude
                 UcrtLib = $ucrtLib
                 UmLib = $umLib
+                UmLibByArchitecture = $umLibByArchitecture
             }
         }
     }
@@ -185,10 +204,640 @@ function Assert-File {
     }
 }
 
+function Get-FileSha256 {
+    param([Parameter(Mandatory = $true)][string]$Path)
+
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Get-Arm64ECAbiSupportArchive {
+    param(
+        [Parameter(Mandatory = $true)][string]$ToolsetDirectory
+    )
+
+    # __chpe_metadata and __icall_helper_arm64ec are only carried by the toolset's
+    # ARM64EC ABI support objects; no ARM64EC softintrin.lib is installed.
+    $archive = Join-Path $ToolsetDirectory 'lib/arm64/libcmt.lib'
+    if (-not (Test-Path -LiteralPath $archive -PathType Leaf)) {
+        throw "No ARM64EC ABI support archive defining __chpe_metadata was found at $archive"
+    }
+
+    $text = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes($archive))
+    foreach ($symbol in @('__chpe_metadata', '__icall_helper_arm64ec', 'arm64ec\chpev2_support.obj')) {
+        if (-not $text.Contains($symbol)) {
+            throw "ARM64EC ABI support archive does not carry ${symbol}: $archive"
+        }
+    }
+
+    return $archive
+}
+
+function Get-Arm64ECMapSymbols {
+    param([Parameter(Mandatory = $true)][string]$MapPath)
+
+    $base = $null
+    $records = @()
+    foreach ($line in [System.IO.File]::ReadAllLines($MapPath)) {
+        if ($null -eq $base -and $line -match 'Preferred load address is ([0-9A-Fa-f]{16})') {
+            $base = [Convert]::ToUInt64($Matches[1], 16)
+            continue
+        }
+        if ($line -notmatch '^\s*(?<section>[0-9A-Fa-f]{4}):[0-9A-Fa-f]{8}\s+(?<name>\S+)\s+(?<address>[0-9A-Fa-f]{16})(?<flags>(?:\s+[a-z])*)\s+(?<object>\S+)\s*$') {
+            continue
+        }
+        if ($Matches['section'] -eq '0000') {
+            continue
+        }
+        if ($null -eq $base) {
+            throw "Link map has symbols before its preferred load address: $MapPath"
+        }
+        $address = [Convert]::ToUInt64($Matches['address'], 16)
+        if ($address -lt $base) {
+            continue
+        }
+        $records += [pscustomobject]@{
+            Name = $Matches['name']
+            Rva = [int]($address - $base)
+            Object = $Matches['object']
+        }
+    }
+
+    if (-not $records) {
+        throw "Link map contains no symbols: $MapPath"
+    }
+
+    return $records
+}
+
+function Get-Arm64ECHybridRanges {
+    param(
+        [Parameter(Mandatory = $true)][string]$Dumpbin,
+        [Parameter(Mandatory = $true)][string]$ModulePath
+    )
+
+    $ranges = @()
+    foreach ($line in @(& $Dumpbin /nologo /loadconfig $ModulePath 2>&1)) {
+        if ($line -match '^\s*(?<isa>arm64ec|arm64|x64)\s+[0-9A-Fa-f]{16}\s+-\s+[0-9A-Fa-f]{16}\s+\((?<start>[0-9A-Fa-f]+)\s+-\s+(?<end>[0-9A-Fa-f]+)\)\s*$') {
+            $ranges += [pscustomobject]@{
+                Isa = $Matches['isa']
+                Start = [Convert]::ToInt32($Matches['start'], 16)
+                End = [Convert]::ToInt32($Matches['end'], 16)
+            }
+        }
+    }
+    return $ranges
+}
+
+function Get-Arm64ECHybridMetadataVersion {
+    param(
+        [Parameter(Mandatory = $true)][string]$Dumpbin,
+        [Parameter(Mandatory = $true)][string]$ModulePath
+    )
+
+    $lines = @(& $Dumpbin /nologo /loadconfig $ModulePath 2>&1)
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        if ($lines[$index] -match 'Section contains the following hybrid metadata') {
+            for ($cursor = $index + 1; $cursor -lt [Math]::Min($index + 6, $lines.Count); $cursor++) {
+                if ($lines[$cursor] -match '^\s*(\d+)\s+Version\s*$') {
+                    return [int]$Matches[1]
+                }
+            }
+        }
+    }
+    return 0
+}
+
+function Get-Arm64ECModuleFacts {
+    param(
+        [Parameter(Mandatory = $true)][string]$Dumpbin,
+        [Parameter(Mandatory = $true)][string]$ModulePath
+    )
+
+    $machine = 0
+    $imports = @()
+    foreach ($line in @(& $Dumpbin /nologo /headers /imports $ModulePath 2>&1)) {
+        if (-not $machine -and $line -match '^\s*([0-9A-Fa-f]{4}) machine ') {
+            $machine = [Convert]::ToInt32($Matches[1], 16)
+        }
+        if ($line -match '^\s{4}(?<name>[A-Za-z0-9_.\-]+\.dll)\s*$') {
+            $imports += $Matches['name'].ToLowerInvariant()
+        }
+    }
+    if (-not $machine) {
+        throw "Unable to read the machine type of $ModulePath"
+    }
+
+    return [pscustomobject]@{
+        Machine = $machine
+        Imports = @($imports | Sort-Object -Unique)
+    }
+}
+
+function Get-Arm64ECSymbolIsa {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Ranges,
+        [Parameter(Mandatory = $true)][int]$Rva,
+        [Parameter(Mandatory = $true)][string]$Label
+    )
+
+    foreach ($range in $Ranges) {
+        if ($Rva -ge $range.Start -and $Rva -le $range.End) {
+            return $range.Isa
+        }
+    }
+    throw "$Label at RVA $('{0:x}' -f $Rva) is outside the selected hybrid code ranges"
+}
+
 # Guard: Cpp mode rejects a single RuntimeLibrary override
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 if ($SampleSet -eq 'Cpp' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
     throw 'Cpp builds both MT and MD; RuntimeLibrary applies only to the C sample.'
+}
+if ($SampleSet -eq 'Arm64EC' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
+    throw 'Arm64EC foundation uses no CRT; RuntimeLibrary applies only to the C sample.'
+}
+
+if ($SampleSet -eq 'Arm64EC') {
+    $ecRoot = Join-Path $workspaceRoot 'build/guests/arm64ec_windows'
+    $ecSourceDirectory = Join-Path $workspaceRoot 'Qiling/examples/src/windows/arm64ec'
+    $ecSourceNames = @('fixture.h', 'fixture.c', 'entry.c', 'adjustor.cpp')
+    foreach ($name in $ecSourceNames) {
+        Assert-File -Path (Join-Path $ecSourceDirectory $name)
+    }
+
+    $ecToolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot -RequiredTools @(
+        'bin/Hostx64/arm64/cl.exe', 'bin/Hostx64/arm64/link.exe',
+        'bin/Hostx64/x64/cl.exe', 'bin/Hostx64/x64/link.exe', 'bin/Hostx64/x64/lib.exe', 'bin/Hostx64/x64/dumpbin.exe')
+    $ecToolsetDirectory = $ecToolset.Directory
+    $ecSdk = Get-ValidatedWindowsSdk -RequestedVersion $WindowsSdkVersion -RequiredUmArchitectures @('x64')
+    $ecToolsetInclude = Join-Path $ecToolsetDirectory 'include'
+    Assert-Directory -Path $ecToolsetInclude
+    $ecUmLib = $ecSdk.UmLibByArchitecture['x64']
+    Assert-Directory -Path $ecUmLib
+
+    $ecCompilers = @{
+        arm64ec = Join-Path $ecToolsetDirectory 'bin/Hostx64/arm64/cl.exe'
+        x64 = Join-Path $ecToolsetDirectory 'bin/Hostx64/x64/cl.exe'
+    }
+    $ecLinkers = @{
+        arm64ec = Join-Path $ecToolsetDirectory 'bin/Hostx64/arm64/link.exe'
+        x64 = Join-Path $ecToolsetDirectory 'bin/Hostx64/x64/link.exe'
+    }
+    $ecDumpbin = Join-Path $ecToolsetDirectory 'bin/Hostx64/x64/dumpbin.exe'
+    $ecLibrarian = Join-Path $ecToolsetDirectory 'bin/Hostx64/x64/lib.exe'
+    $ecAbiSupportArchive = Get-Arm64ECAbiSupportArchive -ToolsetDirectory $ecToolsetDirectory
+    $ecAbiSupportMembers = @('chpev2_support.obj', 'icall_helper_arm64ec.obj', 'atomics.obj',
+        'chkstk_arm64ec.obj', 'guard_check_arm64ec.obj', 'guard_support.obj')
+
+    $ecIncludeArguments = @(
+        "/I$ecSourceDirectory",
+        "/I$ecToolsetInclude",
+        "/I$($ecSdk.UcrtInclude)",
+        "/I$($ecSdk.SharedInclude)",
+        "/I$($ecSdk.UmInclude)"
+    )
+
+    $ecObjectTemplates = @{
+        'entry-ec' = @{ Source = 'entry.c'; Target = 'arm64ec'; Language = 'C'; Defines = @() }
+        'entry-ec-dll' = @{ Source = 'entry.c'; Target = 'arm64ec'; Language = 'C'; Defines = @('QL_BUILD_DLL=1') }
+        'entry-x64' = @{ Source = 'entry.c'; Target = 'x64'; Language = 'C'; Defines = @() }
+        'entry-x64-dll' = @{ Source = 'entry.c'; Target = 'x64'; Language = 'C'; Defines = @('QL_BUILD_DLL=1') }
+        'fixture-ec' = @{ Source = 'fixture.c'; Target = 'arm64ec'; Language = 'C'
+            Defines = @('QL_SIDE=1', 'QL_GET_FUNCTIONS=ec_get_functions', 'QL_EXERCISE_PEER=ec_exercise_peer') }
+        'fixture-x64' = @{ Source = 'fixture.c'; Target = 'x64'; Language = 'C'
+            Defines = @('QL_SIDE=2', 'QL_GET_FUNCTIONS=x64_get_functions', 'QL_EXERCISE_PEER=x64_exercise_peer') }
+        'adjustor-ec' = @{ Source = 'adjustor.cpp'; Target = 'arm64ec'; Language = 'C++'; Defines = @() }
+    }
+
+    $ecIdentities = @(
+        [pscustomobject]@{
+            Id = 'mixed-image'
+            EntryArchitecture = 'arm64ec'
+            Modules = @(
+                [pscustomobject]@{ Name = 'fixture.exe'; Target = 'arm64ec'; Kind = 'exe'
+                    Objects = @('entry-ec', 'fixture-ec', 'fixture-x64', 'adjustor-ec'); Peer = $null; Exports = @() }
+            )
+        },
+        [pscustomobject]@{
+            Id = 'ec-exe-x64-dll'
+            EntryArchitecture = 'arm64ec'
+            Modules = @(
+                [pscustomobject]@{ Name = 'x64peer.dll'; Target = 'x64'; Kind = 'dll'
+                    Objects = @('entry-x64-dll', 'fixture-x64'); Peer = $null
+                    Exports = @('x64_get_functions', 'x64_exercise_peer') },
+                [pscustomobject]@{ Name = 'fixture.exe'; Target = 'arm64ec'; Kind = 'exe'
+                    Objects = @('entry-ec', 'fixture-ec', 'adjustor-ec'); Peer = 'x64peer'; Exports = @() }
+            )
+        },
+        [pscustomobject]@{
+            Id = 'x64-exe-ec-dll'
+            EntryArchitecture = 'x64'
+            Modules = @(
+                [pscustomobject]@{ Name = 'ecpeer.dll'; Target = 'arm64ec'; Kind = 'dll'
+                    Objects = @('entry-ec-dll', 'fixture-ec', 'adjustor-ec'); Peer = $null
+                    Exports = @('ec_get_functions', 'ec_exercise_peer', 'ec_get_adjustor') },
+                [pscustomobject]@{ Name = 'fixture.exe'; Target = 'x64'; Kind = 'exe'
+                    Objects = @('entry-x64', 'fixture-x64'); Peer = 'ecpeer'; Exports = @() }
+            )
+        }
+    )
+
+    $ecRequiredRoles = @{
+        'fixture-ec' = @(
+            @{ Symbol = '#integer_call'; Role = 'computation-integer'; Isa = 'arm64ec' },
+            @{ Symbol = '#floating_call'; Role = 'computation-floating'; Isa = 'arm64ec' },
+            @{ Symbol = '#aggregate_call'; Role = 'computation-aggregate'; Isa = 'arm64ec' },
+            @{ Symbol = '#variadic_call'; Role = 'computation-variadic'; Isa = 'arm64ec' },
+            @{ Symbol = '#bounce'; Role = 'bounce'; Isa = 'arm64ec' },
+            @{ Symbol = '#ec_get_functions'; Role = 'getter'; Isa = 'arm64ec' },
+            @{ Symbol = '#ec_exercise_peer'; Role = 'exercise'; Isa = 'arm64ec' }
+        )
+        'fixture-x64' = @(
+            @{ Symbol = 'integer_call'; Role = 'computation-integer'; Isa = 'x64' },
+            @{ Symbol = 'floating_call'; Role = 'computation-floating'; Isa = 'x64' },
+            @{ Symbol = 'aggregate_call'; Role = 'computation-aggregate'; Isa = 'x64' },
+            @{ Symbol = 'variadic_call'; Role = 'computation-variadic'; Isa = 'x64' },
+            @{ Symbol = 'bounce'; Role = 'bounce'; Isa = 'x64' },
+            @{ Symbol = 'x64_get_functions'; Role = 'getter'; Isa = 'x64' },
+            @{ Symbol = 'x64_exercise_peer'; Role = 'exercise'; Isa = 'x64' }
+        )
+        'adjustor-ec' = @(
+            @{ Symbol = '#ec_get_adjustor'; Role = 'adjustor-getter'; Isa = 'arm64ec' },
+            @{ Symbol = '?value@Both@@$$hUEAA_K_K@Z'; Role = 'adjustor-body'; Isa = 'arm64ec' },
+            @{ Symbol = '$ientry_thunk$cdecl$i8$i8i8'; Role = 'adjustor-entry-thunk'; Isa = 'arm64ec' }
+        )
+    }
+
+    $ecDataSymbols = @('ql_fixture_state', 'ql_fixture_layout', 'ql_fixture_attaches')
+
+    $ecSourceHashes = [ordered]@{}
+    foreach ($name in $ecSourceNames) {
+        $ecSourceHashes[$name] = Get-FileSha256 -Path (Join-Path $ecSourceDirectory $name)
+    }
+
+    $ecEnvironmentNames = @('CL', '_CL_', 'LINK', '_LINK_', 'INCLUDE', 'LIB', 'LIBPATH', 'PATH')
+    $ecPreviousEnvironment = @{}
+    foreach ($name in $ecEnvironmentNames) {
+        $ecPreviousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+    }
+
+    $ecSamples = @()
+    try {
+        foreach ($name in @('CL', '_CL_', 'LINK', '_LINK_', 'INCLUDE', 'LIB', 'LIBPATH')) {
+            [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+        }
+        $env:PATH = "$(Split-Path -Parent $ecCompilers['arm64ec']);$(Split-Path -Parent $ecCompilers['x64']);$($ecPreviousEnvironment['PATH'])"
+
+        foreach ($identity in $ecIdentities) {
+            $identityDirectory = Join-Path $ecRoot $identity.Id
+            $manifestFile = Join-Path $identityDirectory 'build.json'
+
+            $plannedObjects = [ordered]@{}
+            foreach ($module in $identity.Modules) {
+                foreach ($objectName in $module.Objects) {
+                    if ($plannedObjects.Contains($objectName)) { continue }
+                    $template = $ecObjectTemplates[$objectName]
+                    if (-not $template) { throw "Unknown ARM64EC object descriptor: $objectName" }
+                    $sourceFile = Join-Path $ecSourceDirectory $template.Source
+                    $objectFile = Join-Path $identityDirectory "$objectName.obj"
+                    $objectPdb = Join-Path $identityDirectory "$objectName.pdb"
+                    $arguments = @('/nologo', '/W4', '/GS-', '/GL-', '/Od', '/Ob0', '/Zi', '/c')
+                    if ($template.Language -eq 'C++') {
+                        $arguments += @('/TP', '/GR-', '/EHs-c-')
+                    } else {
+                        $arguments += @('/TC', '/std:c11')
+                    }
+                    if ($template.Target -eq 'arm64ec') {
+                        $arguments += @('/arm64EC', '/arch:armv8.0')
+                    }
+                    foreach ($define in $template.Defines) { $arguments += "/D$define" }
+                    $arguments += $ecIncludeArguments
+                    $arguments += @("/Fo$objectFile", "/Fd$objectPdb", $sourceFile)
+                    $plannedObjects[$objectName] = [pscustomobject]@{
+                        Name = $objectName
+                        Source = $template.Source
+                        Target = $template.Target
+                        Language = $template.Language
+                        Defines = @($template.Defines)
+                        Compiler = $ecCompilers[$template.Target]
+                        Arguments = @($arguments)
+                        Path = $objectFile
+                        Pdb = $objectPdb
+                    }
+                }
+            }
+
+            $plannedModules = @()
+            foreach ($module in $identity.Modules) {
+                $modulePath = Join-Path $identityDirectory $module.Name
+                $baseName = [System.IO.Path]::GetFileNameWithoutExtension($module.Name)
+                $mapPath = Join-Path $identityDirectory "$baseName.map"
+                $pdbPath = Join-Path $identityDirectory "$baseName.pdb"
+                $implibPath = Join-Path $identityDirectory "$baseName.lib"
+                $arguments = @('/nologo', '/NODEFAULTLIB', '/INCREMENTAL:NO', '/OPT:NOICF',
+                    '/DEBUG:FULL', "/MAP:$mapPath", '/SUBSYSTEM:CONSOLE', "/PDB:$pdbPath")
+                if ($module.Target -eq 'arm64ec') {
+                    $arguments += @('/MACHINE:ARM64EC', '/INCLUDE:_load_config_used')
+                } else {
+                    $arguments += '/MACHINE:X64'
+                }
+                if ($module.Kind -eq 'dll') {
+                    $arguments += @('/DLL', '/ENTRY:FixtureDllMain', "/IMPLIB:$implibPath")
+                } else {
+                    $arguments += '/ENTRY:FixtureEntry'
+                }
+                foreach ($export in $module.Exports) { $arguments += "/EXPORT:$export" }
+                $arguments += @("/LIBPATH:$ecUmLib", "/OUT:$modulePath")
+                foreach ($objectName in $module.Objects) { $arguments += $plannedObjects[$objectName].Path }
+                if ($module.Peer) {
+                    $peerModule = $identity.Modules | Where-Object { $_.Name -like "$($module.Peer).*" } | Select-Object -First 1
+                    if (-not $peerModule) { throw "Unknown ARM64EC peer module: $($module.Peer)" }
+                    $peerSuffix = if ($peerModule.Target -eq 'arm64ec' -and $module.Target -eq 'x64') { '.x64.lib' } else { '.lib' }
+                    $arguments += (Join-Path $identityDirectory "$($module.Peer)$peerSuffix")
+                }
+                $arguments += @('kernel32.lib', 'ntdll.lib')
+                if ($module.Target -eq 'arm64ec') { $arguments += $ecAbiSupportArchive }
+                $plannedModules += [pscustomobject]@{
+                    Name = $module.Name
+                    Kind = $module.Kind
+                    Target = $module.Target
+                    Objects = @($module.Objects)
+                    Exports = @($module.Exports)
+                    Peer = $module.Peer
+                    Path = $modulePath
+                    Map = $mapPath
+                    Pdb = $pdbPath
+                    ImportLibrary = if ($module.Kind -eq 'dll') { $implibPath } else { $null }
+                    Linker = $ecLinkers[$module.Target]
+                    Arguments = @($arguments)
+                }
+            }
+
+            $fingerprint = [ordered]@{
+                sources = $ecSourceHashes
+                toolsetDirectory = $ecToolsetDirectory
+                toolsetVersion = $ecToolset.Version.ToString()
+                windowsSdkVersion = $ecSdk.Version
+                abiSupportArchive = $ecAbiSupportArchive
+                objects = @($plannedObjects.Values | ForEach-Object {
+                    [ordered]@{ name = $_.Name; compiler = $_.Compiler; arguments = $_.Arguments } })
+                modules = @($plannedModules | ForEach-Object {
+                    [ordered]@{ name = $_.Name; linker = $_.Linker; arguments = $_.Arguments } })
+            }
+            $fingerprintText = $fingerprint | ConvertTo-Json -Depth 8 -Compress
+
+            $reusable = $false
+            if (Test-Path -LiteralPath $manifestFile -PathType Leaf) {
+                try {
+                    $existing = Get-Content -LiteralPath $manifestFile -Raw -Encoding utf8 | ConvertFrom-Json
+                    if ($existing.fingerprint -eq $fingerprintText) {
+                        $reusable = $true
+                        foreach ($record in @($existing.modules) + @($existing.objects)) {
+                            $recordPath = Join-Path $identityDirectory $record.file
+                            if (-not (Test-Path -LiteralPath $recordPath -PathType Leaf) -or
+                                (Get-FileSha256 -Path $recordPath) -ne $record.sha256) {
+                                $reusable = $false
+                                break
+                            }
+                        }
+                    }
+                } catch {
+                    $reusable = $false
+                }
+            }
+
+            if ($reusable) {
+                Write-Host "Reusing verified ARM64EC identity $($identity.Id)"
+                $ecSamples += [pscustomobject]@{ Id = $identity.Id; EntryArchitecture = $identity.EntryArchitecture }
+                continue
+            }
+
+            if (Test-Path -LiteralPath $identityDirectory -PathType Container) {
+                Remove-Item -LiteralPath $identityDirectory -Recurse -Force
+            }
+            New-Item -ItemType Directory -Path $identityDirectory -Force | Out-Null
+
+            foreach ($object in $plannedObjects.Values) {
+                & $object.Compiler @($object.Arguments)
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Compiling the ARM64EC fixture object '$($object.Name)' for '$($identity.Id)' failed."
+                }
+                Assert-File -Path $object.Path
+            }
+
+            foreach ($module in $plannedModules) {
+                & $module.Linker @($module.Arguments)
+                if ($LASTEXITCODE -ne 0) {
+                    throw "Linking the ARM64EC fixture module '$($module.Name)' for '$($identity.Id)' failed."
+                }
+                Assert-File -Path $module.Path
+                Assert-File -Path $module.Map
+                Assert-File -Path $module.Pdb
+                if ($module.Kind -eq 'dll' -and $module.Target -eq 'arm64ec') {
+                    # An ARM64EC import library is not consumable by a plain x64 link.
+                    $baseName = [System.IO.Path]::GetFileNameWithoutExtension($module.Name)
+                    $definitionFile = Join-Path $identityDirectory "$baseName.def"
+                    $definition = @("LIBRARY $($module.Name)", 'EXPORTS') + @($module.Exports | ForEach-Object { "    $_" })
+                    Set-Content -LiteralPath $definitionFile -Value $definition -Encoding ascii
+                    $x64ImportLibrary = Join-Path $identityDirectory "$baseName.x64.lib"
+                    & $ecLibrarian '/nologo' '/MACHINE:X64' "/DEF:$definitionFile" "/OUT:$x64ImportLibrary"
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "Creating the x64 import library for '$($module.Name)' failed."
+                    }
+                    Assert-File -Path $x64ImportLibrary
+                }
+            }
+
+            $objectRecords = @()
+            foreach ($object in $plannedObjects.Values) {
+                $objectRecords += [ordered]@{
+                    name = $object.Name
+                    source = $object.Source
+                    target = $object.Target
+                    language = $object.Language
+                    defines = $object.Defines
+                    compiler = $object.Compiler
+                    arguments = $object.Arguments
+                    file = [System.IO.Path]::GetFileName($object.Path)
+                    sha256 = Get-FileSha256 -Path $object.Path
+                }
+            }
+
+            $moduleRecords = @()
+            $roleRecords = @()
+            $dataRvas = [ordered]@{}
+            foreach ($module in $plannedModules) {
+                $facts = Get-Arm64ECModuleFacts -Dumpbin $ecDumpbin -ModulePath $module.Path
+                $hybridRanges = Get-Arm64ECHybridRanges -Dumpbin $ecDumpbin -ModulePath $module.Path
+                $ranges = $hybridRanges
+                $chpeVersion = Get-Arm64ECHybridMetadataVersion -Dumpbin $ecDumpbin -ModulePath $module.Path
+                if ($module.Target -eq 'arm64ec') {
+                    if ($facts.Machine -ne 0x8664) {
+                        throw "$($module.Name): ARM64EC module reports machine $('{0:x}' -f $facts.Machine)"
+                    }
+                    if ($chpeVersion -lt 2) {
+                        throw "$($module.Name): ARM64EC module has no CHPE version 2 metadata"
+                    }
+                    if (-not ($ranges | Where-Object { $_.Isa -eq 'arm64ec' })) {
+                        throw "$($module.Name): ARM64EC module has no arm64ec code range"
+                    }
+                } else {
+                    if ($facts.Machine -ne 0x8664) {
+                        throw "$($module.Name): x64 module reports machine $('{0:x}' -f $facts.Machine)"
+                    }
+                    if ($chpeVersion -ne 0) {
+                        throw "$($module.Name): x64 module unexpectedly carries CHPE metadata"
+                    }
+                    $ranges = @([pscustomobject]@{ Isa = 'x64'; Start = 0; End = [int]::MaxValue })
+                }
+                foreach ($import in $facts.Imports) {
+                    if ($import -match '^(ucrtbase|vcruntime|msvcp|msvcr|api-ms-win-crt-)') {
+                        throw "$($module.Name): unexpected C runtime import $import"
+                    }
+                }
+
+                $symbols = Get-Arm64ECMapSymbols -MapPath $module.Map
+                $byName = @{}
+                foreach ($symbol in $symbols) {
+                    if (-not $byName.ContainsKey($symbol.Name)) { $byName[$symbol.Name] = $symbol }
+                }
+                $claimed = @{}
+                foreach ($objectName in $module.Objects) {
+                    foreach ($requirement in @($ecRequiredRoles[$objectName])) {
+                        if (-not $requirement) { continue }
+                        $symbol = $byName[$requirement.Symbol]
+                        if (-not $symbol) {
+                            throw "$($module.Name): required symbol $($requirement.Symbol) is absent from the link map"
+                        }
+                        $isa = Get-Arm64ECSymbolIsa -Ranges $ranges -Rva $symbol.Rva -Label "$($module.Name)!$($symbol.Name)"
+                        if ($isa -ne $requirement.Isa) {
+                            throw "$($module.Name): $($requirement.Symbol) is $isa code, expected $($requirement.Isa)"
+                        }
+                        $roleRecords += [ordered]@{
+                            module = $module.Name; symbol = $symbol.Name; rva = $symbol.Rva
+                            isa = $isa; role = $requirement.Role
+                        }
+                        $claimed[$symbol.Name] = $true
+                    }
+                }
+
+                foreach ($symbol in $symbols) {
+                    if ($symbol.Name -like '$unwind$*' -or $symbol.Name -like '$pdata$*') { continue }
+                    if ($claimed.ContainsKey($symbol.Name)) { continue }
+                    $role = $null
+                    if ($symbol.Name -like '$ientry_thunk$*') { $role = 'entry-thunk' }
+                    elseif ($symbol.Name -like '$iexit_thunk$*' -or $symbol.Name -like '*$exit_thunk') { $role = 'exit-thunk' }
+                    elseif ($symbol.Name -like 'EXP+*') { $role = 'fast-forward-export' }
+                    elseif ($symbol.Name -match '^\[thunk\]:') { $role = 'adjustor-thunk' }
+                    if (-not $role) { continue }
+                    $roleRecords += [ordered]@{
+                        module = $module.Name; symbol = $symbol.Name; rva = $symbol.Rva
+                        isa = (Get-Arm64ECSymbolIsa -Ranges $ranges -Rva $symbol.Rva -Label "$($module.Name)!$($symbol.Name)")
+                        role = $role
+                    }
+                }
+
+                $moduleData = [ordered]@{}
+                foreach ($dataSymbol in $ecDataSymbols) {
+                    $symbol = $byName[$dataSymbol]
+                    if (-not $symbol) { continue }
+                    foreach ($range in $hybridRanges) {
+                        if ($symbol.Rva -ge $range.Start -and $symbol.Rva -le $range.End) {
+                            throw "$($module.Name): data symbol $dataSymbol lies inside the $($range.Isa) code range"
+                        }
+                    }
+                    $moduleData[$dataSymbol] = $symbol.Rva
+                }
+                if ($moduleData.Count) { $dataRvas[$module.Name] = $moduleData }
+
+                $supportMembers = @($symbols | Where-Object { $_.Object -like 'libcmt:*' } |
+                    ForEach-Object { $_.Object.Substring(7) } | Sort-Object -Unique)
+                foreach ($member in $supportMembers) {
+                    if ($ecAbiSupportMembers -notcontains $member) {
+                        throw "$($module.Name): unexpected toolset archive member $member"
+                    }
+                }
+
+                $moduleRecords += [ordered]@{
+                    name = $module.Name
+                    kind = $module.Kind
+                    target = $module.Target
+                    file = $module.Name
+                    sha256 = Get-FileSha256 -Path $module.Path
+                    map = [System.IO.Path]::GetFileName($module.Map)
+                    mapSha256 = Get-FileSha256 -Path $module.Map
+                    pdb = [System.IO.Path]::GetFileName($module.Pdb)
+                    importLibrary = if ($module.ImportLibrary) { [System.IO.Path]::GetFileName($module.ImportLibrary) } else { $null }
+                    objects = $module.Objects
+                    exports = $module.Exports
+                    rawMachine = $facts.Machine
+                    selectedKind = if ($module.Target -eq 'arm64ec') { 'arm64ec' } else { 'x64' }
+                    chpeVersion = $chpeVersion
+                    imports = $facts.Imports
+                    abiSupportMembers = $supportMembers
+                    linker = $module.Linker
+                    linkerArguments = $module.Arguments
+                    compilerCommands = @($module.Objects | ForEach-Object {
+                        [ordered]@{
+                            object = $_
+                            compiler = $plannedObjects[$_].Compiler
+                            arguments = $plannedObjects[$_].Arguments
+                        }
+                    })
+                }
+            }
+
+            $manifest = [ordered]@{
+                id = $identity.Id
+                entryArchitecture = $identity.EntryArchitecture
+                runtime = 'none'
+                cpuModel = 'ARM64_A72'
+                sourceDirectory = $ecSourceDirectory
+                inputs = @($ecSourceNames | ForEach-Object {
+                    [ordered]@{ path = (Join-Path $ecSourceDirectory $_); sha256 = $ecSourceHashes[$_] } })
+                toolchain = [ordered]@{
+                    toolsetDirectory = $ecToolsetDirectory
+                    toolsetVersion = $ecToolset.Version.ToString()
+                    arm64Compiler = $ecCompilers['arm64ec']
+                    x64Compiler = $ecCompilers['x64']
+                    arm64Linker = $ecLinkers['arm64ec']
+                    x64Linker = $ecLinkers['x64']
+                    windowsSdkRoot = $ecSdk.Root
+                    windowsSdkVersion = $ecSdk.Version
+                    importLibraryDirectory = $ecUmLib
+                    abiSupportArchive = $ecAbiSupportArchive
+                }
+                objects = $objectRecords
+                modules = $moduleRecords
+                roles = $roleRecords
+                data_rvas = $dataRvas
+                fingerprint = $fingerprintText
+            }
+            $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $manifestFile -Encoding utf8
+            $ecSamples += [pscustomobject]@{ Id = $identity.Id; EntryArchitecture = $identity.EntryArchitecture }
+        }
+    } finally {
+        foreach ($name in $ecEnvironmentNames) {
+            [Environment]::SetEnvironmentVariable($name, $ecPreviousEnvironment[$name], 'Process')
+        }
+    }
+
+    $ecIndex = [ordered]@{
+        schema = 1
+        architecture = 'arm64ec'
+        runtime = 'none'
+        cpuModel = 'ARM64_A72'
+        samples = @($ecSamples | ForEach-Object {
+            [ordered]@{
+                id = $_.Id
+                entryArchitecture = $_.EntryArchitecture
+                manifest = "$($_.Id)/build.json"
+            }
+        })
+    }
+    New-Item -ItemType Directory -Path $ecRoot -Force | Out-Null
+    $ecIndex | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $ecRoot 'samples.json') -Encoding utf8
+    exit 0
 }
 
 # Build descriptor setup
