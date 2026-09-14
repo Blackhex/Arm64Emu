@@ -862,6 +862,8 @@ git -C Qiling commit -m "feat: classify hybrid PE images and index checked execu
 **Interfaces:**
 - Consumes: Task 3's classification and metadata decoder.
 - Produces: `Arm64XFixup(rva: int, size: int, kind: int, value: int)`, `parse_arm64x_fixups(blocks: bytes, path: str) -> tuple[Arm64XFixup, ...]`, and `apply_arm64x_fixups(image: pefile.PE, raw: bytes, fixups: Sequence[Arm64XFixup], path: str) -> bytes`.
+- Produces: `FunctionOverrideCapabilities(default_selector: int = 0)` with `has(capability_id: int) -> bool`, returning only the approved modeled selector-0 default and suppressing unknown or nonmodeled capability ids to false while preserving raw metadata for diagnostics.
+- Produces: `FunctionOverrideWrite(site_rva: int, original_word: int, patched_word: int, target_rva: int, ownership: str)` and private helpers that parse one bounded symbol-7 record, evaluate its per-record BDDOffset graph, and precompute all writes before any mutation.
 - Produces: `SelectedImage(path: str, kind: str, pe: pefile.PE, base: int, data: bytearray, metadata: Optional[HybridMetadata], ranges: tuple[CodeRange, ...])`, with `close() -> None` closing its private PE object.
 - Produces: `select_image_view(path: str, *, image_base: Optional[int] = None) -> SelectedImage`; `kind` is `x64`, `arm64ec`, or `arm64x-ec`. All consumers use this object's selected headers, imports, exports, and exception metadata, never a mixture with the source PE.
 
@@ -970,9 +972,11 @@ def apply_arm64x_fixups(image, raw, fixups, path):
     return bytes(selected)
 ```
 
-`select_image_view` must perform this order: read immutable source bytes; parse/classify source; validate DVRT descriptors; apply only the selected Arm64X view to a private raw copy; construct a fresh `pefile.PE(data=selected_raw)`; validate the resulting AMD64/CHPE identity; choose the requested base; perform ordinary base relocation once on the selected PE; re-read the relocated metadata; materialize private mapped bytes. Reparse after header changes so directory objects cannot retain native-view RVAs. Close the source PE in `finally`; the returned `SelectedImage` owns only its fresh PE.
+`select_image_view` must perform this order: read immutable source bytes; parse/classify source; validate DVRT descriptors; apply only the selected Arm64X view to a private raw copy; construct a fresh `pefile.PE(data=selected_raw)`; validate the resulting AMD64/CHPE identity; parse symbol-7 metadata from the private selected view; evaluate selector `0` with the approved NULL-mask/NULL-opt-in/no-hypervisor/no-external-system-table default; validate every supported write against the selected ownership index and original bytes; atomically apply the supported symbol-7 writes to the same private selected bytes; choose the requested base; perform ordinary base relocation once on the selected PE; re-read the relocated metadata; materialize private mapped bytes. Reparse after header changes so directory objects cannot retain native-view RVAs. Close the source PE in `finally`; the returned `SelectedImage` owns only its fresh PE.
 
-Preserve validated symbol-7 function-override metadata separately from symbol-6 view changes. Use pefile's function/BDD record shapes only after checking their raw descriptor bounds, counts, RVA targets, and version. A native-only override outside the selected view may remain inactive with an explicit policy record; an unsupported override affecting selected executable code is a hard blocker, not an ignored record. The first real dependency inventory below decides whether an additional supported form is required before continuing.
+Preserve validated symbol-7 metadata separately from symbol-6 view changes, but do not classify records as inactive merely because their current ownership is native-only. For each real record, validate its full per-record BDDOffset region: version `1` only, nonzero node bytes divisible by `8`, root index `0` not `{0,0}`, nonroot `{0,0}` meaning `OriginalRva`, `{index,index}` candidate leaves with `Value < candidate_count`, and all other edges strictly forward and in bounds. Supported records are relocation type `2` only. Require the current source word to decode back to `OriginalRva`, then precompute `patched = (word & 0xfc000000) | (((target - site) >> 2) & 0x03ffffff)` with checked alignment, signed range, opcode, target bounds, patch-site bounds, and ownership-aware ISA admission. Types `1` and `3` remain rejected until separately tested.
+
+For the current bounded oracle set, record 0 must validate as `OriginalRva=0x175090`, `CandidateRva=0x185e78`, `PatchSite=0x305010`, `old=0x17f9c020`, `new=0x17fa039a`; under the approved NULL policy record 0 remains unchanged and record 7 selects candidate 2. The current real gate expects 20 records, 20 validated type-2 patch sites, and 10 changed words on each backend-equivalent metadata pass. Native-only ranges remain classified and not admitted for ARM64EC execution later, even when the selected private image carries their validated patch bytes.
 
 - [ ] **Step 3: Prove alternate-view selection plus forced rebasing and immutable sources.**
 
@@ -997,7 +1001,7 @@ Check imports/exports and both exception-table RVAs from the selected PE with in
 
 - [ ] **Step 4: Inventory the real selected system views before further integration.**
 
-Use the private existing ARM64 acquisition as a read-only candidate source for `ntdll.dll`, `kernelbase.dll`, and `kernel32.dll`. Through `select_image_view`, record source hash/version, source/final machine, CHPE/DVRT versions and symbols, admitted EC/x64 ranges, entry/redirect/helper records, selected imports, and selected exception-table locations. Record only metadata, not binary contents or hive values. These identities become the collector inputs in Task 10.
+Use the private existing ARM64 acquisition as a read-only candidate source for `ntdll.dll`, `kernelbase.dll`, and `kernel32.dll`. Through `select_image_view`, record source hash/version, source/final machine, CHPE/DVRT versions and symbols, admitted EC/x64 ranges, selected symbol-7 record count, selected type-2 patch count, entry/redirect/helper records, selected imports, and selected exception-table locations. Record only metadata, not binary contents or hive values. These identities become the collector inputs in Task 10.
 
 ```python
 for name in ('ntdll.dll', 'kernelbase.dll', 'kernel32.dll'):
@@ -1012,7 +1016,7 @@ for name in ('ntdll.dll', 'kernelbase.dll', 'kernel32.dll'):
         view.close()
 ```
 
-Case-insensitive source path resolution must reuse the collector's existing source index, so this check also works for `KernelBase.dll`. A needed unsupported form gets a reduced parser test and a local decoder repair before proceeding. If no compatible selected dependency can meet the contract, stop with a blocker or approved amendment. This inspection is not A72 runtime acceptance; that remains Task 11.
+Case-insensitive source path resolution must reuse the collector's existing source index, so this check also works for `KernelBase.dll`. Assert source-hash immutability, native-view immutability, forced-base view stability, individual selected import/exception oracles, and the current real metadata oracle of 20 records with 10 changed type-2 words under the approved default. A needed unsupported form gets a reduced parser test and a local decoder repair before proceeding. If no compatible selected dependency can meet the contract, stop with a blocker or approved amendment. This inspection is not A72 runtime acceptance; that remains Task 11.
 
 - [ ] **Step 5: Commit selected-view transformation after the gate passes.**
 

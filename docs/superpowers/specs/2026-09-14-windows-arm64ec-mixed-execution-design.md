@@ -176,6 +176,99 @@ alone is not sufficient when the selected image contains different code
 kinds within a page. Neither filename nor instruction alignment establishes
 the ABI of an address.
 
+### Approved Task 4 Policy Amendment (2026-09-14)
+
+This amendment records the user-approved foundation default for the Task 4
+symbol-7 function-override path. It is documentation-only approval to resume
+the existing repair. It is not runtime acceptance, not guest-success evidence,
+and not a claim about the boot policy of a real Windows ARM64 machine.
+
+Keep the public loader surface compatible:
+
+```python
+select_image_view(path: str, *, image_base: Optional[int] = None) -> SelectedImage
+```
+
+Its bounded private pipeline for Arm64X dependencies is now:
+
+1. Read immutable source bytes and classify the final image.
+2. Apply the selected symbol-6 Arm64X view to a private raw copy only.
+3. Reparse a fresh private PE from that selected raw copy.
+4. Parse, evaluate, validate, and atomically apply supported symbol-7 records
+  to the same private selected bytes.
+5. Choose the final base and run ordinary base relocation once.
+6. Re-read imports, exports, exception metadata, and executable ownership from
+  the final private selected view.
+
+The approved default policy for step 4 is explicit Qiling policy, not measured
+Windows boot truth:
+
+```text
+selector = 0 for user-image views
+FunctionOverrideCapabilityMask = NULL
+FunctionOverrideOptinCapabilities = NULL
+Microsoft hypervisor capability = false
+External system-override RVA table = absent
+CPU model inputs = Cortex-A72 policy inputs already verified in this workspace
+```
+
+Compact evidence identity for this amendment:
+
+- `ntdll.pdb` GUID `9D095BCAD4C50AE0AB829F71BF4AEA9C`, age `1`, SHA256 `3bb857079d724d164e3f81c142e4d0de1c3e54df22e09298560a1d7482380888`
+- `ntkrnlmp.pdb` GUID `00D46CC0E2A13E486AC6C224799CFC23`, age `1`, SHA256 `3a2346d8beb860b74978805c7950ecd0c03f8ce2da32f8df8395835ba09aa090`
+- Anchors: `RtlpParseBinaryDecisionDiagram`, `RtlpSelectFunctionFromBinaryDecisionDiagram`, `RtlpGetFunctionOverrideCapability`, `RtlApplyFunctionOverrideFixups`, `MiPerformFixups`, `RtlpInitFunctionOverrideCapabilities`
+
+Supported symbol-7 scope is intentionally bounded. Version `1` metadata only is
+admitted. Each function record's `BDDOffset` addresses its own bounded BDD
+region. The node array must be nonzero, eight-byte aligned in size, and
+interpreted from decision root index `0`. A nonroot `{0,0}` node selects the
+record's `OriginalRva`. A nonzero `{index,index}` node is a candidate leaf and
+its `Value` must be within the record's candidate-RVA array. All other edges
+must point strictly forward and remain in bounds. Unknown versions, malformed
+graphs, unsupported capabilities, or unresolved inputs must fail closed while
+preserving the raw metadata identity for diagnostics.
+
+The approved default capability model is the verified model from the pinned
+kernel analysis, not an SDK `PF_*` guess. Unknown or nonmodeled capability
+requests stay false under this policy. The current modeled selector-0 default
+set is:
+
+```text
+AMD64 base ids: 0x5, 0x13b, 0x13f, 0x140, 0x147
+ARM64 user ids: 0x10001, 0x10003, 0x10004, 0x1001a, 0x10020, 0x10022,
+           0x10023, 0x10024, 0x10026, 0x10036, 0x10037
+```
+
+The only currently supported write form is relocation type `2` (`BRANCH26`).
+Types `1` and `3` remain unsupported until separately implemented and tested;
+this stage must not generalize from unreviewed formulas. Every supported record
+must validate its full per-record BDD region, selected candidate, patch bounds,
+target ownership, ISA admission, and original instruction word before any byte
+is mutated. For the current required surface, the raw type-2 oracle remains:
+
+```text
+Record 0: OriginalRva=0x175090 CandidateRva=0x185e78 PatchSite=0x305010
+Original word 0x17f9c020 -> OriginalRva
+Candidate word 0x17fa039a -> CandidateRva
+BRANCH26: patched = (word & 0xfc000000) | (((target - site) >> 2) & 0x03ffffff)
+```
+
+Under the approved NULL-policy default, record 0 remains on its original RVA
+and record 7 selects candidate 2. Across the current real dependency surface,
+20 records are present and 10 branch words change under selector 0; those 10
+changed records split across five ARM64EC-owned ranges and five native-ARM64-
+owned ranges by current metadata ownership. That ownership remains descriptive,
+not permissive: native-only ranges stay classified as native-only and are not
+admitted as ARM64EC execution targets even if their private selected bytes were
+patched during image preparation.
+
+The loader must validate all supported writes first and then apply them
+atomically. Partial mutation, partial capability evaluation, or claiming guest
+success from metadata preparation alone is forbidden. The forced-base/source-
+hash/native-view invariants and individual import/exception-view oracles remain
+part of the Task 4 gate. Stage 1 runtime behavior is still unverified at this
+amendment point.
+
 ### Shared Address Space
 
 The memory owner allocates host backing storage and maps it at identical
