@@ -431,7 +431,7 @@ if ($SampleSet -eq 'Arm64EC' -and $PSBoundParameters.ContainsKey('RuntimeLibrary
 if ($SampleSet -eq 'Arm64EC') {
     $ecRoot = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'build/guests/arm64ec_windows')
     $ecSourceDirectory = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'Qiling/examples/src/windows/arm64ec')
-    $ecSourceNames = @('fixture.h', 'fixture.c', 'entry.c', 'adjustor.cpp')
+    $ecSourceNames = @('fixture.h', 'fixture.c', 'entry.c', 'adjustor_shared.h', 'adjustor.cpp', 'adjustor_x64.cpp')
     foreach ($name in $ecSourceNames) {
         Assert-File -Path (Join-Path $ecSourceDirectory $name)
     }
@@ -492,6 +492,8 @@ if ($SampleSet -eq 'Arm64EC') {
         'fixture-x64' = @{ Source = 'fixture.c'; Target = 'x64'; Language = 'C'
             Defines = @('QL_SIDE=2', 'QL_GET_FUNCTIONS=x64_get_functions', 'QL_EXERCISE_PEER=x64_exercise_peer') }
         'adjustor-ec' = @{ Source = 'adjustor.cpp'; Target = 'arm64ec'; Language = 'C++'; Defines = @() }
+        'adjustor-ec-external' = @{ Source = 'adjustor.cpp'; Target = 'arm64ec'; Language = 'C++'; Defines = @('QL_ADJUSTOR_EXTERNAL_VALUE=1') }
+        'adjustor-x64' = @{ Source = 'adjustor_x64.cpp'; Target = 'x64'; Language = 'C++'; Defines = @() }
     }
 
     $ecIdentities = @(
@@ -500,7 +502,7 @@ if ($SampleSet -eq 'Arm64EC') {
             EntryArchitecture = 'arm64ec'
             Modules = @(
                 [pscustomobject]@{ Name = 'fixture.exe'; Target = 'arm64ec'; Kind = 'exe'
-                    Objects = @('entry-ec', 'fixture-ec', 'fixture-x64', 'adjustor-ec'); Peer = $null; Exports = @() }
+                    Objects = @('entry-ec', 'fixture-ec', 'fixture-x64', 'adjustor-ec-external', 'adjustor-x64'); Peer = $null; Exports = @() }
             )
         },
         [pscustomobject]@{
@@ -552,6 +554,15 @@ if ($SampleSet -eq 'Arm64EC') {
             @{ Symbol = '?value@Both@@$$hWBA@EAA_K_K@Z'; Role = 'adjustor-thunk'; Isa = 'arm64ec' },
             @{ Symbol = '?value$entry_thunk@Both@@$$hWBA@EAA_K_K@Z'; Role = 'adjustor-thunk-entry-thunk'; Isa = 'arm64ec' },
             @{ Symbol = '__adjthunk_helper'; Role = 'adjustor-helper'; Isa = 'arm64ec' }
+        )
+        'adjustor-ec-external' = @(
+            @{ Symbol = '#ec_get_adjustor'; Role = 'adjustor-getter'; Isa = 'arm64ec' },
+            @{ Symbol = '?value@Both@@$$hWBA@EAA_K_K@Z'; Role = 'adjustor-thunk'; Isa = 'arm64ec' },
+            @{ Symbol = '?value$entry_thunk@Both@@$$hWBA@EAA_K_K@Z'; Role = 'adjustor-thunk-entry-thunk'; Isa = 'arm64ec' },
+            @{ Symbol = '__adjthunk_helper'; Role = 'adjustor-helper'; Isa = 'arm64ec' }
+        )
+        'adjustor-x64' = @(
+            @{ Symbol = '?value@Both@@UEAA_K_K@Z'; Role = 'adjustor-body-x64'; Isa = 'x64' }
         )
     }
 
