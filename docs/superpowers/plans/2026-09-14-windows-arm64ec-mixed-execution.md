@@ -328,11 +328,13 @@ def test_mixed_page_decode_boundary(self):
         self.assertEqual(x64_engine.reg_read(UC_X86_REG_RIP), 0x1007)
         with self.assertRaises(UcError) as failure:
             arm_engine.emu_start(0x1004, 0x1008, count=1)
-        self.assertEqual(failure.exception.errno, UC_ERR_INSN_INVALID)
+        self.assertEqual(failure.exception.errno, UC_ERR_EXCEPTION)
     finally:
         for engine in (arm_engine, x64_engine):
             engine.mem_unmap(0x1000, 0x1000)
 ```
+
+Amendment note (2026-09-14): local Cortex-A72 measurements for bytes `0f1f00cc` at `0x1004` returned `UC_ERR_EXCEPTION` (errno 21), not the originally assumed `UC_ERR_INSN_INVALID`; the user explicitly approved this Task1 oracle correction only.
 
 Check these exact bytes with the existing Capstone disassemblers before running. If the selected A72 backend decodes the negative-control word, replace only that adversarial fixture with a independently verified source-invalid/target-valid sequence; retain both the negative control and adjacent-range boundary. Do not use an instruction exception to select an ISA.
 
