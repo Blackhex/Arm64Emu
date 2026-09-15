@@ -782,6 +782,196 @@
       "problemMatcher": []
     },
     {
+      "label": "Build/Windows ARM64EC samples",
+      "detail": "Build the no-CRT Windows ARM64EC/x64 foundation sample set.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/build-windows-arm64.ps1",
+        "-SampleSet",
+        "Arm64EC"
+      ],
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Setup/Windows ARM64EC rootfs",
+      "detail": "Collect the ARM64EC foundation samples and selected Windows dependencies into an isolated fixture.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-SampleSet",
+        "Arm64EC"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64EC samples"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify/Windows ARM64EC rootfs",
+      "detail": "Verify the installed ARM64EC foundation fixture without requiring its original acquisition directories.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-SampleSet",
+        "Arm64EC",
+        "-VerifyOnly"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64EC samples"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows ARM64EC/Release",
+      "detail": "Run the selected no-CRT ARM64EC/x64 foundation sample with the Release backend on Cortex-A72.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/build/guests/arm64ec_windows/${input:windowsArm64EcSample}/fixture.exe",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows",
+        "--windows-arm64ec",
+        "--timeout",
+        "120000000",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
+          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
+          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
+          "QL_WINDOWS_ARM64EC_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows/samples.json",
+          "QL_WINDOWS_ARM64EC_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64EC samples", "Verify/Windows ARM64EC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows ARM64EC/Debug",
+      "detail": "Run the selected no-CRT ARM64EC/x64 foundation sample with the Debug backend on Cortex-A72.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool",
+        "run",
+        "-f",
+        "${workspaceFolder}/build/guests/arm64ec_windows/${input:windowsArm64EcSample}/fixture.exe",
+        "--rootfs",
+        "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows",
+        "--windows-arm64ec",
+        "--timeout",
+        "120000000",
+        "--verbose",
+        "off"
+      ],
+      "options": {
+        "env": {
+          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
+          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
+          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
+          "QL_WINDOWS_ARM64EC_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows/samples.json",
+          "QL_WINDOWS_ARM64EC_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Build/Windows ARM64EC samples", "Verify/Windows ARM64EC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Windows ARM64EC/Release",
+      "detail": "Run ARM64EC foundation unit, integration, workflow, and acceptance tests against Release.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "unittest", "-v", "test_windows_arm64ec", "test_windows_arm64ec_integration"],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
+          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
+          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
+          "QL_WINDOWS_ARM64EC_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows/samples.json",
+          "QL_WINDOWS_ARM64EC_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows"
+        }
+      },
+      "dependsOn": ["Build/All/Release", "Build/Windows ARM64EC samples", "Verify/Windows ARM64EC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Windows ARM64EC/Debug",
+      "detail": "Run the same ARM64EC foundation checks against the Debug backend.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": ["-m", "unittest", "-v", "test_windows_arm64ec", "test_windows_arm64ec_integration"],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling/tests",
+        "env": {
+          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
+          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
+          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
+          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
+          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
+          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
+          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
+          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
+          "QL_WINDOWS_ARM64EC_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows/samples.json",
+          "QL_WINDOWS_ARM64EC_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows"
+        }
+      },
+      "dependsOn": ["Build/All/Debug", "Build/Windows ARM64EC samples", "Verify/Windows ARM64EC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
       "label": "Run/Windows ARM64 C++/Release",
       "detail": "Choose an MT/MD C++ workload and run it on Cortex-A72 with the Release backend.",
       "type": "process",
@@ -965,6 +1155,13 @@
           "value": "exceptions-o2/TestCppEx"
         }
       ]
+    },
+    {
+      "id": "windowsArm64EcSample",
+      "type": "pickString",
+      "description": "Windows ARM64EC foundation sample",
+      "default": "mixed-image",
+      "options": ["mixed-image", "ec-exe-x64-dll", "x64-exe-ec-dll"]
     }
   ]
 }
