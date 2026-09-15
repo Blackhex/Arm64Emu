@@ -1978,10 +1978,12 @@ Expected: new hybrid contracts and existing cache/entry/Linux behavior pass with
 
 **Interfaces:**
 - Extends existing `QlOsWindows.fcall_select(cc)` to select a preconstructed ARM64 or x64 `QlFunctionCall` using the active API entry ISA in hybrid mode; stable process layout remains x64.
-- Produces: `HybridCoordinator.call(entry: int, args: Sequence[tuple[object, int]], *, abi: str, return_address: int, timeout: int) -> int` for outside-loop loader calls, and `schedule_call(entry: int, args: Sequence[tuple[object, int]], *, abi: str, return_address: int, on_return: Callable[[int], None]) -> None` for an API-triggered required initializer. Both use the same engine loop and full context frames, never nested emulator calls from callbacks.
+- Produces: `HybridCoordinator.call(entry: int, args: Sequence[tuple[object, int]], *, abi: str, return_address: int, timeout: int) -> Optional[int]` for outside-loop loader calls, and `schedule_call(entry: int, args: Sequence[tuple[object, int]], *, abi: str, return_address: int, on_return: Callable[[int], None]) -> None` for an API-triggered required initializer. `call` returns `int` only when the guest reaches the return sentinel and completes successfully; it returns `None` only for an explicitly recorded `pause`, `count`, or guest `exit`, and callers inspect `last_result`, `pending_calls`, and `exit_status`. Timeout, callback/engine errors, malformed boundaries, and poisoned state still raise. Both use the same engine loop and full context frames, never nested emulator calls from callbacks.
 - Produces: `QlOsWindows.hybrid_initializations: list[dict]`, with `module`, `entry`, `policy`, `completed`, `result`, and contextual `error` only on failure. Modeled bootstrap records are distinguished from native-return records and never set `completed=True` to pretend DllMain ran.
 - Produces internal `ScheduledCall(entry: int, args: tuple[tuple[object, int], ...], abi: str, return_address: int, on_return: Callable[[int], None], snapshot: EnginePairSnapshot, deadline_ns: Optional[int])`; `HybridCoordinator.pending_calls` is a list of these records, preserved with internal pause state. Initialization deadlines cannot extend the enclosing logical run deadline.
 - One existing `QlWindowsThread` refers to the coordinator's `HybridThread`. Reject creation/append of a second runnable hybrid thread before allocating or publishing it.
+
+- User-approved amendment (2026-09-15): keep the above `Optional[int]` contract as the only Task 9 interface change; `completed=True` remains reserved for a native `TRUE` return at the sentinel and must not be set for pauses, counts, or guest exits.
 
 - [ ] **Step 1: Add shared TEB/last-error/heap and API timing tests.**
 
