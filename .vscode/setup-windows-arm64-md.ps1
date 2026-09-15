@@ -84,50 +84,14 @@ function Read-CppSampleSet {
 function Read-Arm64ECSampleSet {
     param([Parameter(Mandatory = $true)][string]$IndexPath)
 
-    $indexPathFull = [IO.Path]::GetFullPath($IndexPath)
-    $directory = Split-Path -Parent $indexPathFull
-    $index = Get-Content -LiteralPath $indexPathFull -Raw | ConvertFrom-Json -AsHashtable
-    $expectedIds = @('mixed-image', 'ec-exe-x64-dll', 'x64-exe-ec-dll')
-    $ids = @($index.samples | ForEach-Object { [string]$_.id })
-    if ($index.schema -ne 1 -or $index.architecture -cne 'arm64ec' -or
-        $index.runtime -cne 'none' -or $index.cpuModel -cne 'ARM64_A72' -or
-        $ids.Count -ne 3 -or (($ids | Sort-Object) -join ',') -cne (($expectedIds | Sort-Object) -join ',')) {
-        throw 'ARM64EC sample IDs do not match the required foundation matrix.'
+    $workspace = Split-Path -Parent $PSScriptRoot
+    $python = Join-Path $workspace '.venv/Scripts/python.exe'
+    $validator = Join-Path $workspace 'Qiling/examples/scripts/arm64ec_build_contract.py'
+    $output = @(& $python $validator --index $IndexPath --json 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "ARM64EC sample manifest did not satisfy the foundation build contract: $($output -join [Environment]::NewLine)"
     }
-
-    $samples = @()
-    $peers = @{}
-    foreach ($entry in $index.samples) {
-        $identity = [string]$entry.id
-        if ([string]$entry.manifest -cne "$identity/build.json") { throw "Invalid ARM64EC build manifest path: $identity" }
-        $manifestPath = Join-Path $directory $entry.manifest
-        $build = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
-        if ($build.id -cne $identity -or $build.runtime -cne 'none' -or $build.cpuModel -cne 'ARM64_A72' -or
-            $build.entryArchitecture -cne $entry.entryArchitecture) {
-            throw "ARM64EC build identity mismatch: $identity"
-        }
-
-        foreach ($module in $build.modules) {
-            $file = [IO.Path]::GetFullPath((Join-Path (Split-Path -Parent $manifestPath) $module.file))
-            if ((Split-Path -Parent $file) -ine (Split-Path -Parent ([IO.Path]::GetFullPath($manifestPath)))) {
-                throw "ARM64EC output path escaped its identity: $identity"
-            }
-            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ine $module.sha256) {
-                throw "ARM64EC output hash mismatch: $identity"
-            }
-            if ($module.name -ceq 'fixture.exe') {
-                $samples += [pscustomobject]@{ Id = $identity; Path = $file }
-            } elseif ($module.name -cin @('x64peer.dll', 'ecpeer.dll')) {
-                $peers[$module.name] = [pscustomobject]@{ Name = [string]$module.name; Path = $file; Sha256 = [string]$module.sha256 }
-            }
-        }
-    }
-
-    if ($samples.Count -ne 3 -or $peers.Count -ne 2 -or -not $peers.ContainsKey('x64peer.dll') -or -not $peers.ContainsKey('ecpeer.dll')) {
-        throw 'ARM64EC sample manifest does not contain the three fixtures and two peer DLLs.'
-    }
-
-    [pscustomobject]@{ Samples = $samples; Peers = @($peers['x64peer.dll'], $peers['ecpeer.dll']) }
+    return (($output -join [Environment]::NewLine) | ConvertFrom-Json -AsHashtable)
 }
 
 $workspace = Split-Path -Parent $PSScriptRoot
@@ -209,7 +173,7 @@ function Assert-UcrtPin {
 $collectorArch = if ($SampleSet -eq 'Arm64EC') { 'arm64ec' } else { 'arm64' }
 $verificationArguments = @($collector, '--arch', $collectorArch, '--rootfs', $root)
 if ($SampleSet -eq 'Arm64EC') {
-    foreach ($entry in $hybridSamples) { $verificationArguments += @('--sample-set', $entry.Id, $entry.Path) }
+    foreach ($entry in $hybridSamples) { $verificationArguments += @('--sample-set', $entry['Id'], $entry['Path']) }
 } elseif ($SampleSet -eq 'Cpp') {
     foreach ($entry in $cppSamples) { $verificationArguments += @('--sample-set', $entry.Id, $entry.Path) }
 } else {
@@ -229,7 +193,7 @@ if ($VerifyOnly) {
 
     if ($SampleSet -eq 'Arm64EC') {
         foreach ($peer in $hybridPeers) {
-            $arguments += @('--dll-override', $peer.Name, $peer.Path)
+            $arguments += @('--dll-override', $peer['name'], $peer['path'])
         }
     } else {
         if (-not $Ucrt) { $Ucrt = Join-Path $workspace 'build/windows11-arm64-23h2-ucrt/ucrtbase.dll' }
