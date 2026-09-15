@@ -419,6 +419,36 @@ function Get-Arm64ECSymbolIsa {
     throw "$Label at RVA $('{0:x}' -f $Rva) is outside the selected hybrid code ranges"
 }
 
+function Resolve-Arm64ECRequiredRoleSymbol {
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Symbols,
+        [Parameter(Mandatory = $true)][hashtable]$Requirement,
+        [Parameter(Mandatory = $true)][string]$ObjectName,
+        [Parameter(Mandatory = $true)][string]$ModuleName,
+        [Parameter(Mandatory = $true)][object[]]$Ranges,
+        [object[]]$HybridRanges = @()
+    )
+
+    $expectedObject = if ($Requirement.ContainsKey('Owner')) { $Requirement.Owner } else { "$ObjectName.obj" }
+    $symbol = $Symbols | Where-Object {
+        $_.Name -eq $Requirement.Symbol -and $_.Object -eq $expectedObject
+    } | Select-Object -First 1
+    if (-not $symbol) {
+        throw "${ModuleName}: required symbol $($Requirement.Symbol) from $expectedObject is absent from the link map"
+    }
+
+    $isa = Get-Arm64ECSymbolIsa -Ranges $Ranges -Rva $symbol.Rva -Label "$ModuleName!$($symbol.Name)"
+    if ($isa -ne $Requirement.Isa) {
+        throw "${ModuleName}: $($Requirement.Symbol) from $expectedObject is $isa code, expected $($Requirement.Isa)"
+    }
+
+    return [pscustomobject]@{
+        Symbol = $symbol
+        Isa = $isa
+        End = (Get-Arm64ECSymbolExtent -Symbols $Symbols -Symbol $symbol -Ranges $HybridRanges)
+    }
+}
+
 # Guard: Cpp mode rejects a single RuntimeLibrary override
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 if ($SampleSet -eq 'Cpp' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
@@ -553,13 +583,13 @@ if ($SampleSet -eq 'Arm64EC') {
             @{ Symbol = '?value@Both@@$$hUEAA_K_K@Z'; Role = 'adjustor-body'; Isa = 'arm64ec' },
             @{ Symbol = '?value@Both@@$$hWBA@EAA_K_K@Z'; Role = 'adjustor-thunk'; Isa = 'arm64ec' },
             @{ Symbol = '?value$entry_thunk@Both@@$$hWBA@EAA_K_K@Z'; Role = 'adjustor-thunk-entry-thunk'; Isa = 'arm64ec' },
-            @{ Symbol = '__adjthunk_helper'; Role = 'adjustor-helper'; Isa = 'arm64ec' }
+            @{ Symbol = '__adjthunk_helper'; Role = 'adjustor-helper'; Isa = 'arm64ec'; Owner = 'libcmt:adjthunk_helper.obj' }
         )
         'adjustor-ec-external' = @(
             @{ Symbol = '#ec_get_adjustor'; Role = 'adjustor-getter'; Isa = 'arm64ec' },
             @{ Symbol = '?value@Both@@$$hWBA@EAA_K_K@Z'; Role = 'adjustor-thunk'; Isa = 'arm64ec' },
             @{ Symbol = '?value$entry_thunk@Both@@$$hWBA@EAA_K_K@Z'; Role = 'adjustor-thunk-entry-thunk'; Isa = 'arm64ec' },
-            @{ Symbol = '__adjthunk_helper'; Role = 'adjustor-helper'; Isa = 'arm64ec' }
+            @{ Symbol = '__adjthunk_helper'; Role = 'adjustor-helper'; Isa = 'arm64ec'; Owner = 'libcmt:adjthunk_helper.obj' }
         )
         'adjustor-x64' = @(
             @{ Symbol = '?value@Both@@UEAA_K_K@Z'; Role = 'adjustor-body-x64'; Isa = 'x64' }
@@ -840,29 +870,22 @@ if ($SampleSet -eq 'Arm64EC') {
                 foreach ($objectName in $module.Objects) {
                     foreach ($requirement in @($ecRequiredRoles[$objectName])) {
                         if (-not $requirement) { continue }
-                        $symbol = @($symbols | Where-Object {
-                            $_.Name -eq $requirement.Symbol -and $_.Object -eq "$objectName.obj"
-                        } | Select-Object -First 1)
-                        if (-not $symbol) { $symbol = $byName[$requirement.Symbol] }
-                        if (-not $symbol) {
-                            throw "$($module.Name): required symbol $($requirement.Symbol) is absent from the link map"
-                        }
-                        $isa = Get-Arm64ECSymbolIsa -Ranges $ranges -Rva $symbol.Rva -Label "$($module.Name)!$($symbol.Name)"
-                        if ($isa -ne $requirement.Isa) {
-                            throw "$($module.Name): $($requirement.Symbol) is $isa code, expected $($requirement.Isa)"
-                        }
+                        $resolved = Resolve-Arm64ECRequiredRoleSymbol -Symbols $symbols -Requirement $requirement `
+                            -ObjectName $objectName -ModuleName $module.Name -Ranges $ranges -HybridRanges $hybridRanges
+                        $symbol = $resolved.Symbol
+                        $isa = $resolved.Isa
                         $roleRecords += [ordered]@{
                             module = $module.Name; symbol = $symbol.Name; rva = $symbol.Rva
-                            end = (Get-Arm64ECSymbolExtent -Symbols $symbols -Symbol $symbol -Ranges $hybridRanges)
+                            end = $resolved.End
                             isa = $isa; role = $requirement.Role
                         }
-                        $claimed[$symbol.Name] = $true
+                        $claimed["$($symbol.Name)`0$($symbol.Object)"] = $true
                     }
                 }
 
                 foreach ($symbol in $symbols) {
                     if ($symbol.Name -like '$unwind$*' -or $symbol.Name -like '$pdata$*') { continue }
-                    if ($claimed.ContainsKey($symbol.Name)) { continue }
+                    if ($claimed.ContainsKey("$($symbol.Name)`0$($symbol.Object)")) { continue }
                     $role = $null
                     if ($symbol.Name -like '$ientry_thunk$*') { $role = 'entry-thunk' }
                     elseif ($symbol.Name -like '$iexit_thunk$*' -or $symbol.Name -like '*$exit_thunk') { $role = 'exit-thunk' }
