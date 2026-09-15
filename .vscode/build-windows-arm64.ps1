@@ -531,7 +531,7 @@ if ($SampleSet -eq 'Arm64EC') {
 
     $ecRequiredRoles = @{
         'fixture-ec' = @(
-            @{ Symbol = '#integer_call'; Role = 'computation-integer'; Isa = 'arm64ec' },
+            @{ Symbol = '#integer_call$hp_target'; Role = 'computation-integer'; Isa = 'arm64ec' },
             @{ Symbol = '#floating_call'; Role = 'computation-floating'; Isa = 'arm64ec' },
             @{ Symbol = '#aggregate_call'; Role = 'computation-aggregate'; Isa = 'arm64ec' },
             @{ Symbol = '#variadic_call'; Role = 'computation-variadic'; Isa = 'arm64ec' },
@@ -840,7 +840,10 @@ if ($SampleSet -eq 'Arm64EC') {
                 foreach ($objectName in $module.Objects) {
                     foreach ($requirement in @($ecRequiredRoles[$objectName])) {
                         if (-not $requirement) { continue }
-                        $symbol = $byName[$requirement.Symbol]
+                        $symbol = @($symbols | Where-Object {
+                            $_.Name -eq $requirement.Symbol -and $_.Object -eq "$objectName.obj"
+                        } | Select-Object -First 1)
+                        if (-not $symbol) { $symbol = $byName[$requirement.Symbol] }
                         if (-not $symbol) {
                             throw "$($module.Name): required symbol $($requirement.Symbol) is absent from the link map"
                         }
