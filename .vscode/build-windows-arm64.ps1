@@ -1,10 +1,16 @@
+[CmdletBinding()]
 param(
     [string]$VisualStudioRoot,
     [string]$WindowsSdkVersion,
     [ValidateSet('MT', 'MD')]
     [string]$RuntimeLibrary = 'MT',
     [ValidateSet('C', 'Cpp', 'Arm64EC')]
-    [string]$SampleSet = 'C'
+    [string]$SampleSet = 'C',
+    # ARM64EC only: decide reuse for every identity read-only and refuse any identity
+    # that is not reusable, instead of deleting and rebuilding a verified foundation.
+    # Without CmdletBinding above, a dropped or mistyped switch is ignored silently and
+    # the invocation falls back to an ordinary, destructive selection.
+    [switch]$VerifyOnly
 )
 
 Set-StrictMode -Version Latest
@@ -645,6 +651,9 @@ if ($SampleSet -eq 'Cpp' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) 
 if ($SampleSet -eq 'Arm64EC' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
     throw 'Arm64EC foundation uses no CRT; RuntimeLibrary applies only to the C sample.'
 }
+if ($VerifyOnly -and $SampleSet -ne 'Arm64EC') {
+    throw 'VerifyOnly applies only to the ARM64EC foundation.'
+}
 
 if ($SampleSet -eq 'Arm64EC') {
     $ecRoot = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'build/guests/arm64ec_windows')
@@ -799,6 +808,7 @@ if ($SampleSet -eq 'Arm64EC') {
     }
 
     $ecSamples = @()
+    $ecVerifyFailures = @()
     try {
         foreach ($name in @('CL', '_CL_', 'LINK', '_LINK_', 'INCLUDE', 'LIB', 'LIBPATH')) {
             [Environment]::SetEnvironmentVariable($name, $null, 'Process')
@@ -941,6 +951,18 @@ if ($SampleSet -eq 'Arm64EC') {
             }
             $reusable = Test-Arm64ECReusableBuild -Existing $existing `
                 -Fingerprint $fingerprintText -IdentityDirectory $identityDirectory
+
+            if ($VerifyOnly) {
+                # Same planned recipe and same live oracle as an ordinary selection, but the
+                # decision terminates here: nothing is created, deleted, compiled or written.
+                if ($reusable) {
+                    Write-Host "Reusing verified ARM64EC identity $($identity.Id)"
+                } else {
+                    Write-Host "ARM64EC identity is not reusable: $($identity.Id)"
+                    $ecVerifyFailures += $identity.Id
+                }
+                continue
+            }
 
             if ($reusable) {
                 Write-Host "Reusing verified ARM64EC identity $($identity.Id)"
@@ -1169,6 +1191,15 @@ if ($SampleSet -eq 'Arm64EC') {
         foreach ($name in $ecEnvironmentNames) {
             [Environment]::SetEnvironmentVariable($name, $ecPreviousEnvironment[$name], 'Process')
         }
+    }
+
+    if ($VerifyOnly) {
+        # Refuse only after every identity has been decided, so the report is complete.
+        if ($ecVerifyFailures.Count -gt 0) {
+            throw "ARM64EC verification refused reuse for: $($ecVerifyFailures -join ', ')"
+        }
+        Write-Host 'Verified ARM64EC foundation reuse; no output was written.'
+        exit 0
     }
 
     $ecIndex = [ordered]@{
