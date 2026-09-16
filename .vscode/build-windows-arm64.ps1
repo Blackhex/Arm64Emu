@@ -247,16 +247,44 @@ function Get-Arm64ECReuseKey {
         }
     }
 
+    # `builder` (the whole script's own hash) is a known, allowed field but is
+    # deliberately excluded from the recipe below (not required, not compared).
+    $allowedTopLevelFields = @($requiredFields) + @('recipeSchema', 'builder')
+    foreach ($key in @($parsed.Keys)) {
+        if ($allowedTopLevelFields -notcontains $key) {
+            throw "ARM64EC reuse fingerprint has unknown field: $key"
+        }
+    }
+
+    $allowedToolFields = @('role', 'path', 'sha256')
+    $allowedObjectFields = @('name', 'compiler', 'arguments')
+    $allowedModuleFields = @('name', 'linker', 'arguments')
+
+    function Assert-KnownRecordFields {
+        param(
+            [Parameter(Mandatory = $true)][System.Collections.IDictionary]$Record,
+            [Parameter(Mandatory = $true)][string[]]$AllowedFields,
+            [Parameter(Mandatory = $true)][string]$RecordKind
+        )
+        foreach ($key in @($Record.Keys)) {
+            if ($AllowedFields -notcontains $key) {
+                throw "ARM64EC reuse fingerprint $RecordKind record has unknown field: $key"
+            }
+        }
+    }
+
     $sources = [ordered]@{}
     foreach ($name in @($parsed['sources'].Keys | Sort-Object)) {
         $sources[$name] = [string]$parsed['sources'][$name]
     }
 
     $tools = @($parsed['tools'] | ForEach-Object {
+        Assert-KnownRecordFields -Record $_ -AllowedFields $allowedToolFields -RecordKind 'tool'
         [ordered]@{ role = [string]$_['role']; path = [string]$_['path']; sha256 = [string]$_['sha256'] }
     } | Sort-Object -Property role)
 
     $objects = @($parsed['objects'] | ForEach-Object {
+        Assert-KnownRecordFields -Record $_ -AllowedFields $allowedObjectFields -RecordKind 'object'
         [ordered]@{
             name = [string]$_['name']
             compiler = [string]$_['compiler']
@@ -265,6 +293,7 @@ function Get-Arm64ECReuseKey {
     })
 
     $modules = @($parsed['modules'] | ForEach-Object {
+        Assert-KnownRecordFields -Record $_ -AllowedFields $allowedModuleFields -RecordKind 'module'
         [ordered]@{
             name = [string]$_['name']
             linker = [string]$_['linker']
