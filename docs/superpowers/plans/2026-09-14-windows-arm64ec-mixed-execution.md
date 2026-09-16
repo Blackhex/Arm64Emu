@@ -148,7 +148,7 @@ Before accepting backend-specific results, record `qiling.__file__`, `unicorn.__
 
 **Owner/language:** Unicorn C for native shared-memory semantics; Unicorn Python for pointer ownership, routing through public binding calls, and callback propagation. **Oracle:** exact guest-written values, PCs, ordered engine visits, and specific errors on A72/x64.
 
-- [ ] **Step 1: Add the native shared-pointer probe and its registration.**
+- [x] **Step 1: Add the native shared-pointer probe and its registration.**
 
 Add explicit ARM64/x86 headers if not supplied by the local test header. Use `TEST_ASSERT` for prerequisites which cannot safely continue, and release both engines before releasing host backing. Add this test beside the existing map-pointer case:
 
@@ -252,7 +252,7 @@ Register the exact selector:
 {"test_mixed_engine_shared_memory", test_mixed_engine_shared_memory},
 ```
 
-- [ ] **Step 2: Build and run the native gate on both configurations.**
+- [x] **Step 2: Build and run the native gate on both configurations.**
 
 ```powershell
 foreach ($configuration in @('Release', 'Debug')) {
@@ -264,7 +264,7 @@ foreach ($configuration in @('Release', 'Debug')) {
 
 Expected: exact values and memory errors pass. A fault in setup or cleanup is a failed gate. If a public native interface is defective, retain this reduction, make the smallest owning-engine repair, rebuild, and rerun before adding loader changes. Do not report a red/green implementation cycle if the existing engine already passes.
 
-- [ ] **Step 3: Add a dependent ARM64-to-x64-to-ARM64 Python handoff probe.**
+- [x] **Step 3: Add a dependent ARM64-to-x64-to-ARM64 Python handoff probe.**
 
 Add `ctypes`, explicit ARM64/x64 register constants, and this method to `MemMap`. This is a scheduling probe, not an ARM64EC ABI implementation; each engine's input registers are initialized explicitly.
 
@@ -338,7 +338,7 @@ Amendment note (2026-09-14): local Cortex-A72 measurements for bytes `0f1f00cc` 
 
 Check these exact bytes with the existing Capstone disassemblers before running. If the selected A72 backend decodes the negative-control word, replace only that adversarial fixture with a independently verified source-invalid/target-valid sequence; retain both the negative control and adjacent-range boundary. Do not use an instruction exception to select an ISA.
 
-- [ ] **Step 4: Add callback/stop assertions and run the complete binding gate.**
+- [x] **Step 4: Add callback/stop assertions and run the complete binding gate.**
 
 Add this complete binding callback test. The owner must not start the ARM leg after a callback failure; a separate explicit stop case checks that a pause is distinguishable from a completed instruction.
 
@@ -392,7 +392,7 @@ foreach ($configuration in @('Release', 'Debug')) {
 
 Expected: shared writes, live buffer lifetime, exact routing, permissions, remap, patched execution, and whole-loop stop/error behavior are established on both backends. Establish sensitivity in a disposable test-only copy by giving x64 a different backing buffer, by suppressing peer invalidation after the guest code write, and by deliberately starting ARM at the negative-control target. Record which exact assertion/error each mutation triggers; delete only that disposable copy afterward.
 
-- [ ] **Step 5: Review the feasibility evidence and commit only its verified changes.**
+- [x] **Step 5: Review the feasibility evidence and commit only its verified changes.**
 
 ```powershell
 git -C Unicorn add tests/unit/test_mem.c tests/regress/memmap.py
@@ -412,7 +412,7 @@ The next task is authorized only when every feasibility clause has concrete Rele
 - Produces: `SharedMemory(engines: Sequence[Uc], page_size: int = 0x1000)` with `map(address: int, size: int, perms: int) -> None`, `unmap(address: int, size: int) -> None`, `protect(address: int, size: int, perms: int) -> None`, `read(address: int, size: int) -> bytearray`, `write(address: int, data: bytes) -> None`, `before_resume() -> None`, `ensure_healthy() -> None`, and `close() -> None`.
 - Produces: `failed: Optional[Exception]`. Any failed two-engine mutation latches this error; the coordinator must call `ensure_healthy()` before every resume. Public MMIO and persistent memory snapshots are outside this strategy's supported contract.
 
-- [ ] **Step 1: Add the shared-data, partial-unmap, and failed-protection tests.**
+- [x] **Step 1: Add the shared-data, partial-unmap, and failed-protection tests.**
 
 Use real engines, not a mocked memory manager. Add the following imports/helper and tests to the new test module. The private `_engines` helper is local to this module and is also used by the later context/coordinator classes.
 
@@ -475,7 +475,7 @@ class SharedMemoryTests(unittest.TestCase):
 
 Run `Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec.SharedMemoryTests')`. Expected first failure: `SharedMemory` is absent. After adding the class shell, ensure the guest-write or failure-state assertions fail before completing the implementation; an import-only failure is not the final behavioral red evidence.
 
-- [ ] **Step 2: Implement page-owned shared backing and the failure latch.**
+- [x] **Step 2: Implement page-owned shared backing and the failure latch.**
 
 Keep strong backing references on both the owner and each mapped engine, so a failed cleanup cannot leave a live engine pointing into a released Python buffer. Add `ctypes`, `Sequence`, `Uc`, and `UC_HOOK_MEM_WRITE` imports to the existing memory module. Implement the owner below; no new framework or dependency is needed.
 
@@ -614,7 +614,7 @@ class SharedMemory:
 
 `QlMemoryManager` remains responsible for `map_info`, labels, alignment, and free-space selection. Its later hybrid branches update map metadata only after this owner succeeds. This class deliberately uses page-sized backing objects to make partial unmaps and ownership straightforward; it never copies the address space during a handoff.
 
-- [ ] **Step 3: Run the same tests, then add executable-write and fault-injection cases.**
+- [x] **Step 3: Run the same tests, then add executable-write and fault-injection cases.**
 
 ```powershell
 Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec.SharedMemoryTests')
@@ -634,7 +634,7 @@ self.assertIs(self.engines['arm64ec']._ql_shared_backing[0x1000],
 
 Run the same class after every local addition; then run it on Debug. Expected: all memory operations either remain coherent or make every subsequent resume fail. No test should recover a poisoned process by clearing `failed`.
 
-- [ ] **Step 4: Commit the independently tested shared-memory owner.**
+- [x] **Step 4: Commit the independently tested shared-memory owner.**
 
 ```powershell
 git -C Qiling add qiling/os/memory.py tests/test_windows_arm64ec.py
@@ -656,7 +656,7 @@ git -C Qiling commit -m "feat: add coherent shared backing for hybrid Windows ex
 - Produces: `read_hybrid_metadata(image: pefile.PE, path: str) -> Optional[HybridMetadata]` and `ExecutableRanges.register(image: str, base: int, ranges: Sequence[CodeRange]) -> None`, `remove(image: str) -> None`, `lookup(address: int) -> CodeRange`, `snapshot() -> tuple[CodeRange, ...]`.
 - `CodeRange.isa` accepts `arm64`, `arm64ec`, or `x64`; `lookup()` rejects native-only `arm64` targets. Missing ranges never default to A64 because an address is aligned.
 
-- [ ] **Step 1: Add range-index tests with a shared-page boundary and atomic rejection.**
+- [x] **Step 1: Add range-index tests with a shared-page boundary and atomic rejection.**
 
 ```python
 from qiling.exception import QlErrorArch
@@ -738,7 +738,7 @@ class ExecutableRanges:
 
 Rerun the identical selector immediately. The linear lookup is intentional for the small first fixture set; no indexing optimization is a completion criterion.
 
-- [ ] **Step 2: Add an independently encoded hybrid PE fixture and classification cases.**
+- [x] **Step 2: Add an independently encoded hybrid PE fixture and classification cases.**
 
 In the test module, add the helper below using the existing native sample as a PE container. It rewrites a temporary copy; it is not a runnable acceptance binary. Import `os`, `struct`, `Path`, `pefile`, and the five existing fixture helpers listed above.
 
@@ -796,7 +796,7 @@ Run `Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec.
 
 Keep the existing default architecture guesser unchanged. Explicit hybrid mode is selected before it, and native validation still runs its original branch when the flag is absent.
 
-- [ ] **Step 3: Decode the checked CHPE tables and pointer slots.**
+- [x] **Step 3: Decode the checked CHPE tables and pointer slots.**
 
 Add the immutable metadata types and field-to-helper map below. Inside `read_hybrid_metadata`, lazily import the existing PE validation helpers to avoid a module import cycle when the PE loader starts consuming this module.
 
@@ -845,7 +845,7 @@ Add independent byte mutations for each check and assert `QlErrorArch`, not a le
 
 Run both classes after the decoder change, then the existing `WindowsArm64FixtureTests` and `WindowsArm64MetadataTests`. Repeat new hybrid classes on Debug. Expected: native metadata behavior stays intact; no unvalidated range reaches the index.
 
-- [ ] **Step 4: Commit checked image identity and range ownership.**
+- [x] **Step 4: Commit checked image identity and range ownership.**
 
 ```powershell
 git -C Qiling add qiling/loader/pe_arm64ec.py tests/test_windows_arm64ec.py
@@ -867,7 +867,7 @@ git -C Qiling commit -m "feat: classify hybrid PE images and index checked execu
 - Produces: `SelectedImage(path: str, kind: str, pe: pefile.PE, base: int, data: bytearray, metadata: Optional[HybridMetadata], ranges: tuple[CodeRange, ...])`, with `close() -> None` closing its private PE object.
 - Produces: `select_image_view(path: str, *, image_base: Optional[int] = None) -> SelectedImage`; `kind` is `x64`, `arm64ec`, or `arm64x-ec`. All consumers use this object's selected headers, imports, exports, and exception metadata, never a mixture with the source PE.
 
-- [ ] **Step 1: Add exact symbol-6 decoder tests, including signed/scaled delta fixups.**
+- [x] **Step 1: Add exact symbol-6 decoder tests, including signed/scaled delta fixups.**
 
 DVRT has an 8-byte `(Version, Size)` header; `Size` is the payload byte count, excluding that header. Version 1 PE32+ records use `<QI>` (12 bytes); version 2 records use `<IIQII>` (24-byte minimum, explicit header/fixup sizes). Validate every descriptor extent against its own table, not only against the file. The current pefile parser treats symbol 6 as generic base relocations, which is not an Arm64X patch decoder.
 
@@ -936,7 +936,7 @@ def parse_arm64x_fixups(blocks, path):
 
 The test's block has an 8-byte header and a 16-byte payload, so its independent total is 24 bytes. Add cases for 1/2/4/8-byte zero fill, 2/4/8-byte replacement, all four delta sign/scale combinations, malformed block size, truncated payload, interior padding, unknown type, unaligned target, header-page patches, and section-backed patches. Rerun the same selector after each local repair.
 
-- [ ] **Step 2: Apply the fixups to raw private bytes and reparse selected headers.**
+- [x] **Step 2: Apply the fixups to raw private bytes and reparse selected headers.**
 
 Resolve patches against the source section mapping before mutation. Header-page targets address raw header bytes and must fit within `SizeOfHeaders`; section targets must fit in both virtual and raw extents. Reject overlapping patch targets unless a required format explicitly defines their ordering and a separate test proves it. Validate the complete patch set before changing the private copy.
 
@@ -978,7 +978,7 @@ Preserve validated symbol-7 metadata separately from symbol-6 view changes, but 
 
 For the current bounded oracle set, record 0 must validate as `OriginalRva=0x175090`, `CandidateRva=0x185e78`, `PatchSite=0x305010`, `old=0x17f9c020`, `new=0x17fa039a`; under the approved NULL policy record 0 remains unchanged and record 7 selects candidate 2. The current real gate expects 20 records, 20 validated type-2 patch sites, and 10 changed words on each backend-equivalent metadata pass. Native-only ranges remain classified and not admitted for ARM64EC execution later, even when the selected private image carries their validated patch bytes.
 
-- [ ] **Step 3: Prove alternate-view selection plus forced rebasing and immutable sources.**
+- [x] **Step 3: Prove alternate-view selection plus forced rebasing and immutable sources.**
 
 Build a synthetic DVRT inside a temporary copy using `rewrite_sample` and `write_rva_bytes`. Patch the COFF machine, entry-point RVA, import/export directory RVAs, and an 8-byte absolute pointer covered by an ordinary DIR64 relocation. Assert exact selected values at preferred and nonpreferred bases (`preferred + 0x200000`), and assert that both the original file hash and the separately parsed native view remain unchanged. Use the original raw pointer value plus the known base delta as the oracle, not a second call to `select_image_view`.
 
@@ -999,7 +999,7 @@ finally:
 
 Check imports/exports and both exception-table RVAs from the selected PE with independently encoded expected RVAs. Add malformed-DVRT cleanup tests asserting no returned view, no disk changes, and no shared buffer reuse between two successful selections. Run the entire `Arm64XViewTests` class on both backends, then the existing native ARM64 fixture/metadata classes.
 
-- [ ] **Step 4: Inventory the real selected system views before further integration.**
+- [x] **Step 4: Inventory the real selected system views before further integration.**
 
 Use the private existing ARM64 acquisition as a read-only candidate source for `ntdll.dll`, `kernelbase.dll`, and `kernel32.dll`. Through `select_image_view`, record source hash/version, source/final machine, CHPE/DVRT versions and symbols, admitted EC/x64 ranges, selected symbol-7 record count, selected type-2 patch count, entry/redirect/helper records, selected imports, and selected exception-table locations. Record only metadata, not binary contents or hive values. These identities become the collector inputs in Task 10.
 
@@ -1018,7 +1018,7 @@ for name in ('ntdll.dll', 'kernelbase.dll', 'kernel32.dll'):
 
 Case-insensitive source path resolution must reuse the collector's existing source index, so this check also works for `KernelBase.dll`. Assert source-hash immutability, native-view immutability, forced-base view stability, individual selected import/exception oracles, and the current real metadata oracle of 20 records with 10 changed type-2 words under the approved default. A needed unsupported form gets a reduced parser test and a local decoder repair before proceeding. If no compatible selected dependency can meet the contract, stop with a blocker or approved amendment. This inspection is not A72 runtime acceptance; that remains Task 11.
 
-- [ ] **Step 5: Commit selected-view transformation after the gate passes.**
+- [x] **Step 5: Commit selected-view transformation after the gate passes.**
 
 ```powershell
 git -C Qiling add qiling/loader/pe_arm64ec.py tests/test_windows_arm64ec.py
@@ -1040,7 +1040,7 @@ git -C Qiling commit -m "feat: validate and apply private Arm64X hybrid views"
 
 Toolchain observation during planning: MSVC 14.44.35207 has the ARM64/x64 compilers and ARM64 linker; its EC `libcmt.lib` and `softintrin.lib` are absent. SDK 10.0.26100.0 has `um/x64` and `um/arm64`, not `um/arm64ec`. Do not encode a nonexistent SDK library directory. Foundation fixtures use explicit no-CRT entry points and minimal linker metadata below. Failure to emit valid EC metadata is a build gate, not permission to relabel an ARM64 executable as EC. Stages 2/3 must independently resolve their CRT/toolchain requirements.
 
-- [ ] **Step 1: Add build-selection tests before changing the builder.**
+- [x] **Step 1: Add build-selection tests before changing the builder.**
 
 Use `subprocess.run` with a bounded timeout and assert no changes to existing C/C++ output hashes. The first selected-mode call should fail because the new sample-set value is not accepted; that is a build-interface red test. Then add a test that a supplied runtime linkage is rejected before any output is created:
 
@@ -1063,7 +1063,7 @@ if ($SampleSet -eq 'Arm64EC' -and $PSBoundParameters.ContainsKey('RuntimeLibrary
 }
 ```
 
-- [ ] **Step 2: Add the shared fixture ABI and per-ISA computation bodies.**
+- [x] **Step 2: Add the shared fixture ABI and per-ISA computation bodies.**
 
 Use SDK integer types and explicit C linkage. The shared header must have an include guard, include Windows/stdarg declarations, and wrap exported declarations in `extern "C"` when compiled as C++. Add these exact types and declarations:
 
@@ -1211,7 +1211,7 @@ __declspec(dllexport) void QL_EXERCISE_PEER(QL_SHARED *shared)
 
 These functions exercise arguments/returns in both directions regardless of the executable's ISA. Keep ordinary FP arithmetic and POD structures; there is no CRT implementation hidden behind a Python override.
 
-- [ ] **Step 3: Add an explicit entry point and a real compiler-generated adjustor.**
+- [x] **Step 3: Add an explicit entry point and a real compiler-generated adjustor.**
 
 `entry.c` includes the shared header and defines `int _fltused = 0`, which is a compiler marker, not a formatting/runtime implementation. For EC images only, define the documented helper pointer variables as null data and a load config referencing the linker-produced `__chpe_metadata`. Initialize them only through the emulator loader. Use designated C11 initializers against the installed SDK type:
 
@@ -1323,7 +1323,7 @@ extern "C" __declspec(dllexport) void ec_get_adjustor(QL_ADJUSTOR *adjustor)
 
 Compile this file only as EC, with RTTI and exception generation disabled for this no-CRT probe. There must still be real compiler-generated adjustor/entry/exit thunks in the final image. Add compile-time `static_assert`/`C_ASSERT` checks for `sizeof(QL_TINY)==3`, `sizeof(QL_PAIR)==16`, `sizeof(ARM64EC_NT_CONTEXT)==0x4d0`, and SDK offsets `X8=0x78`, `Sp=0x98`, `Pc=0xf8`, `Lr=0x120`, `V=0x1a0` where the SDK exposes the EC structure. Emit the shared-structure offsets as exported constant data for independent Python decoding; the later reader checks these against a matching ctypes layout before reading guest results.
 
-- [ ] **Step 4: Compile objects separately, link each arrangement, and validate final images.**
+- [x] **Step 4: Compile objects separately, link each arrangement, and validate final images.**
 
 Extend the existing toolset/SDK selectors with optional target-library requirements; do not require `libcmt.lib` for `Arm64EC`. Preserve the original C/Cpp selectors and defaults exactly. Use ARM64 `cl.exe /arm64EC /c` for EC objects and x64 `cl.exe /c` for x64 objects. Use the ARM64 toolset linker with `/MACHINE:ARM64EC` for EC images; use the x64 linker with `/MACHINE:X64` for x64 images. Import libraries for Windows APIs come from the checked `um/x64` SDK directory.
 
@@ -1351,7 +1351,7 @@ Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec_integ
 
 Expected: three final sample identities, five final PE modules, actual x64 and EC code, no CRT dependencies. Record separate compiler and linker argument arrays, tool versions, source/module hashes, link map hashes, and exact output paths in each build record. Use `select_image_view` to inspect final PEs and independent MSVC map/dump output to identify function bodies and compiler thunks. A641 object headers are useful build provenance but do not establish final-image identity.
 
-- [ ] **Step 5: Record role metadata and commit the verified builder/fixtures.**
+- [x] **Step 5: Record role metadata and commit the verified builder/fixtures.**
 
 `build.json` must include `id`, `entryArchitecture`, `runtime='none'`, `cpuModel='ARM64_A72'`, `modules`, `roles`, and `data_rvas`. A module record includes its relative file/map paths, SHA-256 values, raw machine, selected kind, compiler/linker commands, and CHPE version. Role records are `{module, symbol, rva, isa, role}` for the four computation bodies per ISA, both bounce bodies, getters, adjustor and its entry thunk, normal entry/exit thunks, and FFS exports. `data_rvas` maps `ql_fixture_state` and `ql_fixture_layout` to RVAs in `fixture.exe`; peer records also retain `ql_fixture_attaches`. Assert those ranges against selected metadata; do not infer ISA from the symbol name alone.
 
@@ -1379,7 +1379,7 @@ git commit -m "build: add isolated ARM64EC foundation sample set"
 - Produces: `EnginePairSnapshot(contexts: dict[str, UcContext], thread: HybridThread)` and `HybridContext(engines: Mapping[str, Uc], thread: HybridThread)` with `capture() -> EnginePairSnapshot`, `restore(snapshot: EnginePairSnapshot) -> None`, `copy_overlay(source: str, target: str) -> None`.
 - The two engine contexts are process-internal, same-engine snapshots. Do not pickle them, expose them as a hybrid VM snapshot, or use the native ARM64 NT-context layout as an EC context.
 
-- [ ] **Step 1: Add round-trip tests using nonzero, alias-sensitive values.**
+- [x] **Step 1: Add round-trip tests using nonzero, alias-sensitive values.**
 
 Import the ARM64/x86 constant modules as `arm_regs` and `x64_regs`. Instantiate real engines using `_engines()` from Task 2. Seed x0/x8/x19/x25/x29, q6/q8/q15, x16/x17, and x87-overlay registers with distinguishable values. Test internal snapshots separately from inter-ISA transfer so one operation cannot hide defects in the other.
 
@@ -1411,7 +1411,7 @@ def test_overlay_preserves_upper_vector_and_x87_bits(self):
 
 Run `Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec.HybridContextTests')` before implementation. Expected: missing overlay behavior fails at concrete register assertions after the API exists. Do not use Qiling's alias-by-alias `regs.save()` to make the test pass.
 
-- [ ] **Step 2: Implement the documented register overlay and full snapshots.**
+- [x] **Step 2: Implement the documented register overlay and full snapshots.**
 
 Use explicit register identifiers, not assumptions that all ARM64 enum values are contiguous. Unicorn's `FP0` through `FP7` return `(mantissa, exponent)` tuples; `MMn` alone would discard the high words which carry x16/x17. Add the following implementation core:
 
@@ -1520,7 +1520,7 @@ PC and SP are deliberately absent from the ordinary overlay loop: Task 7 owns th
 
 Rerun the identical context selector immediately. Confirm `X30` is the binding's LR alias and that the FP-register tuple values match the installed binding, not a different Unicorn release.
 
-- [ ] **Step 3: Add pause/restore and nested-frame ownership regressions.**
+- [x] **Step 3: Add pause/restore and nested-frame ownership regressions.**
 
 Seed all 32 Q registers and x64 YMM registers with upper-half patterns before an internal snapshot; mutate their low-width aliases and both engines' PC/SP, then restore. Assert original full widths, active ISA, frame order, and TEB/stack identity. Use a nonzero x87 TOP/tag state and verify it through `context_save/restore`; this is independent from the physical FP slot overlay.
 
@@ -1539,7 +1539,7 @@ self.assertEqual(thread.frames, [HandoffFrame('exit', 0x2000, 0x1010, 0x8fff00, 
 
 Add a transfer-failure injection test which makes the second engine's `reg_write` fail partway through an overlay. The coordinator must restore its pre-transfer pair snapshot or latch a fatal state before any further guest execution. Do not continue with a partially copied register file. Run the context class on Release and Debug, plus the binding callback regression from Task 1.
 
-- [ ] **Step 4: Commit the context contract.**
+- [x] **Step 4: Commit the context contract.**
 
 ```powershell
 git -C Qiling add qiling/os/windows/arm64ec_context.py tests/test_windows_arm64ec.py
@@ -1562,7 +1562,7 @@ git -C Qiling commit -m "feat: preserve full hybrid engine contexts and ABI regi
 
 The coordinator's `views` are references to checked metadata, not a second Windows loader/module table. The Qiling loader remains the owner of module loading, imports, PEB entries, and view lifetime.
 
-- [ ] **Step 1: Add a coordinator test around the proven same-page fixture.**
+- [x] **Step 1: Add a coordinator test around the proven same-page fixture.**
 
 Reuse `_engines`, `SharedMemory`, and `ExecutableRanges`. Add this reduced fixture to the same test module. It supplies checked metadata value objects directly to isolate transition mechanics; it does not claim PE parser or compiler-thunk coverage. Every instruction executes in a real engine. The hand-written scalar thunk is paired with the real compiler acceptance in Task 11, not substituted for it.
 
@@ -1638,7 +1638,7 @@ def test_nested_call_restores_both_return_locations(self):
 
 Independently disassemble these literal bytes before running: ARM `blr x16`, x64 stack setup/call/add/ret, EC entry save/body call/result move/restore/dispatch, and a leaf returning 42. `set_helper_base` uses the declared helper order, placing `dispatch_call_no_redirect` at base and `dispatch_ret` at base+0x10. The nested return slot at `0x8ec8` is also saved LR storage in this reduced entry thunk; its expected value remains the independently computed x64 continuation `0x1106`. Run `Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec.HybridCoordinatorTests')` and capture the initial failure.
 
-- [ ] **Step 2: Implement conservative pre-translation execution and limits.**
+- [x] **Step 2: Implement conservative pre-translation execution and limits.**
 
 Initialize the state listed above in the constructor, register one private counting hook on each engine, and create Capstone decoders with instruction details enabled. `decode_one` reads only enough mapped bytes for one instruction, never beyond the code-range boundary; for x64, extend reads up to 15 bytes until a complete instruction decodes. Reject an A64 misalignment, an instruction crossing ownership, or a decode failure contextually. This is validation of already-classified code, not ISA detection.
 
@@ -1718,7 +1718,7 @@ def run(self, begin, end, timeout=0, count=0):
 
 Add tests using an injected monotonic clock, not sleeps: an instruction budget spanning at least four handoffs, timeout spanning the same handoffs, pause inside a callback followed by supported resume, a Python callback error which prevents the peer from running, and an unexplained `emu_stop`. Rerun the same coordinator selector after implementation.
 
-- [ ] **Step 3: Implement function entry, exit, and continuation return separately.**
+- [x] **Step 3: Implement function entry, exit, and continuation return separately.**
 
 The exact EC/x64 boundary rules for the selected compiler thunks are:
 
@@ -1764,7 +1764,7 @@ The four bytes `00 02 3f d6` are `blr x16`; verify this independently with Capst
 
 `entry_thunk` reads the signed 32-bit function-prefix displacement, clears its low two bits, adds it to the function address, and validates the target against checked EC ranges and any `CodeRangesToEntryPoints` record. Special return hints are handled first. The selected image's metadata is the authority for valid entries; every aligned EC address is not a callable function.
 
-- [ ] **Step 4: Implement checker, forwarding, and process-local helper slots.**
+- [x] **Step 4: Implement checker, forwarding, and process-local helper slots.**
 
 Allocate a logical helper page through Qiling's memory manager in Task 8, then call `set_helper_base`. Assign aligned addresses to the eight names in `HELPER_FIELDS`, register those addresses as private helper targets, and patch each checked image's nonzero pointer slots at `view.base + slot_rva` through shared memory. Unsupported get/set-x64-information operation types point to explicit failing handlers, not zero or success stubs. No general CFG protection is claimed; `_cfg` helpers still perform full ISA/target checks.
 
@@ -1793,7 +1793,7 @@ Add tests seeded with distinct values in every preserved register, including the
 
 Run `HybridHelperTests` and `HybridCoordinatorTests` immediately after helper implementation, then on Debug. Add a binding-level reduction to Unicorn only if these tests expose a distinct public binding defect; do not move the whole coordinator into Unicorn.
 
-- [ ] **Step 5: Commit the coordinator and helper contracts.**
+- [x] **Step 5: Commit the coordinator and helper contracts.**
 
 ```powershell
 git -C Qiling add qiling/os/windows/arm64ec.py tests/test_windows_arm64ec.py
@@ -1814,7 +1814,7 @@ git -C Qiling commit -m "feat: coordinate hybrid execution and documented ARM64E
 - `QlMemoryManager._shared` is `None` for native runs and the Task 2 owner for hybrid runs.
 - Loader consumes `SelectedImage` for the main EXE and every DLL, and `HybridCoordinator.register_image`/`unregister_image` for checked ranges/helper pointers. Hybrid cache requests fail before loader/cache construction or disk access.
 
-- [ ] **Step 1: Add mode/cache rejection tests before touching architecture construction.**
+- [x] **Step 1: Add mode/cache rejection tests before touching architecture construction.**
 
 Test the explicit flag before any engine, hook, loader, or cache work. Use spies to prove that incompatible requests never reach `select_arch`, `select_loader`, or a supplied cache object's `restore`/`save`. Reject non-Windows OS, explicit ARM64/x86 architecture, shellcode-only mode, multithreading, non-A72 CPU override, and non-boolean mode values. Hybrid final images permit `archtype=None` or `QL_ARCH.X8664` only; EC is a process ABI, not a new `QL_ARCH` value.
 
@@ -1849,7 +1849,7 @@ if windows_arm64ec:
 
 Validate CPU/endian/thumb/profile restrictions with explicit values before creating engines. `cputype=None` selects `ARM64_CPU_MODEL.ARM64_A72`; only that same explicit model is accepted. Retain false-valued cache-object rejection rather than using `if libcache`, which would miss an object with a custom false truth value. Rerun the same rejection selector.
 
-- [ ] **Step 2: Construct the two private architectures before hooks and memory.**
+- [x] **Step 2: Construct the two private architectures before hooks and memory.**
 
 Preserve the native constructor branch. In the new branch, validate the input PE identity with Task 3, set Windows/x64 process layout, construct the existing `QlArchARM64` and `QlArchX8664` implementations, set A72 explicitly, and enable the ARM64 floating-point unit through that architecture's existing method. Create `SharedMemory`, a `HybridThread` with initially unset TEB/stack addresses, and `HybridCoordinator`; replace only the exposed architecture with `HybridArch`.
 
@@ -1890,7 +1890,7 @@ class HybridRegisters:
 
 For constructor failures, close shared mappings/hooks and every selected-view object already created; retain backing references if a raw unmap failed. Do not leave two unreachable but live mapped engines after a rejected PE.
 
-- [ ] **Step 3: Route Qiling memory operations and hooks through their logical owners.**
+- [x] **Step 3: Route Qiling memory operations and hooks through their logical owners.**
 
 For `QlMemoryManager.map`, use `_shared.map` when present, then add `map_info`; otherwise execute the existing body unchanged. Apply the same branch to read/write/protect/unmap. Move hybrid `del_mapinfo` after successful unmapping. Keep `map_anywhere`, heap placement, module labels, and source buffers owned by existing components. Reject `map_mmio`, `save`, and `restore` for a hybrid memory owner before partial work.
 
@@ -1918,7 +1918,7 @@ with self.assertRaisesRegex(QlErrorNotImplemented, 'architecture-specific hybrid
 
 Run `HybridModeTests`, `SharedMemoryTests`, and `HybridHookTests` immediately after wiring these components. Use a loader spy only to isolate constructor/hook contracts; real image loading is the next step and real acceptance remains Task 11.
 
-- [ ] **Step 4: Consume selected views in main/DLL loading and roll back publication.**
+- [x] **Step 4: Consume selected views in main/DLL loading and roll back publication.**
 
 In the existing main-image and `load_dll` paths, use Task 4's selected PE before reading entry points, imports, exports, exception data or sizes. Choose the final base against the one logical memory map, then select/rebase once at that base. Do not invoke ordinary native `validate_pe_architecture` with the currently active ISA on hybrid images. Ordinary x64 and ARM64 loading retain the original path.
 
@@ -1946,7 +1946,7 @@ self.assertFalse(ql.mem.is_mapped(failed_image_base, failed_image_size))
 
 Add a forced nonpreferred-base loader case asserting real IAT binding and selected-view entry/exports, not only a pure parser rebase. Add a plain-ARM64 dependency rejection before any cache or native admission. Recheck the hybrid cache guard in `QlLoaderPE.__init__` as defense in depth for direct loader construction.
 
-- [ ] **Step 5: Run focused and shared-behavior regression selections, then commit.**
+- [x] **Step 5: Run focused and shared-behavior regression selections, then commit.**
 
 ```powershell
 foreach ($configuration in @('Release', 'Debug')) {
@@ -1985,7 +1985,7 @@ Expected: new hybrid contracts and existing cache/entry/Linux behavior pass with
 
 - User-approved amendment (2026-09-15): keep the above `Optional[int]` contract as the only Task 9 interface change; `completed=True` remains reserved for a native `TRUE` return at the sentinel and must not be set for pauses, counts, or guest exits.
 
-- [ ] **Step 1: Add shared TEB/last-error/heap and API timing tests.**
+- [x] **Step 1: Add shared TEB/last-error/heap and API timing tests.**
 
 Use the real hybrid memory owner and actual calling-convention classes. Test each API from EC and x64 entry with independent stack/register patterns. In particular, call `SetLastError` from one ISA, read it through the other, read x18 and GS.base, and check the same TEB's LastError field at SDK offset `0x68`. Allocate one block with the existing Windows heap, store from each engine, and free using its original pointer.
 
@@ -2002,7 +2002,7 @@ self.assertEqual(api_events, [('enter', active_isa, 9), ('call', active_isa, 9),
 
 Run `Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec.HybridWindowsStateTests', 'test_windows_arm64ec.HybridApiTests')` before fixing the dispatch/state paths. Add enabled/disabled-policy pairs so hybrid strictness cannot change ordinary x64 missing-API fallback.
 
-- [ ] **Step 2: Bind both calling conventions to one Windows environment.**
+- [x] **Step 2: Bind both calling conventions to one Windows environment.**
 
 In the hybrid branch of `_make_fcall_selector`, instantiate `arm.ms64` using the private ARM64 architecture and `intel.ms64` using the private x64 architecture. Do not bind both to whichever architecture happened to be active during Windows construction. Select dynamically at each API entry:
 
@@ -2034,7 +2034,7 @@ Test nonzero/truncated statuses and an ordinary `ql.emu_stop()` which must remai
 
 Rerun the state/API selectors immediately. Add return-value tests where x64 uses RAX and EC uses x0, plus a fifth-argument API test on x64 and a ninth-argument scalar test on EC, so a constant first-register-only implementation cannot pass.
 
-- [ ] **Step 3: Make required initialization coordinated, bounded, and observable.**
+- [x] **Step 3: Make required initialization coordinated, bounded, and observable.**
 
 Use the selected PE entry point. Preserve the existing modeled `kernel32`/`kernelbase` bootstrap policy explicitly; record `policy='modeled-bootstrap'`, `completed=False`, and no native result, not a fabricated successful DllMain. For every other selected nonzero initializer needed by the fixture, including both peer DLL architectures, require actual entry, observed return to the assigned sentinel, and BOOL TRUE. A missing entry is recorded as absent, not as execution. GUI blacklists are not an admission path for hybrid dependencies.
 
@@ -2066,7 +2066,7 @@ class ScheduledCall:
 
 Unknown required imports and unsupported called boundaries raise `QlErrorModuleFunctionNotFound` or `QlErrorNotImplemented` with module/symbol/address and active ISA. Ordinary x64 retains its current fallback, including the six bounded prototype-name exclusions from the native C++ milestone. Do not turn existing tolerated x64 initializer bailouts into a new foundation success policy.
 
-- [ ] **Step 4: Run focused policy tests and enclosing native Windows regressions.**
+- [x] **Step 4: Run focused policy tests and enclosing native Windows regressions.**
 
 ```powershell
 foreach ($configuration in @('Release', 'Debug')) {
@@ -2084,7 +2084,7 @@ foreach ($configuration in @('Release', 'Debug')) {
 
 Expected: shared state and ABI-specific API handling pass on both backends, required initializer errors propagate, and disabled/native policies retain their assertions. If an additional API is demonstrably required by a selected initializer, reduce it in its existing DLL owner and rerun this gate; do not preload a CRT or substitute an initializer result.
 
-- [ ] **Step 5: Commit Windows integration after the focused gate passes.**
+- [x] **Step 5: Commit Windows integration after the focused gate passes.**
 
 ```powershell
 git -C Qiling add qiling/os/windows/windows.py qiling/os/windows/thread.py qiling/os/windows/fncc.py qiling/os/windows/dlls/kernel32/processthreadsapi.py qiling/loader/pe.py qiling/os/windows/arm64ec.py tests/test_windows_arm64ec.py
@@ -2105,7 +2105,7 @@ git -C Qiling commit -m "feat: share Windows state and coordinate hybrid API ini
 - `inspect_pe_binary(path, 'arm64ec')` uses a checked selected view and returns raw `machine`, `selected_machine`, `pe_view`, `view_sha256`, CHPE version, and selected imports/exports. The collector is not a second view decoder.
 - Installed manifest retains existing `required_dlls`, `required_hives`, and per-ID `samples[identity].required_dlls`, adding `foundation={runtime:'none', cache:'disabled', cpu:'ARM64_A72', view_schema:1}`. Required DLL records include source hash, selected-view identity/hash, and explicit `origin_kind` of `microsoft` or `guest-built`.
 
-- [ ] **Step 1: Add union and source-independent verification tests.**
+- [x] **Step 1: Add union and source-independent verification tests.**
 
 Use the existing collector source/hive fixture helper for infrastructure tests. A mocked PE inspector is appropriate for testing closure/manifest logic only; real selected-view parsing was established in Task 4 and is checked again during real setup. Import the test module as `arm64_tests`, not its TestCase classes.
 
@@ -2156,7 +2156,7 @@ def test_hybrid_union_retains_each_sample_closure(self):
 
 Run `Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec_integration.HybridCollectorTests')` before implementation. Add negative tests for a plain ARM64 dependency, altered selected-view identity, wrong sample set, same-basename conflicting source, missing required forwarded export, new stale DLL record, and a changed installed hash. Rejection must occur without overwriting another fixture.
 
-- [ ] **Step 2: Extend the existing closure engine and installed-view validation.**
+- [x] **Step 2: Extend the existing closure engine and installed-view validation.**
 
 Keep the current queue/cycle detection and source indexing. Thread the keyword-only `architecture` argument through `inspect_cached`, API-set resolution, recursive forwarders, and the sample-set union. Route `arm64ec` sample sets to that same algorithm instead of the static x64 DLL list. Add this collector dispatch shape:
 
@@ -2172,7 +2172,7 @@ Update `verify_manifest` to reconstruct the closure from installed System32 and 
 
 Rerun the collector selector, then `test_windows_arm64.WindowsCollectorTests` and `test_windows_arm64_cpp.CppCollectorTests`.
 
-- [ ] **Step 3: Extend setup without running native UCRT policy on hybrid samples.**
+- [x] **Step 3: Extend setup without running native UCRT policy on hybrid samples.**
 
 Add `Arm64EC` to the setup sample-set selector. Reuse the existing path-overlap and junction checks, protecting the static C, dynamic C, C++, and x64 fixture roots. Keep the EC branch ahead of UCRT pinning and VC runtime selection; reject explicit `-Ucrt` or `-VcRuntimeDirectory` overrides for foundation setup. Default the EC root/sample index to the approved new directories.
 
@@ -2202,7 +2202,7 @@ Before staging, verify that the destination is ignored using `git -C Qiling/exam
 
 Run setup tests covering overlaps, parent/child paths, junction ancestors, tampered build hashes, invalid IDs, incorrect PE kinds, unsigned non-build overrides, and verify-only without acquisition directories. Assert that failures create no destination manifest and preserve protected fixture hashes.
 
-- [ ] **Step 4: Stage and verify the real isolated fixture, then commit.**
+- [x] **Step 4: Stage and verify the real isolated fixture, then commit.**
 
 Use the validated Task 4 candidate source and prepared private registry directory. The existing native ARM64 rootfs may be a read-only acquisition source; it must not be edited or treated as an EC runtime root. Use the paths already verified in the workspace, not a downloaded substitute or host-native execution.
 
@@ -2240,7 +2240,7 @@ Expected: a source-independent verified fixture with all three closures, real Ar
 - Result fields: `identity`, `variant`, `cpu_model`, `exit_code`, `termination`, `stop_reason`, `events`, `errors`, `teb`, `shared_sum`, `integer_results`, `variadic_results`, `pair_results`, `floating_results`, `bounce_result`, `adjustor_result`, `native_compare_result`, `body_roles`, `thunk_roles`, `register_checks`, `initializations`, `python_crt`, `cache_paths`, `backend_path`, `qiling_path`, and `unicorn_path`.
 - Variant evidence also includes `ffs={unchanged_call, patched_call, x64_addresses, results}`, `rebased_images=[{module, preferred, actual, kind}]`, and per-register check records `{direction, register, before, after, return_pc, expected_return_pc, return_sp, expected_return_sp, nested}`. Empty variant evidence is rejected when that variant requires it.
 
-- [ ] **Step 1: Stage only the selected closure and add strict result assertions.**
+- [x] **Step 1: Stage only the selected closure and add strict result assertions.**
 
 Reuse the existing staging helper despite its historical cache-related name; pass `libcache=False` to every hybrid process. Its `source_rootfs`, `source_sample`, and `required_dlls` parameters already express the required isolated fixture boundary. Read the closure for exactly one identity from the installed manifest, then stage a new root with fresh writable registry state:
 
@@ -2314,7 +2314,7 @@ def assert_hybrid_result(result, identity, variant):
 
 Add pure predicate sensitivity tests by removing termination, deleting each required role, truncating a vector result, changing an event, and replacing a required initializer result with FALSE. They must fail independently of emulator execution. Record separate register/FFS/rebase assertions for their variants rather than making optional evidence silently disappear.
 
-- [ ] **Step 2: Add early native observation and run the baseline matrix in bounded children.**
+- [x] **Step 2: Add early native observation and run the baseline matrix in bounded children.**
 
 Implement `run_hybrid_case` with a temporary wrapper around `QlLoaderPE.run` which installs observation after Qiling components exist but before the loader runs any guest initializers. Restore that method with `unittest.mock.patch.object` on scope exit. Install the existing full Python CRT audit before `Qiling(...)` construction and restore the previous profiler in `finally`, including constructor failure.
 
@@ -2341,7 +2341,7 @@ def test_baseline_mixed_arrangements(self):
 
 Run `Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec_integration.HybridAcceptanceTests.test_baseline_mixed_arrangements')`. If it fails, persist the actual module/PC/opcode/metadata/ABI state, create the smallest owning regression, repair that path, and rerun this exact case before widening. Do not bypass a real thunk, lower assertions, enable MAX, or substitute Python native results. Repeat the baseline on Debug after the Release slice passes.
 
-- [ ] **Step 3: Prove preserved registers around real compiler thunks.**
+- [x] **Step 3: Prove preserved registers around real compiler thunks.**
 
 Add `test_register_preservation_matrix`, looping the same three identities with `variant='registers'`. Wrap the actual coordinator boundary methods in the test process; call the original methods, never replace their result. At the x64-to-EC boundary, after the x64 call has already chosen its target but before entry-thunk execution, save original caller values and seed RBX/RBP/RSI/RDI/R12-R15 and full XMM6-XMM15 with distinct patterns. At the recorded return PC, check the seeded values before restoring originals so the rest of the compiled caller can continue. Obtain expected return PC/SP from the real caller stack, independently of the coordinator's frame list.
 
@@ -2359,7 +2359,7 @@ assert observed_return_sp == caller_argument_sp
 
 Record each successful boundary/register assertion in `register_checks` with direction, register, full value, and return location. Require both directions and at least one nested callback check per arrangement; absence of checks is a failure. Run the register-preservation method on both backends. A mutation removing entry-thunk Q-register restoration must be detected by a high-half assertion, not only by a crash.
 
-- [ ] **Step 4: Prove live FFS patching and real selected-view rebasing.**
+- [x] **Step 4: Prove live FFS patching and real selected-view rebasing.**
 
 Add `test_patched_ffs_matrix` for `mixed-image` and `ec-exe-x64-dll`. The EC `integer_call` is `hybrid_patchable` in Task 5, and the extra EC-to-EC pointer call ensures the checker sees its FFS. During the test, validate the selected canonical FFS, then change its `push rbp; pop rbp` pair at offsets 7/8 to two x64 NOPs. This preserves the fixture's result but must disable the old shortcut and execute the modified x64 bytes before returning through the real EC entry thunk. Reuse shared `ql.mem.write`; do not flush the peer manually in this acceptance test.
 
@@ -2378,7 +2378,7 @@ Add `test_rebased_mixed_image` using `mixed-image` and `variant='rebased'`. In t
 
 Run these two methods on Release and Debug after their focused tests pass. The complete real matrix is nine child executions per backend: three baseline, three register-preservation, two patched-FFS, and one rebased case. These are guest executions, not a repository-wide test-count requirement.
 
-- [ ] **Step 5: Persist exclusive evidence records and commit acceptance coverage.**
+- [x] **Step 5: Persist exclusive evidence records and commit acceptance coverage.**
 
 `record_hybrid_result` writes only when `QL_WINDOWS_ARM64EC_RESULTS` is set. Use one exclusive-created JSON record per `(identity, variant)` beneath the backend-specific result directory, with no cache/hive bytes. Record source/backend import paths, actual A72 query, selected image hashes/views, observed limits and outcomes. A duplicate filename in a fresh run is a test failure, not an overwrite:
 
@@ -2413,7 +2413,7 @@ git -C Qiling commit -m "test: verify real hybrid calls thunks and process state
 - Adds one picker `windowsArm64EcSample` with values `mixed-image`, `ec-exe-x64-dll`, and `x64-exe-ec-dll`, default `mixed-image`.
 - Leaves all native/x64 default tasks, aliases, existing fixture paths, and C/C++ sample selections unchanged.
 
-- [ ] **Step 1: Add forwarding, early-rejection, and task-graph tests.**
+- [x] **Step 1: Add forwarding, early-rejection, and task-graph tests.**
 
 Test that the CLI forwards `windows_arm64ec=True` into `Qiling` construction, not as a late runtime mutation. Test that an ordinary run forwards false/default behavior. Reject the flag on the `code` subcommand and reject cache/debugger/unintegrated coverage combinations before constructing engines. A hybrid CLI run that stops without observed guest termination must return a failure status rather than the default zero OS exit field.
 
@@ -2435,7 +2435,7 @@ self.assertEqual({label for label in tasks if 'ARM64EC' in label}, expected_new)
 
 Run `Invoke-PlanTests -Configuration Release -Selectors @('test_windows_arm64ec_integration.HybridWorkflowTests')` before editing the CLI/task definitions.
 
-- [ ] **Step 2: Add the CLI flag and explicit terminal outcome check.**
+- [x] **Step 2: Add the CLI flag and explicit terminal outcome check.**
 
 Add the flag to `run_parser`, not the generic `code` parser; add its constructor argument using `getattr` so existing TUI/code option objects retain their default behavior:
 
@@ -2456,7 +2456,7 @@ if ql.windows_arm64ec and ql._hybrid.exit_status is None:
 
 The core remains responsible for early cache rejection. Run the same workflow selector immediately; test nonzero ExitProcess propagation as well as normal zero exit.
 
-- [ ] **Step 3: Add the seven tasks and sample picker as structured records.**
+- [x] **Step 3: Add the seven tasks and sample picker as structured records.**
 
 Use these exact labels and dependency contracts:
 
@@ -2531,7 +2531,7 @@ foreach ($configuration in @('Release', 'Debug')) {
 
 Add README instructions for the seven opt-in workflows, explicit Python construction, private acquisition prerequisites, no-CRT/uncached scope, A72, and unsupported operation diagnostics. State that ordinary x64 defaults are unchanged and final parity remains dependent on stages 2/3. Do not imply that the absent EC CRT archives were installed by foundation setup.
 
-- [ ] **Step 4: Run workflow tests and real CLI runs on both backends, then commit.**
+- [x] **Step 4: Run workflow tests and real CLI runs on both backends, then commit.**
 
 Run `HybridWorkflowTests` and `CppWorkflowTests` on both backends. Run each of the three selected sample IDs through the actual CLI on Release and Debug using the new run task's arguments. Verify exit status, selected backend path, installed fixture hashes, and no cache files. Use the VS Code task runner to verify the new task dependency graph; inspect the actual final task outcome, not just a prerequisite build's success.
 
@@ -2559,7 +2559,7 @@ git commit -m "tasks: add opt-in ARM64EC foundation workflows"
 - Final evidence contains the exact identity/variant sets, per-backend outcomes/commands/limits, actual Python/native-library import paths, CPU models, required initialization results, and unchanged source fixture hashes.
 - Completion claim is **mixed-execution foundation verified**. C/C++ `/MT` and `/MD` runtime parity, hybrid cold/warm caching, and bidirectional mixed-stack exceptions remain unimplemented obligations requiring later approved specifications/plans.
 
-- [ ] **Step 1: Build the final revisions and establish immutable baselines.**
+- [x] **Step 1: Build the final revisions and establish immutable baselines.**
 
 Run the existing `Build/All/Release` and `Build/All/Debug` workflows after the last source change, then the EC sample builder and verify-only fixture operation. Do not regenerate native C/Cpp guests with different flags. Verify actual Qiling/binding imports and loaded backend DLL paths in a fresh process for each configuration. Record root/submodule revisions and dirty paths; disclose any intentionally uncommitted source rather than attributing it to a clean SHA.
 
@@ -2603,7 +2603,7 @@ $fingerprints = @($inputPaths | Sort-Object | ForEach-Object {
 $fingerprints | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $resultsRoot 'inputs.json') -Encoding utf8
 ```
 
-- [ ] **Step 2: Run the complete foundation suite and named existing gates sequentially per backend.**
+- [x] **Step 2: Run the complete foundation suite and named existing gates sequentially per backend.**
 
 For each backend, set `QL_WINDOWS_ARM64EC_RESULTS` to its fresh result directory and invoke the two new test modules. Then run the native ARM64 C `/MT`, C `/MD`, C++ dual-linkage/exception/cache selections, the exact established x64 selection below, the affected binding checks, and native/Linux tests. Keep heavy Windows selections sequential so failures are attributable and fixture state is isolated.
 
@@ -2665,7 +2665,7 @@ Preserve exactly the two existing `StructTestWindows.test_wchar` and `test_wchar
 
 Capture stdout/stderr and exit statuses for each named selection in the private results directory. The recorded baseline is 26 x64 passes plus the two documented skips per backend; verify actual IDs and outcomes rather than asserting that every future test suite must always have 28 methods. If a named gate fails, retain its evidence and return to the owning local regression before rerunning the affected gates.
 
-- [ ] **Step 3: Validate exclusive hybrid records, initialization, identities, and unchanged inputs.**
+- [x] **Step 3: Validate exclusive hybrid records, initialization, identities, and unchanged inputs.**
 
 Use the exact matrix below as the result-file oracle. Do not accept stale records from another run or configuration:
 
@@ -2706,7 +2706,7 @@ Write-Output "Verified $($baselineInputs.Count) unchanged immutable inputs."
 
 Query editor diagnostics for touched files and run the relevant Python syntax/type checks. Use `git -c core.whitespace=cr-at-eol diff --check` in each changed repository to avoid misreporting Windows CRLF as trailing whitespace. Stop once these named gates and meaningful touched-slice checks pass; do not add a repository-wide test-count gate for reassurance.
 
-- [ ] **Step 4: Record measured foundation status and review the complete change.**
+- [x] **Step 4: Record measured foundation status and review the complete change.**
 
 Update the current support assessment's ARM64X/ARM64EC row and bounded verification text. State exactly which mixed arrangements/signatures and limitations are verified, the A72/backend/uncached scope, and that stage 1 is not feature parity. Keep that assessment focused on current capabilities; put commands/provenance/result-file references in this plan's appended execution record or private build evidence rather than turning the assessment into a setup/history document.
 
@@ -2719,7 +2719,7 @@ Keep these later obligations explicit in the completion record:
 
 At implementation time, use the selected execution workflow's review gates and request a whole-change review of the verified source/test/task changes. Address concrete findings with focused red/green checks; rerun affected final gates before making a completion claim. This plan's author performs only the inline planning self-review, not an implementation review or subagent dispatch.
 
-- [ ] **Step 5: Commit integration and completion documentation separately.**
+- [x] **Step 5: Commit integration and completion documentation separately.**
 
 Commit only intended submodule/source changes and parent gitlink/task integration, then the measured completion documentation in its own commit. Verify staged paths before each commit; no generated binaries, hives, caches, or private logs are staged. Do not push or merge without the user's execution-stage decision.
 
@@ -2735,6 +2735,103 @@ git commit -m "docs: record verified mixed-execution foundation and remaining pa
 ```
 
 If integration gitlinks are already current, do not manufacture an empty integration commit. The completion record must distinguish the observed stage-1 gate from later runtime/exception work. Hand off to the stage-2 specification, not to a claim that the original parity goal is complete.
+
+## Measured Execution Record: 20260915T1948178515242Z
+
+Task 13 is complete for the Stage 1 mixed-execution foundation. Step 5 is
+checked by the completion documentation patch that records this operation; the
+controller applies that patch as the separate completion-docs commit after the
+already separate integration commit.
+
+Final evidence is retained under the ignored durable build root
+`build/windows-arm64ec-acceptance/20260915T1948178515242Z`, with final-fix
+evidence in `build/windows-arm64ec-acceptance/20260915T1948178515242Z/final-fix`
+and the Release sequential supplement in
+`build/windows-arm64ec-acceptance/20260915T1948178515242Z/Release/sequential`.
+The root `summary.json`, final-fix `summary.json`, and Release sequential
+`summary.json` are the durable machine-readable records; transient SDD reports
+are not required to interpret the public docs.
+
+Tested source identity:
+
+| Repository | Gate identity | Completion identity |
+| --- | --- | --- |
+| Parent | `1c4855e1ff3b4eac615de6ecc93bd2f944d71597` during final source gates | integration commit `a4a9da4c164409370c8d4cc32c2af77c22239f0f` records Qiling `cab5a06e` and Unicorn `8e9c1125` |
+| Qiling | final-fix gates ran from dirty worktree at `316e22bd4645ab7c71e0273d79ce66c215c55b23` | committed as `cab5a06e2a0854ea0f1007a8682c240a71681338` with matching tested worktree hashes for the six modified source files |
+| Unicorn | `8e9c1125296fa0631e48cbcc76be1a8b5f9fa745` | unchanged and clean |
+
+The final source gates and both reviews were approved: the independent
+whole-change review identified I1-I3 and M1-M5 plus the M6 documentation limit,
+the consolidated final-fix wave addressed them, and the single scoped final
+re-review approved the result without an additional fix wave. M2 and M6 are
+recorded in this completion documentation: ordinary native AA64 views remain
+separate from the explicit hybrid opt-in, and the tested variadic evidence is
+limited to compiler-owned thunks for the eight-argument fixture rather than a
+general variadic ABI proof.
+
+Executed final gates:
+
+| Gate | Release | Debug |
+| --- | --- | --- |
+| ARM64EC foundation tests | 334 tests, 0 skips, exit 0 | 334 tests, 0 skips, exit 0 |
+| Native ARM64 static C selection | 115 tests, 0 skips, exit 0 | 115 tests, 0 skips, exit 0 |
+| Native ARM64 dynamic C selection | 50 tests, 0 skips, exit 0 | 50 tests, 0 skips, exit 0 |
+| Native ARM64 C++ selection | 77 tests, 0 skips, exit 0; 24 exclusive C++ records | 77 tests, 0 skips, exit 0; 24 exclusive C++ records |
+| x64 selection | 28 tests, 26 passed and 2 known wchar skips, exit 0 | 28 tests, 26 passed and 2 known wchar skips, exit 0 |
+| Unicorn binding regression selection | 7 tests, 0 skips, exit 0 | 7 tests, 0 skips, exit 0 |
+| ARM64 Linux/CPU-model selection | 9 tests, 0 skips, exit 0 | 9 tests, 0 skips, exit 0 |
+| Native CTest selection | 12 tests, 0 failed, exit 0 | 12 tests, 0 failed, exit 0 |
+
+The two x64 skips were exactly
+`test_struct.StructTestWindows.test_wchar` and
+`test_struct.StructTestWindows.test_wchar_array`, both with the existing
+`broken wchar implementation` reason. No new skip, expected-failure
+replacement, assertion weakening, or CPU-model substitution was accepted.
+Existing x64 DllMain bailout qualifications remain qualifications of the x64
+compatibility suite; they are not hybrid initialization evidence.
+
+Exclusive record verification distinguished test methods from guest records.
+Each backend produced exactly nine ARM64EC foundation guest records:
+`mixed-image`, `ec-exe-x64-dll`, and `x64-exe-ec-dll` across three baseline,
+three register-preservation, two patched-FFS, and one rebased selected-view
+variant. Each backend also produced exactly 24 native ARM64 C++ records:
+`/MT` and `/MD` times `hello`, `types`, `exceptions-od`, and `exceptions-o2`
+times uncached, cold, and warm modes. ARM64EC records were uncached Cortex-A72
+foundation runs with matching backend DLL identity, no Python CRT calls, no
+hybrid cache paths, handoff-audit provenance, required initializer outcomes,
+selected Arm64X view evidence, native `RtlCompareMemory`, shared state checks,
+and observed guest exits.
+
+Source and input guards were explicit. The immutable input guard checked 3441
+generated guest, installed DLL/EXE/SYS, and hive inputs unchanged. The original
+`sourcehashes-before.json` and `sourcehashes-after.json` cover only four parent
+`.vscode` task/script files and are not presented as all-source timestamps.
+The Release supplement read the existing 1401-record submodule manifest and
+found zero current-head blob mismatches; the current postgate submodule
+manifest records Qiling and Unicorn source-like tracked files as a freshness
+check. The final-fix summary also records the six modified Qiling worktree
+hashes before validation, after validation, and after commit, tying the dirty
+`316e22bd` gate worktree to committed Qiling `cab5a06e` for those source paths.
+
+One reporting qualification is retained. The historical `failure.json` was a
+CRLF parser/reporting failure, not a failed test run. The earlier Release C++
+gate overlapped later Release gates, so the Release sequential supplement
+reran Arm64Cpp, x64, binding, Linux, and native CTest in order and parsed their
+durable logs and records. Debug final-fix gates were fresh on 2026-09-16; the
+Release final-fix gates were reconstructed from retained 2026-09-15 logs with
+the CRLF-safe parser and verified record files.
+
+Stage boundary retained:
+
+| Stage | Remaining mandatory work |
+| --- | --- |
+| 2 | Normal startup for ARM64EC native C and C++ runtime/type workloads, both `/MT` and `/MD`, required CRT initialization, view-aware DLL caches, exact uncached/cold/warm cache evidence, and matching setup/run/test workflows. |
+| 3 | Standard C++ throws and catches across both ISA directions, cross-ISA rethrow identity, nested mixed callbacks, RAII cleanup, partial-constructor ownership, compatible CRT ownership, and the final combined parity matrix. |
+
+The acceptance record does not claim CRT startup, hybrid cache support, general
+debugger support, a scheduler, CFG enforcement, persistent snapshots, broad
+ARM64EC C/C++ runtime compatibility, mixed-stack exception parity, or overall
+ARM64/ARM64EC feature parity.
 
 ## Specification Coverage
 
@@ -2762,7 +2859,11 @@ If integration gitlinks are already current, do not manufacture an empty integra
 
 ## Planning Review and Handoff
 
-This document is a plan, not execution evidence. All implementation checkboxes are intentionally unchecked. The early capability and compiler/dependency gates decide whether the proposed public-API implementation can proceed; source inspection and syntax checks cannot establish runtime success.
+Historical planning note from 2026-09-14: this document was originally a plan,
+not execution evidence, and all implementation checkboxes were intentionally
+unchecked. As of the measured execution record above, the Stage 1
+mixed-execution foundation has been implemented, verified, reviewed, and
+recorded; Stages 2 and 3 remain separate mandatory work.
 
 Inline planning self-review completed on 2026-09-14: all foundation specification sections map to tasks/gates above; global constraints retain the approved wording; task interfaces, fixture identities, CPU names, and existing test selectors were cross-checked. The review corrected ambiguous peer DLL names, explicit exit reporting, full nested-transition test inputs, selected-entry ISA handling, and isolation of native C++ evidence. No review subagent was dispatched.
 

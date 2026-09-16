@@ -5,8 +5,11 @@ Date: 2026-09-14
 Status: The architecture, three-stage split, foundation design, and foundation
 acceptance criteria were approved during brainstorming. The written
 specification was approved by the user's writing-plans invocation on
-2026-09-14. Stage 1 implementation planning is authorized; no implementation
-or new runtime verification has occurred.
+2026-09-14. Stage 1 implementation and review were completed on 2026-09-16:
+the mixed-execution foundation is verified on both local backends at parent
+`a4a9da4c`, Qiling `cab5a06e`, and Unicorn `8e9c1125`. Stage 2 and Stage 3
+remain mandatory, unimplemented, and subject to separately approved
+specifications and plans.
 
 ## Goal and Completion Boundary
 
@@ -37,9 +40,12 @@ software-SEH workload exclusion.
 
 ## Baseline and Evidence
 
-The parent worktree was clean on `master` at `c38e38c`. Recent commits record
-integration, completion, and final review of the native ARM64 C++ milestone.
-The runtime baseline is Qiling `9ab80b57` and Unicorn `7c5db941`.
+Historical design baseline: the parent worktree was clean on `master` at
+`c38e38c` when this specification was written. Recent commits at that time
+recorded integration, completion, and final review of the native ARM64 C++
+milestone. The runtime baseline for planning was Qiling `9ab80b57` and Unicorn
+`7c5db941`; the verified Stage 1 implementation now lives at the status heads
+listed above.
 
 The [current support assessment](../../windows-x64-arm64-support-matrix.md)
 records native ARM64 C `/MT` and `/MD` acceptance and bounded C++ runtime/type
@@ -94,7 +100,7 @@ architecture or weakening acceptance.
 
 | Stage | Deliverable | Completion gate |
 | --- | --- | --- |
-| 1. Mixed-execution foundation | Explicit hybrid mode, validated image views, shared process memory/state, calls, returns, and nested callbacks using no-CRT compiler-built fixtures. | All foundation contracts below pass uncached on Release and Debug, with existing regression gates intact. |
+| 1. Mixed-execution foundation | Explicit hybrid mode, validated image views, shared process memory/state, calls, returns, and nested callbacks using no-CRT compiler-built fixtures. | Verified complete on 2026-09-16: all foundation contracts passed uncached on Release and Debug, with existing regression gates intact and independent review complete. |
 | 2. C/C++ runtime and workflow parity | Existing C and C++ runtime/type workloads compiled for ARM64EC, both `/MT` and `/MD`, normal startup, required DLL initialization, API behavior, isolated fixtures, view-aware DLL caching, and equivalent workflows. | Real guest runtime evidence and exact results in uncached, cold, and warm execution on both backends; no substitution of Python CRT results. |
 | 3. Mixed-stack exceptions and final parity | Standard exceptions within and across ARM64EC/x64 frames, throws/catches in both directions, nested callbacks, rethrows, RAII and constructor-failure cleanup, and the final parity assessment. | Runtime/type and exception obligations pass together across the approved linkage, optimization, backend, and cache matrix. |
 
@@ -266,8 +272,10 @@ The loader must validate all supported writes first and then apply them
 atomically. Partial mutation, partial capability evaluation, or claiming guest
 success from metadata preparation alone is forbidden. The forced-base/source-
 hash/native-view invariants and individual import/exception-view oracles remain
-part of the Task 4 gate. Stage 1 runtime behavior is still unverified at this
-amendment point.
+part of the Task 4 gate. At the time of this amendment, Stage 1 runtime
+behavior was still unverified; that sentence is historical amendment context.
+The later Stage 1 execution record now verifies the bounded runtime foundation
+without rewriting this research-derived policy amendment.
 
 ### Shared Address Space
 
@@ -512,12 +520,13 @@ invoking writing-plans on 2026-09-14. Use the writing-plans workflow for stage 1
 only; later stages retain their own specification and approval gates.
 
 The [stage 1 implementation plan](../plans/2026-09-14-windows-arm64ec-mixed-execution.md)
-records task interfaces, feasibility gates, and the required acceptance matrix.
-Implementation awaits the user's execution-workflow selection.
+records task interfaces, feasibility gates, the required acceptance matrix, and
+the measured execution record for the verified implementation.
 
 No visual companion was offered because all design decisions were clearer
 as textual contracts and trade-offs. No runtime changes, builds, emulator
-probes, or tests were performed during brainstorming.
+probes, or tests were performed during brainstorming; that is the historical
+baseline for the design session, not the current implementation status.
 
 ## References
 

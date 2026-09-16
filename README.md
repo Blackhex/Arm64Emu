@@ -268,6 +268,11 @@ foundation runs and fail before partial work is reported as success. A hybrid
 CLI run must observe guest termination; a default zero OS exit field alone is
 not accepted as success.
 
+Stage 1 of the ARM64EC foundation is verified in this workspace on both local
+Release and Debug backends at parent `a4a9da4c`, Qiling `cab5a06e`, and
+Unicorn `8e9c1125`. It proves the opt-in no-CRT mixed-execution foundation,
+not general ARM64EC runtime parity.
+
 ARM64EC outputs live under `build/guests/arm64ec_windows`; private installed
 runtime files live under `Qiling/examples/rootfs/arm64ec_windows`. Do not commit
 or redistribute Microsoft DLLs or registry hives. This validates the foundation
@@ -277,10 +282,22 @@ feature parity remain dependent on later stages.
 
 Validated scope in this workspace:
 
+- ARM64EC Stage 1 covers the three compiler-built no-CRT arrangements:
+  `mixed-image`, `ec-exe-x64-dll`, and `x64-exe-ec-dll`. Each backend has the
+  expected nine exclusive uncached Cortex-A72 foundation records: three
+  baseline, three register-preservation, two patched-FFS, and one rebased
+  selected-view run.
+- The ARM64EC foundation evidence executes compiler-owned entry, exit,
+  fast-forward, and adjustor thunks. It covers concrete integer, floating-point,
+  aggregate, and tested eight-argument variadic fixture calls, plus bounce calls,
+  shared TEB and last-error state, native `RtlCompareMemory`, selected Arm64X
+  views, required initializers, shared guest state, and observed guest exits.
 - On both Release and Debug backends, the selected ARM64 C++ matrix passes 77 tests per backend plus 24 exclusive cache records per backend, covering `/MT` and `/MD` across Hello World, type/lifetime, and `/EHsc` exception workloads.
 - Within those selected workloads, native ARM64 C++ output, allocation, RTTI and cross-casts, virtual dispatch, object lifetime, typed and nested catches, cross-function unwinding, rethrow identity, RAII cleanup, and incomplete-constructor cleanup are verified on Cortex-A72.
 - The strict runtime manifest verifies exactly three shared preloads for the shared Windows loader path: `ntdll.dll`, `KernelBase.dll`, and `kernel32.dll`.
-- The native ARM64 PE view is accepted for Arm64X metadata; no alternate Arm64EC or Arm64X guest ABI path is claimed.
+- Native-only ARM64 mode continues to accept the default AA64 view of selected
+  Arm64X dependencies. ARM64EC execution is a separate explicit hybrid opt-in,
+  not an alternate ABI path for ordinary native ARM64 runs.
 - Windows ABI startup, process/thread setup, heap alignment, strict import resolution, guest module paths, metadata lookup, and `ExitProcess` are covered by the focused `test_windows_arm64` module and the helper/acceptance tests above.
 
 For the current parity assessment and the bounded support matrix, see
@@ -288,8 +305,14 @@ For the current parity assessment and the bounded support matrix, see
 
 Current limits:
 
+- ARM64EC Stage 1 remains no-CRT, uncached, single-threaded, Cortex-A72
+  foundation evidence only. It does not claim normal ARM64EC C or C++ runtime
+  startup, both-linkage `/MT` and `/MD` ARM64EC runtime coverage, hybrid DLL
+  caches, mixed-stack C++ exceptions, a general scheduler, CFG enforcement,
+  persistent snapshots, debugger integration, or arbitrary ARM64EC application
+  compatibility.
 - Broad CRT compatibility outside the selected C and C++ workloads is unverified.
-- No general STL, threading, software SEH, unhandled-exception parity, full ARM64 unwind-format conformance, ARM64EC guest support, driver, GUI, or arbitrary-application compatibility claim is made here.
+- No general STL, threading, software SEH, unhandled-exception parity, full ARM64 unwind-format conformance, driver, GUI, or arbitrary-application compatibility claim is made here.
 - The `HARDWARE` hive stays intentionally empty because it is a runtime-generated hive, not a file present in the installation image.
 
 The entire local rootfs is Git-ignored; do not commit or redistribute the

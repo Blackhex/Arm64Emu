@@ -1,9 +1,10 @@
 # Windows x64 / ARM64 Feature Parity Assessment
 
-Audited: 2026-09-12.
+Audited: 2026-09-16.
 
-Source revisions: Qiling `9ab80b57f8932efefb4ae05132940762ae440c4e` and Unicorn
-`7c5db94191defc1e04a4f66f4eb1220903cba837` (local 2.1.4 source bindings).
+Source revisions: parent `a4a9da4c164409370c8d4cc32c2af77c22239f0f`, Qiling
+`cab5a06e2a0854ea0f1007a8682c240a71681338`, and Unicorn
+`8e9c1125296fa0631e48cbcc76be1a8b5f9fa745` (local 2.1.4 source bindings).
 
 ## Scope and Reading Guide
 
@@ -60,6 +61,14 @@ constructor cleanup. Each backend passes 77 C++ tests plus the full 24-record
 exclusive cache matrix. This is bounded workload evidence, not general C++,
 software SEH, unhandled-exception parity, exhaustive unwind-format coverage, or
 full Windows application parity.
+
+Windows ARM64EC Stage 1 is verified as an explicit opt-in mixed-execution
+foundation on Cortex-A72 with both local backends. It runs real compiler-built
+ARM64EC and x64 code in one emulated Windows x64-layout process across the
+three no-CRT arrangements: mixed code in one image, EC EXE to x64 DLL, and x64
+EXE to EC DLL. This is foundation evidence only; ARM64EC CRT startup, ARM64EC
+C/C++ `/MT` and `/MD` runtime parity, hybrid DLL caching, and mixed-stack C++
+exceptions remain mandatory later stages.
 
 The x64-only selection contains 28 cases, tested on **both Release and Debug**.
 Each configuration produced **26 passes, zero failures or errors, two skips,
@@ -154,7 +163,7 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | --- | --- | --- | --- | --- | --- |
 | PE32+ machine selection | **Implemented** | **Implemented** | Verified across the selected AMD64 fixtures. | Native AA64 path, verified for the `/MT` sample. | Different ISAs; sharing 64-bit pointers does not make DLLs interchangeable. |
 | Main EXE mapping and relocation | **Implemented** | **Implemented** | Shared existing PE loader. | Shared loader with ARM64 validation; real forced DIR64 relocation and IAT contents tested. | Implemented for the exercised paths, not arbitrary PE compatibility. |
-| Native Windows DLL loading | **Implemented** | **Implemented** | AMD64 dependencies use the shared PE loader. | Native AA64 dependencies supported, including validated ARM64X default views. | Architecture-specific DLLs are required; successful loading does not imply complete initialization or API compatibility. |
+| Native Windows DLL loading | **Implemented** | **Implemented** | AMD64 dependencies use the shared PE loader. | Native AA64 dependencies are supported, including validated ARM64X default views. | Architecture-specific DLLs are required; successful native-view loading does not imply complete initialization, ARM64EC alternate-view execution, or API compatibility. |
 | Static CRT console application | **Unverified** | **Implemented** | A same-source MSVC `/MT` comparison was not run; the legacy x64 Hello World imports `msvcrt.dll`. | Verified normal MSVC `/MT` startup, static `printf`, output, and termination. | Do not label the dynamically linked x64 fixture as `/MT` coverage. |
 | Dynamic CRT application | **Partial** | **Partial** | CRT console output and dynamic C++ output/type tests pass; some other CRT initializations are tolerated failures. | One native C `/MD` workload and the selected `/MD` C++ workloads are verified on Cortex-A72 with Windows 11 UCRT 10.0.22621.7582, normal CRT startup, successful required initialization, native formatting, zero exit status, and uncached plus cold/warm cache passes on Release and Debug. | x64 still has broader verified dynamic-CRT workload coverage; ARM64 broad CRT compatibility outside the selected C and C++ workloads remains unverified. |
 | C++ runtime/type features | **Implemented** | **Implemented** | C++ Hello World, RTTI, casts, virtual methods, and destruction assertions pass. | Native ARM64 C++ output, allocation, RTTI and cross-casts, virtual dispatch, and object lifetime are verified with both `/MT` and `/MD` on Cortex-A72 across the selected workloads and cache modes on Release and Debug. | Implemented within the selected workloads; this is not a claim of general STL, threading, or arbitrary-application compatibility. |
@@ -176,7 +185,7 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | Hardware enumeration | **Unverified** | **Unverified** | Registry-backed hardware descriptions are readable; general enumeration/API coverage is unverified. | Shared registry reader; no equivalent hardware-enumeration workload verified. | Reading saved descriptions does not implement devices, drivers, or a Windows kernel. |
 | Runtime function-table lookup | **Implemented** | **Partial** | Existing AMD64 12-byte records and lookup paths. | ARM64 8-byte records, packed/full-xdata function lengths, and lookup hooks tested. | Metadata lookup is not exception unwinding. Unsupported ARM64 entries raise when queried. |
 | Exception unwinding / SEH | **Partial** | **Partial** | Unhandled filtered/unfiltered C++ tests, caught C++ exceptions, and software SEH pass. | Standard `/EHsc` typed and nested catches, cross-function unwinding, rethrow identity, RAII destruction, and incomplete-constructor cleanup are verified with both `/MT` and `/MD` in `/Od` and `/O2`, including uncached and cold/warm-cache execution on both backends. Broad CRT exceptions, software SEH, unhandled-exception parity, and broader unwind-format compatibility remain unverified or unsupported. | x64 has broader measured exception coverage; ARM64 verifies the selected standard C++ exception workloads, not full Windows exception compatibility. |
-| ARM64X / ARM64EC | **Unsupported** | **Partial** | No promised alternate-view transformation or ARM64EC execution within an x64 guest. | Validated AA64 native default views of acquired ARM64X DLLs are accepted. ARM64EC/alternate-view execution is unsupported. | ARM64X is a PE/ABI packaging format, not a separate ARM instruction set. |
+| ARM64X / ARM64EC | **Partial** | **Partial** | Ordinary x64 mode only; the native x64 column does not cover ARM64EC execution or alternate Arm64X view selection. | Native AA64 default-view loading only; the native ARM64 column does not cover ARM64EC code paths. | ARM64X is a PE/ABI packaging format, not a separate ARM instruction set. Separate explicit hybrid mode: Stage 1 verified a Windows x64-layout two-ISA process across the mixed-image, EC EXE to x64 DLL, and x64 EXE to EC DLL arrangements on Cortex-A72 in uncached Release and Debug runs without CRT. This is not full runtime, cache, exception, or general compatibility evidence. |
 | Windows ARM32 | **Unsupported** | **Unsupported** | Not implied by x86/x64 guest support. | No Windows ARM32 calling-convention/runtime selection. | Unsupported even though Unicorn has A32/T32 CPU backends. |
 | GUI / desktop applications | **Unverified** | **Unverified** | Clipboard and shellcode cases pass; no complete desktop application suite was run. | Shares hook code, but no GUI application milestone was implemented or verified. | Do not equate these API samples with general GUI compatibility. |
 | Drivers / kernel-mode Windows | **Partial** | **Missing** | The `sioctl.sys` driver-object/IOCTL test passes, with logged initialization bailouts. | No supported native ARM64 driver environment. | One emulated driver sample is not a Windows kernel or broad driver compatibility. |
@@ -242,13 +251,18 @@ Recorded application evidence includes:
    regression checks.
 - The x64-only audit: 28 selected cases per backend, with 26 passes and two
    unchanged wchar skips; no failures, errors, or timeouts.
+- Windows ARM64EC Stage 1 foundation: three no-CRT compiler-built arrangements
+   with nine exclusive uncached Cortex-A72 guest records per backend, exercising
+   compiler-owned entry/exit/fast-forward/adjustor thunks, bounded signature
+   examples including the tested eight-argument variadic fixture, shared Windows
+   state, selected Arm64X views, required initializers, and observed exits.
 
 These checks are workload evidence, not exhaustive API or ISA conformance.
 ARM64 broad dynamic-CRT compatibility beyond the verified native C workload,
-alternate ARM64EC execution, full exception unwinding, GUI applications,
-drivers, and general application compatibility are outside the verified
-workload. Neither architecture provides a booted Windows system or general
-hardware emulation through this user-program path.
+ARM64EC runtime parity beyond the no-CRT foundation, full exception unwinding,
+GUI applications, drivers, and general application compatibility are outside
+the verified workload. Neither architecture provides a booted Windows system
+or general hardware emulation through this user-program path.
 
 ## Source References
 
