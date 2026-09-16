@@ -216,6 +216,165 @@ function Get-NormalizedPath {
     return [System.IO.Path]::GetFullPath($Path)
 }
 
+function Get-Arm64ECReuseKey {
+    # Normalizes a build fingerprint into the recipe that actually determines
+    # reuse: everything the compiler/linker actually consumed. `builder` (the
+    # whole shared script's own hash) is deliberately excluded, so an
+    # unrelated change to the script (or another runtime mode) cannot
+    # invalidate an already-verified foundation identity.
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Fingerprint
+    )
+
+    $parsed = $Fingerprint | ConvertFrom-Json -AsHashtable -Depth 16
+    if ($null -eq $parsed -or -not ($parsed -is [System.Collections.IDictionary])) {
+        throw 'ARM64EC reuse fingerprint is not a JSON object.'
+    }
+
+    $recipeSchema = 1
+    if ($parsed.Contains('recipeSchema')) { $recipeSchema = $parsed['recipeSchema'] }
+    if ($recipeSchema -ne 1) {
+        throw "Unsupported ARM64EC reuse recipe schema: $recipeSchema"
+    }
+
+    $requiredFields = @('sources', 'toolsetDirectory', 'toolsetVersion', 'windowsSdkVersion',
+        'tools', 'abiSupportArchive', 'abiSupportArchiveSha256', 'abiSupportMembers',
+        'artifacts', 'objects', 'modules')
+    foreach ($field in $requiredFields) {
+        if (-not $parsed.Contains($field)) {
+            throw "ARM64EC reuse fingerprint is missing required field: $field"
+        }
+    }
+
+    $sources = [ordered]@{}
+    foreach ($name in @($parsed['sources'].Keys | Sort-Object)) {
+        $sources[$name] = [string]$parsed['sources'][$name]
+    }
+
+    $tools = @($parsed['tools'] | ForEach-Object {
+        [ordered]@{ role = [string]$_['role']; path = [string]$_['path']; sha256 = [string]$_['sha256'] }
+    } | Sort-Object -Property role)
+
+    $objects = @($parsed['objects'] | ForEach-Object {
+        [ordered]@{
+            name = [string]$_['name']
+            compiler = [string]$_['compiler']
+            arguments = @($_['arguments'] | ForEach-Object { [string]$_ })
+        }
+    })
+
+    $modules = @($parsed['modules'] | ForEach-Object {
+        [ordered]@{
+            name = [string]$_['name']
+            linker = [string]$_['linker']
+            arguments = @($_['arguments'] | ForEach-Object { [string]$_ })
+        }
+    })
+
+    $recipe = [ordered]@{
+        recipeSchema = 1
+        sources = $sources
+        toolsetDirectory = [string]$parsed['toolsetDirectory']
+        toolsetVersion = [string]$parsed['toolsetVersion']
+        windowsSdkVersion = [string]$parsed['windowsSdkVersion']
+        tools = $tools
+        abiSupportArchive = [string]$parsed['abiSupportArchive']
+        abiSupportArchiveSha256 = [string]$parsed['abiSupportArchiveSha256']
+        abiSupportMembers = @($parsed['abiSupportMembers'] | ForEach-Object { [string]$_ } | Sort-Object)
+        artifacts = @($parsed['artifacts'] | ForEach-Object { [string]$_ } | Sort-Object)
+        objects = $objects
+        modules = $modules
+    }
+
+    return ($recipe | ConvertTo-Json -Depth 16 -Compress)
+}
+
+function Test-Arm64ECReusableBuild {
+    # Fails closed: any malformed/missing input, unsupported recipe version,
+    # recipe mismatch, or artifact-set/hash/path problem returns $false so an
+    # ambiguous or tampered record can never be silently reused.
+    param(
+        [object]$Existing,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Fingerprint,
+
+        [Parameter(Mandatory = $true)]
+        [string]$IdentityDirectory
+    )
+
+    try {
+        if (-not $Existing) { return $false }
+        $existingFingerprint = $Existing.fingerprint
+        if (-not $existingFingerprint) { return $false }
+
+        if ((Get-Arm64ECReuseKey -Fingerprint $existingFingerprint) -cne
+            (Get-Arm64ECReuseKey -Fingerprint $Fingerprint)) {
+            return $false
+        }
+
+        $planned = ($Fingerprint | ConvertFrom-Json -AsHashtable -Depth 16)['artifacts']
+        $plannedNames = @($planned | ForEach-Object { [string]$_ })
+        if ($plannedNames.Count -eq 0) { return $false }
+        if (($plannedNames | Sort-Object -Unique).Count -ne $plannedNames.Count) { return $false }
+        foreach ($name in $plannedNames) {
+            if ([string]::IsNullOrEmpty($name) -or ($name -ne [System.IO.Path]::GetFileName($name))) {
+                return $false
+            }
+        }
+
+        $recordedArtifacts = @($Existing.artifacts)
+        if ($recordedArtifacts.Count -ne $plannedNames.Count) { return $false }
+        $recordedByName = @{}
+        foreach ($record in $recordedArtifacts) {
+            $file = [string]$record.file
+            if ([string]::IsNullOrEmpty($file) -or ($file -ne [System.IO.Path]::GetFileName($file)) -or
+                $recordedByName.ContainsKey($file)) {
+                return $false
+            }
+            $recordedByName[$file] = [string]$record.sha256
+        }
+
+        $identityRoot = (Resolve-Path -LiteralPath $IdentityDirectory).Path
+        foreach ($name in $plannedNames) {
+            if (-not $recordedByName.ContainsKey($name)) { return $false }
+            $path = Join-Path $IdentityDirectory $name
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+            $resolvedPath = (Resolve-Path -LiteralPath $path).Path
+            if (-not $resolvedPath.StartsWith($identityRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                return $false
+            }
+            if ((Get-FileSha256 -Path $resolvedPath) -ne $recordedByName[$name]) { return $false }
+        }
+
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Write-Arm64ECJsonIfChanged {
+    # Never rewrites unchanged JSON, so a byte-identical index/manifest keeps
+    # its original modification time across a reused build.
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        [Parameter(Mandatory = $true)]
+        [object]$Value,
+
+        [int]$Depth = 12
+    )
+
+    $content = ($Value | ConvertTo-Json -Depth $Depth) + [Environment]::NewLine
+    if (Test-Path -LiteralPath $Path -PathType Leaf) {
+        $current = Get-Content -LiteralPath $Path -Raw -Encoding utf8
+        if ($current -ceq $content) { return }
+    }
+    Set-Content -LiteralPath $Path -Value $content -NoNewline -Encoding utf8
+}
+
 function Get-Arm64ECHeaderFacts {
     param([Parameter(Mandatory = $true)][string]$ModulePath)
 
@@ -743,25 +902,16 @@ if ($SampleSet -eq 'Arm64EC') {
             }
             $fingerprintText = $fingerprint | ConvertTo-Json -Depth 8 -Compress
 
-            $reusable = $false
+            $existing = $null
             if (Test-Path -LiteralPath $manifestFile -PathType Leaf) {
                 try {
                     $existing = Get-Content -LiteralPath $manifestFile -Raw -Encoding utf8 | ConvertFrom-Json
-                    if ($existing.fingerprint -eq $fingerprintText) {
-                        $reusable = $true
-                        foreach ($record in @($existing.artifacts)) {
-                            $recordPath = Join-Path $identityDirectory $record.file
-                            if (-not (Test-Path -LiteralPath $recordPath -PathType Leaf) -or
-                                (Get-FileSha256 -Path $recordPath) -ne $record.sha256) {
-                                $reusable = $false
-                                break
-                            }
-                        }
-                    }
                 } catch {
-                    $reusable = $false
+                    $existing = $null
                 }
             }
+            $reusable = Test-Arm64ECReusableBuild -Existing $existing `
+                -Fingerprint $fingerprintText -IdentityDirectory $identityDirectory
 
             if ($reusable) {
                 Write-Host "Reusing verified ARM64EC identity $($identity.Id)"
@@ -1006,7 +1156,7 @@ if ($SampleSet -eq 'Arm64EC') {
         })
     }
     New-Item -ItemType Directory -Path $ecRoot -Force | Out-Null
-    $ecIndex | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $ecRoot 'samples.json') -Encoding utf8
+    Write-Arm64ECJsonIfChanged -Path (Join-Path $ecRoot 'samples.json') -Value $ecIndex -Depth 6
     exit 0
 }
 
