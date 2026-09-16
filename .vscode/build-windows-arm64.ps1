@@ -4,7 +4,7 @@ param(
     [string]$WindowsSdkVersion,
     [ValidateSet('MT', 'MD')]
     [string]$RuntimeLibrary = 'MT',
-    [ValidateSet('C', 'Cpp', 'Arm64EC')]
+    [ValidateSet('C', 'Cpp', 'Arm64EC', 'Arm64ECRuntime')]
     [string]$SampleSet = 'C',
     # ARM64EC only: decide reuse for every identity read-only and refuse any identity
     # that is not reusable, instead of deleting and rebuilding a verified foundation.
@@ -222,6 +222,153 @@ function Get-NormalizedPath {
     return [System.IO.Path]::GetFullPath($Path)
 }
 
+function Assert-Arm64ECKnownRecordFields {
+    # One strict known-field contract for every fingerprint sub-record, so a new
+    # runtime recipe cannot quietly accept a field the foundation would reject.
+    param(
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary]$Record,
+        [Parameter(Mandatory = $true)][string[]]$AllowedFields,
+        [Parameter(Mandatory = $true)][string]$RecordKind,
+        [Parameter(Mandatory = $true)][string]$Context
+    )
+
+    foreach ($key in @($Record.Keys)) {
+        if ($AllowedFields -notcontains $key) {
+            throw "$Context fingerprint $RecordKind record has unknown field: $key"
+        }
+    }
+}
+
+function Get-Arm64ECValidatedFingerprint {
+    # Shared envelope for every reuse fingerprint: exactly one JSON object, a known
+    # generated-recipe version, every required field present and no unknown field.
+    # `builder` (the whole script's own hash) stays a known but unused field.
+    param(
+        [Parameter(Mandatory = $true)][string]$Fingerprint,
+        [Parameter(Mandatory = $true)][string[]]$RequiredFields,
+        [Parameter(Mandatory = $true)][string]$Context
+    )
+
+    $parsed = $Fingerprint | ConvertFrom-Json -AsHashtable -Depth 16
+    if ($null -eq $parsed -or -not ($parsed -is [System.Collections.IDictionary])) {
+        throw "$Context fingerprint is not a JSON object."
+    }
+
+    $recipeSchema = 1
+    if ($parsed.Contains('recipeSchema')) { $recipeSchema = $parsed['recipeSchema'] }
+    if ($recipeSchema -ne 1) {
+        throw "Unsupported $Context recipe schema: $recipeSchema"
+    }
+
+    foreach ($field in $RequiredFields) {
+        if (-not $parsed.Contains($field)) {
+            throw "$Context fingerprint is missing required field: $field"
+        }
+    }
+
+    $allowedTopLevelFields = @($RequiredFields) + @('recipeSchema', 'builder')
+    foreach ($key in @($parsed.Keys)) {
+        if ($allowedTopLevelFields -notcontains $key) {
+            throw "$Context fingerprint has unknown field: $key"
+        }
+    }
+
+    return $parsed
+}
+
+function ConvertTo-Arm64ECToolRecords {
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Records,
+        [Parameter(Mandatory = $true)][string]$Context
+    )
+
+    return @($Records | ForEach-Object {
+        Assert-Arm64ECKnownRecordFields -Record $_ -AllowedFields @('role', 'path', 'sha256') `
+            -RecordKind 'tool' -Context $Context
+        [ordered]@{ role = [string]$_['role']; path = [string]$_['path']; sha256 = [string]$_['sha256'] }
+    } | Sort-Object -Property role)
+}
+
+function ConvertTo-Arm64ECCommandRecords {
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][object[]]$Records,
+        [Parameter(Mandatory = $true)][ValidateSet('compiler', 'linker')][string]$CommandField,
+        [Parameter(Mandatory = $true)][string]$RecordKind,
+        [Parameter(Mandatory = $true)][string]$Context
+    )
+
+    return @($Records | ForEach-Object {
+        Assert-Arm64ECKnownRecordFields -Record $_ -AllowedFields @('name', $CommandField, 'arguments') `
+            -RecordKind $RecordKind -Context $Context
+        $record = [ordered]@{ name = [string]$_['name'] }
+        $record[$CommandField] = [string]$_[$CommandField]
+        $record['arguments'] = @($_['arguments'] | ForEach-Object { [string]$_ })
+        $record
+    })
+}
+
+function Test-Arm64ECRecordedArtifacts {
+    # Shared artifact oracle: the planned set must be unique bare file names, the
+    # record must describe exactly that set, and every file must still hash to the
+    # recorded digest inside the identity directory.
+    param(
+        [object]$Existing,
+
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]]$PlannedNames,
+
+        [Parameter(Mandatory = $true)][string]$IdentityDirectory
+    )
+
+    if ($PlannedNames.Count -eq 0) { return $false }
+    if (($PlannedNames | Sort-Object -Unique).Count -ne $PlannedNames.Count) { return $false }
+    foreach ($name in $PlannedNames) {
+        if ([string]::IsNullOrEmpty($name) -or ($name -ne [System.IO.Path]::GetFileName($name))) {
+            return $false
+        }
+    }
+
+    $recordedArtifacts = @($Existing.artifacts)
+    if ($recordedArtifacts.Count -ne $PlannedNames.Count) { return $false }
+    $recordedByName = @{}
+    foreach ($record in $recordedArtifacts) {
+        $file = [string]$record.file
+        if ([string]::IsNullOrEmpty($file) -or ($file -ne [System.IO.Path]::GetFileName($file)) -or
+            $recordedByName.ContainsKey($file)) {
+            return $false
+        }
+        $recordedByName[$file] = [string]$record.sha256
+    }
+
+    $identityRoot = (Resolve-Path -LiteralPath $IdentityDirectory).Path
+    foreach ($name in $PlannedNames) {
+        if (-not $recordedByName.ContainsKey($name)) { return $false }
+        $path = Join-Path $IdentityDirectory $name
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+        $resolvedPath = (Resolve-Path -LiteralPath $path).Path
+        if (-not $resolvedPath.StartsWith($identityRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+            return $false
+        }
+        if ((Get-FileSha256 -Path $resolvedPath) -ne $recordedByName[$name]) { return $false }
+    }
+
+    return $true
+}
+
+function Get-Arm64ECIdentityEntries {
+    # Exact membership as a path set: every entry below the identity directory, as a
+    # normalized path relative to it. A nested stray, a nested duplicate of a planned
+    # name, a stray directory and a junction grafting an outside tree all stay
+    # visible here, which comparing bare file names cannot do.
+    param(
+        [Parameter(Mandatory = $true)][string]$IdentityDirectory
+    )
+
+    $root = (Resolve-Path -LiteralPath $IdentityDirectory).Path.TrimEnd('\')
+    return @(Get-ChildItem -LiteralPath $root -Force -Recurse |
+        ForEach-Object { $_.FullName.Substring($root.Length + 1).Replace('\', '/').ToLowerInvariant() } |
+        Sort-Object)
+}
+
 function Get-Arm64ECReuseKey {
     # Normalizes a build fingerprint into the recipe that actually determines
     # reuse: everything the compiler/linker actually consumed. `builder` (the
@@ -233,79 +380,24 @@ function Get-Arm64ECReuseKey {
         [string]$Fingerprint
     )
 
-    $parsed = $Fingerprint | ConvertFrom-Json -AsHashtable -Depth 16
-    if ($null -eq $parsed -or -not ($parsed -is [System.Collections.IDictionary])) {
-        throw 'ARM64EC reuse fingerprint is not a JSON object.'
-    }
-
-    $recipeSchema = 1
-    if ($parsed.Contains('recipeSchema')) { $recipeSchema = $parsed['recipeSchema'] }
-    if ($recipeSchema -ne 1) {
-        throw "Unsupported ARM64EC reuse recipe schema: $recipeSchema"
-    }
-
     $requiredFields = @('sources', 'toolsetDirectory', 'toolsetVersion', 'windowsSdkVersion',
         'tools', 'abiSupportArchive', 'abiSupportArchiveSha256', 'abiSupportMembers',
         'artifacts', 'objects', 'modules')
-    foreach ($field in $requiredFields) {
-        if (-not $parsed.Contains($field)) {
-            throw "ARM64EC reuse fingerprint is missing required field: $field"
-        }
-    }
-
     # `builder` (the whole script's own hash) is a known, allowed field but is
     # deliberately excluded from the recipe below (not required, not compared).
-    $allowedTopLevelFields = @($requiredFields) + @('recipeSchema', 'builder')
-    foreach ($key in @($parsed.Keys)) {
-        if ($allowedTopLevelFields -notcontains $key) {
-            throw "ARM64EC reuse fingerprint has unknown field: $key"
-        }
-    }
-
-    $allowedToolFields = @('role', 'path', 'sha256')
-    $allowedObjectFields = @('name', 'compiler', 'arguments')
-    $allowedModuleFields = @('name', 'linker', 'arguments')
-
-    function Assert-KnownRecordFields {
-        param(
-            [Parameter(Mandatory = $true)][System.Collections.IDictionary]$Record,
-            [Parameter(Mandatory = $true)][string[]]$AllowedFields,
-            [Parameter(Mandatory = $true)][string]$RecordKind
-        )
-        foreach ($key in @($Record.Keys)) {
-            if ($AllowedFields -notcontains $key) {
-                throw "ARM64EC reuse fingerprint $RecordKind record has unknown field: $key"
-            }
-        }
-    }
+    $parsed = Get-Arm64ECValidatedFingerprint -Fingerprint $Fingerprint `
+        -RequiredFields $requiredFields -Context 'ARM64EC reuse'
 
     $sources = [ordered]@{}
     foreach ($name in @($parsed['sources'].Keys | Sort-Object)) {
         $sources[$name] = [string]$parsed['sources'][$name]
     }
 
-    $tools = @($parsed['tools'] | ForEach-Object {
-        Assert-KnownRecordFields -Record $_ -AllowedFields $allowedToolFields -RecordKind 'tool'
-        [ordered]@{ role = [string]$_['role']; path = [string]$_['path']; sha256 = [string]$_['sha256'] }
-    } | Sort-Object -Property role)
-
-    $objects = @($parsed['objects'] | ForEach-Object {
-        Assert-KnownRecordFields -Record $_ -AllowedFields $allowedObjectFields -RecordKind 'object'
-        [ordered]@{
-            name = [string]$_['name']
-            compiler = [string]$_['compiler']
-            arguments = @($_['arguments'] | ForEach-Object { [string]$_ })
-        }
-    })
-
-    $modules = @($parsed['modules'] | ForEach-Object {
-        Assert-KnownRecordFields -Record $_ -AllowedFields $allowedModuleFields -RecordKind 'module'
-        [ordered]@{
-            name = [string]$_['name']
-            linker = [string]$_['linker']
-            arguments = @($_['arguments'] | ForEach-Object { [string]$_ })
-        }
-    })
+    $tools = ConvertTo-Arm64ECToolRecords -Records @($parsed['tools']) -Context 'ARM64EC reuse'
+    $objects = ConvertTo-Arm64ECCommandRecords -Records @($parsed['objects']) `
+        -CommandField 'compiler' -RecordKind 'object' -Context 'ARM64EC reuse'
+    $modules = ConvertTo-Arm64ECCommandRecords -Records @($parsed['modules']) `
+        -CommandField 'linker' -RecordKind 'module' -Context 'ARM64EC reuse'
 
     $recipe = [ordered]@{
         recipeSchema = 1
@@ -350,40 +442,8 @@ function Test-Arm64ECReusableBuild {
         }
 
         $planned = ($Fingerprint | ConvertFrom-Json -AsHashtable -Depth 16)['artifacts']
-        $plannedNames = @($planned | ForEach-Object { [string]$_ })
-        if ($plannedNames.Count -eq 0) { return $false }
-        if (($plannedNames | Sort-Object -Unique).Count -ne $plannedNames.Count) { return $false }
-        foreach ($name in $plannedNames) {
-            if ([string]::IsNullOrEmpty($name) -or ($name -ne [System.IO.Path]::GetFileName($name))) {
-                return $false
-            }
-        }
-
-        $recordedArtifacts = @($Existing.artifacts)
-        if ($recordedArtifacts.Count -ne $plannedNames.Count) { return $false }
-        $recordedByName = @{}
-        foreach ($record in $recordedArtifacts) {
-            $file = [string]$record.file
-            if ([string]::IsNullOrEmpty($file) -or ($file -ne [System.IO.Path]::GetFileName($file)) -or
-                $recordedByName.ContainsKey($file)) {
-                return $false
-            }
-            $recordedByName[$file] = [string]$record.sha256
-        }
-
-        $identityRoot = (Resolve-Path -LiteralPath $IdentityDirectory).Path
-        foreach ($name in $plannedNames) {
-            if (-not $recordedByName.ContainsKey($name)) { return $false }
-            $path = Join-Path $IdentityDirectory $name
-            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
-            $resolvedPath = (Resolve-Path -LiteralPath $path).Path
-            if (-not $resolvedPath.StartsWith($identityRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
-                return $false
-            }
-            if ((Get-FileSha256 -Path $resolvedPath) -ne $recordedByName[$name]) { return $false }
-        }
-
-        return $true
+        return (Test-Arm64ECRecordedArtifacts -Existing $Existing `
+            -PlannedNames @($planned | ForEach-Object { [string]$_ }) -IdentityDirectory $IdentityDirectory)
     } catch {
         return $false
     }
@@ -570,17 +630,33 @@ function Get-Arm64ECModuleFacts {
     $imports = @()
     $importNames = [ordered]@{}
     $current = $null
+    $inImports = $false
     foreach ($line in @(& $Dumpbin /nologo /headers /imports $ModulePath 2>&1)) {
         if (-not $machine -and $line -match '^\s*([0-9A-Fa-f]{4}) machine ') {
             $machine = [Convert]::ToInt32($Matches[1], 16)
         }
-        if ($line -match '^\s{4}(?<name>[A-Za-z0-9_.\-]+\.dll)\s*$') {
+        # The import table is read inside its own reported section, so a name is
+        # taken exactly as the image spells it instead of being filtered to the
+        # shapes that happen to be undecorated, and the trailing section summary
+        # can never be mistaken for imported names.
+        if ($line -match '^\s*Section contains the following imports:\s*$') {
+            $inImports = $true
+            $current = $null
+            continue
+        }
+        if ($inImports -and $line -match '^\s*Summary\s*$') {
+            $inImports = $false
+            $current = $null
+            continue
+        }
+        if (-not $inImports) { continue }
+        if ($line -match '^\s{4}(?<name>\S+\.dll)\s*$') {
             $current = $Matches['name'].ToLowerInvariant()
             $imports += $current
             if (-not $importNames.Contains($current)) { $importNames[$current] = @() }
             continue
         }
-        if ($current -and $line -match '^\s+[0-9A-Fa-f]{1,8}\s+(?<symbol>[A-Za-z_][A-Za-z0-9_@?$]*)\s*$') {
+        if ($current -and $line -match '^\s+[0-9A-Fa-f]{1,8}\s+(?<symbol>\S+)\s*$') {
             $importNames[$current] += $Matches['symbol']
         }
     }
@@ -596,6 +672,29 @@ function Get-Arm64ECModuleFacts {
         Imports = @($imports | Sort-Object -Unique)
         ImportNames = $importNames
     }
+}
+
+function Get-Arm64ECImportSignature {
+    # One comparable text for a module's whole import identity, so a record written
+    # by an earlier fact extractor cannot pass as a description of the built image.
+    param(
+        [AllowNull()][object]$Imports,
+
+        [AllowNull()][object]$ImportNames
+    )
+
+    $names = @{}
+    if ($ImportNames -is [System.Collections.IDictionary]) {
+        foreach ($key in @($ImportNames.Keys)) { $names[[string]$key] = @($ImportNames[$key]) }
+    } elseif ($null -ne $ImportNames) {
+        foreach ($property in $ImportNames.PSObject.Properties) { $names[[string]$property.Name] = @($property.Value) }
+    }
+
+    $parts = @('imports=' + ((@($Imports | ForEach-Object { [string]$_ }) | Sort-Object) -join ','))
+    foreach ($key in @($names.Keys | Sort-Object)) {
+        $parts += "$key=" + ((@($names[$key] | ForEach-Object { [string]$_ }) | Sort-Object) -join ',')
+    }
+    return ($parts -join ';')
 }
 
 function Get-Arm64ECSymbolIsa {
@@ -643,6 +742,473 @@ function Resolve-Arm64ECRequiredRoleSymbol {
     }
 }
 
+function Get-Arm64ECRuntimeReuseKey {
+    # The runtime recipe that actually determines reuse: the real sources, tools,
+    # compiler include search list, linker library search list and exact argument
+    # vectors. `builder` is excluded for the same reason as the foundation key.
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Fingerprint
+    )
+
+    $requiredFields = @('id', 'sample', 'runtimeLibrary', 'optimization', 'cpuModel',
+        'entryArchitecture', 'sources', 'toolsetDirectory', 'toolsetVersion', 'windowsSdkVersion',
+        'tools', 'includeDirectories', 'libraryDirectories', 'artifacts', 'objects', 'modules')
+    $parsed = Get-Arm64ECValidatedFingerprint -Fingerprint $Fingerprint `
+        -RequiredFields $requiredFields -Context 'ARM64EC runtime reuse'
+
+    $sources = [ordered]@{}
+    foreach ($name in @($parsed['sources'].Keys | Sort-Object)) {
+        $sources[$name] = [string]$parsed['sources'][$name]
+    }
+
+    $recipe = [ordered]@{
+        recipeSchema = 1
+        id = [string]$parsed['id']
+        sample = [string]$parsed['sample']
+        runtimeLibrary = [string]$parsed['runtimeLibrary']
+        optimization = [string]$parsed['optimization']
+        cpuModel = [string]$parsed['cpuModel']
+        entryArchitecture = [string]$parsed['entryArchitecture']
+        sources = $sources
+        toolsetDirectory = [string]$parsed['toolsetDirectory']
+        toolsetVersion = [string]$parsed['toolsetVersion']
+        windowsSdkVersion = [string]$parsed['windowsSdkVersion']
+        tools = (ConvertTo-Arm64ECToolRecords -Records @($parsed['tools']) -Context 'ARM64EC runtime reuse')
+        includeDirectories = @($parsed['includeDirectories'] | ForEach-Object { [string]$_ })
+        libraryDirectories = @($parsed['libraryDirectories'] | ForEach-Object { [string]$_ })
+        artifacts = @($parsed['artifacts'] | ForEach-Object { [string]$_ } | Sort-Object)
+        objects = (ConvertTo-Arm64ECCommandRecords -Records @($parsed['objects']) `
+            -CommandField 'compiler' -RecordKind 'object' -Context 'ARM64EC runtime reuse')
+        modules = (ConvertTo-Arm64ECCommandRecords -Records @($parsed['modules']) `
+            -CommandField 'linker' -RecordKind 'module' -Context 'ARM64EC runtime reuse')
+    }
+
+    return ($recipe | ConvertTo-Json -Depth 16 -Compress)
+}
+
+function Test-Arm64ECRuntimeReusableBuild {
+    # Fails closed like the foundation oracle, and additionally refuses a runtime
+    # identity whose generated-metadata version, directory file set, recorded
+    # library inputs or recorded module import identity no longer match what was
+    # validated when it was produced.
+    param(
+        [object]$Existing,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Fingerprint,
+
+        [Parameter(Mandatory = $true)]
+        [string]$IdentityDirectory,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Dumpbin
+    )
+
+    try {
+        if (-not $Existing) { return $false }
+        if ([int]$Existing.schema -ne 1) { return $false }
+        $existingFingerprint = $Existing.fingerprint
+        if (-not $existingFingerprint) { return $false }
+
+        if ((Get-Arm64ECRuntimeReuseKey -Fingerprint $existingFingerprint) -cne
+            (Get-Arm64ECRuntimeReuseKey -Fingerprint $Fingerprint)) {
+            return $false
+        }
+
+        $planned = ($Fingerprint | ConvertFrom-Json -AsHashtable -Depth 16)['artifacts']
+        $plannedNames = @($planned | ForEach-Object { [string]$_ })
+        if (-not (Test-Arm64ECRecordedArtifacts -Existing $Existing -PlannedNames $plannedNames `
+            -IdentityDirectory $IdentityDirectory)) {
+            return $false
+        }
+
+        $expectedFiles = @(@($plannedNames) + @('build.json') |
+            ForEach-Object { $_.ToLowerInvariant() } | Sort-Object)
+        $presentFiles = @(Get-Arm64ECIdentityEntries -IdentityDirectory $IdentityDirectory)
+        if (($expectedFiles -join '|') -cne ($presentFiles -join '|')) { return $false }
+
+        $recordedLibraries = @($Existing.toolchain.libraries)
+        if ($recordedLibraries.Count -eq 0) { return $false }
+        foreach ($library in $recordedLibraries) {
+            $libraryPath = [string]$library.path
+            if (-not (Test-Path -LiteralPath $libraryPath -PathType Leaf)) { return $false }
+            if ((Get-FileSha256 -Path $libraryPath) -ne [string]$library.sha256) { return $false }
+        }
+
+        $recordedModule = @($Existing.modules)[0]
+        $modulePath = Join-Path $IdentityDirectory ([string]$recordedModule.file)
+        if (-not (Test-Path -LiteralPath $modulePath -PathType Leaf)) { return $false }
+        $facts = Get-Arm64ECModuleFacts -Dumpbin $Dumpbin -ModulePath $modulePath
+        if ([int]$recordedModule.rawMachine -ne [int]$facts.Machine) { return $false }
+        if ((Get-Arm64ECImportSignature -Imports $recordedModule.imports -ImportNames $recordedModule.importNames) -cne
+            (Get-Arm64ECImportSignature -Imports $facts.Imports -ImportNames $facts.ImportNames)) {
+            return $false
+        }
+
+        return $true
+    } catch {
+        return $false
+    }
+}
+
+function Invoke-Arm64ECCapturedTool {
+    # Starts a toolchain process with an exact argument vector and drains both
+    # redirected streams concurrently under a finite wall bound, so a /VERBOSE:LIB
+    # stream is actually captured instead of being lost to shell quoting, an
+    # unread pipe, a tool that never exits, or a tool that never stops writing.
+    #
+    # Bounds are real, not advisory. The default 60000 ms applies per tool
+    # invocation; the runtime branch issues two (compile, link) per identity for
+    # six identities, so even an all-bounds-hit build stays under the 900 s test
+    # bound. The capture limit is enforced while streaming, so an unbounded writer
+    # is stopped after at most one further 16384-character block instead of being
+    # materialised in full first. Exceeding either bound kills the whole process
+    # tree and fails the build; nothing is silently truncated.
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+
+        [Parameter(Mandatory = $true)][AllowEmptyCollection()][string[]]$Arguments,
+
+        [Parameter(Mandatory = $true)][string]$WorkingDirectory,
+
+        [ValidateRange(1, 900000)][int]$TimeoutMilliseconds = 60000,
+
+        [ValidateRange(4096, 67108864)][int]$MaximumCharacters = 4194304
+    )
+
+    $blockSize = 16384
+    $startInfo = [System.Diagnostics.ProcessStartInfo]::new()
+    $startInfo.FileName = $FilePath
+    foreach ($argument in $Arguments) { [void]$startInfo.ArgumentList.Add($argument) }
+    $startInfo.WorkingDirectory = $WorkingDirectory
+    $startInfo.UseShellExecute = $false
+    $startInfo.CreateNoWindow = $true
+    $startInfo.RedirectStandardInput = $true
+    $startInfo.RedirectStandardOutput = $true
+    $startInfo.RedirectStandardError = $true
+
+    $process = [System.Diagnostics.Process]::new()
+    $process.StartInfo = $startInfo
+    $deadline = [datetime]::UtcNow.AddMilliseconds($TimeoutMilliseconds)
+    try {
+        if (-not $process.Start()) {
+            throw "Unable to start $FilePath"
+        }
+        # A toolchain run is never interactive: hand it immediate end of input so it
+        # cannot consume the wall bound waiting on an inherited console read.
+        $process.StandardInput.Close()
+
+        $outputBuilder = [System.Text.StringBuilder]::new()
+        $errorBuilder = [System.Text.StringBuilder]::new()
+        $outputBuffer = [char[]]::new($blockSize)
+        $errorBuffer = [char[]]::new($blockSize)
+        $outputRead = $process.StandardOutput.ReadAsync($outputBuffer, 0, $blockSize)
+        $errorRead = $process.StandardError.ReadAsync($errorBuffer, 0, $blockSize)
+        $outputOpen = $true
+        $errorOpen = $true
+
+        while ($outputOpen -or $errorOpen) {
+            $remaining = [int][math]::Ceiling(($deadline - [datetime]::UtcNow).TotalMilliseconds)
+            if ($remaining -le 0) {
+                throw "$FilePath did not finish within $TimeoutMilliseconds ms; its process tree was terminated."
+            }
+            $pending = [System.Collections.Generic.List[System.Threading.Tasks.Task]]::new()
+            if ($outputOpen) { $pending.Add($outputRead) }
+            if ($errorOpen) { $pending.Add($errorRead) }
+            if ([System.Threading.Tasks.Task]::WaitAny($pending.ToArray(), $remaining) -lt 0) {
+                throw "$FilePath did not finish within $TimeoutMilliseconds ms; its process tree was terminated."
+            }
+            if ($outputOpen -and $outputRead.IsCompleted) {
+                $count = $outputRead.GetAwaiter().GetResult()
+                if ($count -le 0) {
+                    $outputOpen = $false
+                } else {
+                    [void]$outputBuilder.Append($outputBuffer, 0, $count)
+                    $outputRead = $process.StandardOutput.ReadAsync($outputBuffer, 0, $blockSize)
+                }
+            }
+            if ($errorOpen -and $errorRead.IsCompleted) {
+                $count = $errorRead.GetAwaiter().GetResult()
+                if ($count -le 0) {
+                    $errorOpen = $false
+                } else {
+                    [void]$errorBuilder.Append($errorBuffer, 0, $count)
+                    $errorRead = $process.StandardError.ReadAsync($errorBuffer, 0, $blockSize)
+                }
+            }
+            if (($outputBuilder.Length + $errorBuilder.Length) -gt $MaximumCharacters) {
+                throw "$FilePath produced more than $MaximumCharacters characters of captured output; its process tree was terminated."
+            }
+        }
+
+        $remaining = [int][math]::Ceiling(($deadline - [datetime]::UtcNow).TotalMilliseconds)
+        if ($remaining -le 0 -or -not $process.WaitForExit($remaining)) {
+            throw "$FilePath closed its streams but did not exit within $TimeoutMilliseconds ms; its process tree was terminated."
+        }
+
+        return [pscustomobject]@{
+            FilePath = $FilePath
+            Arguments = @($Arguments)
+            ExitCode = $process.ExitCode
+            StandardOutput = $outputBuilder.ToString()
+            StandardError = $errorBuilder.ToString()
+            TimeoutMilliseconds = $TimeoutMilliseconds
+            MaximumCharacters = $MaximumCharacters
+        }
+    } finally {
+        # Every exit path leaves no live descendant behind, including the bound
+        # failures above and any unexpected error while draining.
+        try {
+            if (-not $process.HasExited) {
+                $process.Kill($true)
+                [void]$process.WaitForExit(15000)
+            }
+        } catch {
+        }
+        $process.Dispose()
+    }
+}
+
+function ConvertTo-Arm64ECBoundedLogLines {
+    # Keeps the actual captured stream in the record and refuses an unexpectedly
+    # large one, instead of silently truncating recorded provenance.
+    param(
+        [string]$Text,
+
+        [Parameter(Mandatory = $true)][string]$Label,
+
+        [int]$MaximumLines = 4000
+    )
+
+    if ([string]::IsNullOrEmpty($Text)) { return @() }
+    $lines = @((($Text -replace "`r`n", "`n").TrimEnd("`n")) -split "`n")
+    if ($lines.Count -gt $MaximumLines) {
+        throw "${Label}: captured $($lines.Count) lines, more than the recorded maximum of $MaximumLines"
+    }
+    return $lines
+}
+
+function Get-Arm64ECRuntimeSearchedLibraries {
+    # Actual, ordered library provenance taken from the linker's own /VERBOSE:LIB
+    # stream. There is no expected-list fallback: an absent section, an unparsable
+    # entry, or a named library that is not on disk fails the build.
+    param(
+        [Parameter(Mandatory = $true)][AllowEmptyString()][string]$LinkOutput,
+
+        [Parameter(Mandatory = $true)][string]$ModuleName
+    )
+
+    $lines = @($LinkOutput -split "`r`n|`n|`r")
+    if (-not @($lines | Where-Object { $_ -match '^\s*Searching libraries\s*$' })) {
+        throw "${ModuleName}: the linker produced no /VERBOSE:LIB 'Searching libraries' section"
+    }
+
+    $paths = @()
+    $seen = @{}
+    foreach ($line in $lines) {
+        if ($line -notmatch '^\s+Searching (?<path>\S.*\.lib):\s*$') { continue }
+        $candidate = $Matches['path']
+        if (-not (Test-Path -LiteralPath $candidate -PathType Leaf)) {
+            throw "${ModuleName}: /VERBOSE:LIB named a library that is not on disk: $candidate"
+        }
+        $path = Get-NormalizedPath -Path $candidate
+        $key = $path.ToLowerInvariant()
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        $paths += $path
+    }
+
+    if ($paths.Count -eq 0) {
+        throw "${ModuleName}: /VERBOSE:LIB reported no searched libraries"
+    }
+
+    return $paths
+}
+
+function Get-Arm64ECMapOwnerParts {
+    param([Parameter(Mandatory = $true)][string]$MapOwner)
+
+    if ($MapOwner -match '^(?<archive>[^:]+):(?<member>.+)$') {
+        return [pscustomobject]@{ Archive = $Matches['archive'].ToLowerInvariant(); Member = $Matches['member'] }
+    }
+
+    return [pscustomobject]@{ Archive = ''; Member = $MapOwner }
+}
+
+function Get-Arm64ECRuntimeLibraryProvenance {
+    # Binds the observed search order to the members this link map says were
+    # actually selected. An owner the linker never searched is a provenance
+    # error, so the recorded member list can never come from another build.
+    # Linker pseudo-owners are reported, never silently dropped.
+    param(
+        [Parameter(Mandatory = $true)][string[]]$SearchPaths,
+
+        [Parameter(Mandatory = $true)][object[]]$Symbols,
+
+        [Parameter(Mandatory = $true)][string]$ModuleName,
+
+        [Parameter(Mandatory = $true)][string]$ObjectName
+    )
+
+    $knownLinkerOwners = @('<linker-defined>', '<common>', '<absolute>')
+    $archives = @{}
+    foreach ($path in $SearchPaths) {
+        $archives[([System.IO.Path]::GetFileNameWithoutExtension($path)).ToLowerInvariant()] = $path
+    }
+
+    $selected = @{}
+    $linkerOwners = @{}
+    foreach ($symbol in $Symbols) {
+        if ([string]::IsNullOrEmpty($symbol.Object)) { continue }
+        if ($symbol.Object -match '^<.+>$') {
+            if ($knownLinkerOwners -notcontains $symbol.Object) {
+                throw "${ModuleName}: link map symbol $($symbol.Name) has unknown linker owner $($symbol.Object)"
+            }
+            $linkerOwners[$symbol.Object] = $true
+            continue
+        }
+        $parts = Get-Arm64ECMapOwnerParts -MapOwner $symbol.Object
+        if (-not $parts.Archive) {
+            if ($parts.Member -ne $ObjectName) {
+                throw "${ModuleName}: link map symbol $($symbol.Name) has unexpected owner $($symbol.Object)"
+            }
+            continue
+        }
+        if (-not $archives.ContainsKey($parts.Archive)) {
+            throw "${ModuleName}: link map owner $($symbol.Object) was never searched by this link"
+        }
+        if (-not $selected.ContainsKey($parts.Archive)) { $selected[$parts.Archive] = @{} }
+        $selected[$parts.Archive][$parts.Member] = $true
+    }
+
+    $records = @()
+    foreach ($path in $SearchPaths) {
+        $archive = ([System.IO.Path]::GetFileNameWithoutExtension($path)).ToLowerInvariant()
+        $members = @()
+        if ($selected.ContainsKey($archive)) { $members = @($selected[$archive].Keys | Sort-Object) }
+        $records += [ordered]@{
+            name = [System.IO.Path]::GetFileName($path)
+            path = $path
+            sha256 = Get-FileSha256 -Path $path
+            selectedMembers = $members
+        }
+    }
+
+    return [pscustomobject]@{
+        Libraries = $records
+        LinkerOwners = @($linkerOwners.Keys | Sort-Object)
+    }
+}
+
+function Resolve-Arm64ECRuntimeRoleSymbol {
+    # Resolves one required role to exactly one map symbol owned by the exact
+    # archive member or object the recipe names. An absent, foreign or ambiguous
+    # owner fails; the first same-named symbol is never silently taken.
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Symbols,
+
+        [Parameter(Mandatory = $true)][hashtable]$Requirement,
+
+        [Parameter(Mandatory = $true)][string]$ModuleName,
+
+        [Parameter(Mandatory = $true)][object[]]$Ranges
+    )
+
+    $named = @($Symbols | Where-Object { $_.Name -ceq $Requirement.Symbol })
+    if ($named.Count -eq 0) {
+        throw "${ModuleName}: required $($Requirement.Role) symbol $($Requirement.Symbol) is absent from the link map"
+    }
+
+    $owned = @($named | Where-Object { $_.Object -eq $Requirement.Owner })
+    if ($owned.Count -eq 0) {
+        $observed = @($named | ForEach-Object { $_.Object } | Sort-Object -Unique) -join ', '
+        throw "${ModuleName}: required $($Requirement.Role) symbol $($Requirement.Symbol) is owned by $observed, expected $($Requirement.Owner)"
+    }
+    if ($owned.Count -gt 1) {
+        throw "${ModuleName}: required $($Requirement.Role) symbol $($Requirement.Symbol) is ambiguous in $($Requirement.Owner)"
+    }
+
+    $symbol = $owned[0]
+    $isa = Get-Arm64ECSymbolIsa -Ranges $Ranges -Rva $symbol.Rva -Label "$ModuleName!$($symbol.Name)"
+    if ($isa -ne $Requirement.Isa) {
+        throw "${ModuleName}: $($Requirement.Symbol) is $isa code, expected $($Requirement.Isa)"
+    }
+
+    return [ordered]@{
+        module = $ModuleName
+        symbol = $symbol.Name
+        owner = $symbol.Object
+        role = $Requirement.Role
+        kind = $Requirement.Kind
+        rva = $symbol.Rva
+        end = (Get-Arm64ECSymbolExtent -Symbols $Symbols -Symbol $symbol -Ranges $Ranges)
+        isa = $isa
+    }
+}
+
+function Resolve-Arm64ECRuntimeEntryRole {
+    # The compiler's normal startup entry is an x64 fast-forward sequence, so the
+    # entry role records the range the entry address really lives in instead of
+    # asserting the program target's ISA at the first instruction.
+    param(
+        [Parameter(Mandatory = $true)][object[]]$Symbols,
+
+        [Parameter(Mandatory = $true)][int]$EntryPoint,
+
+        [Parameter(Mandatory = $true)][string]$ModuleName,
+
+        [Parameter(Mandatory = $true)][object[]]$Ranges
+    )
+
+    $matched = @($Symbols | Where-Object { $_.Rva -eq $EntryPoint })
+    if ($matched.Count -ne 1) {
+        throw "${ModuleName}: the link map names $($matched.Count) symbols at entry RVA $('{0:x}' -f $EntryPoint), expected exactly one"
+    }
+
+    $symbol = $matched[0]
+    return [ordered]@{
+        module = $ModuleName
+        symbol = $symbol.Name
+        owner = $symbol.Object
+        role = 'entry'
+        kind = 'fast-forward-entry'
+        rva = $EntryPoint
+        end = (Get-Arm64ECSymbolExtent -Symbols $Symbols -Symbol $symbol -Ranges $Ranges)
+        isa = (Get-Arm64ECSymbolIsa -Ranges $Ranges -Rva $EntryPoint -Label "$ModuleName!entry")
+    }
+}
+
+function Get-Arm64ECRuntimeSelectedKind {
+    # Never infers the selected view from the compiler target: a final ARM64EC PE
+    # must carry the x64 machine word, CHPE version 2 metadata and a real arm64ec
+    # range. A native AA64 image is rejected by name.
+    param(
+        [Parameter(Mandatory = $true)][string]$ModuleName,
+
+        [Parameter(Mandatory = $true)][int]$Machine,
+
+        [Parameter(Mandatory = $true)][int]$ChpeVersion,
+
+        [Parameter(Mandatory = $true)][object[]]$Ranges
+    )
+
+    if ($Machine -eq 0xAA64) {
+        throw "${ModuleName}: linked a native ARM64 (AA64) image, not a final ARM64EC image"
+    }
+    if ($Machine -ne 0x8664) {
+        throw "${ModuleName}: ARM64EC runtime module reports machine $('{0:x}' -f $Machine)"
+    }
+    if ($ChpeVersion -lt 2) {
+        throw "${ModuleName}: ARM64EC runtime module has no CHPE version 2 metadata"
+    }
+    if (-not @($Ranges | Where-Object { $_.Isa -eq 'arm64ec' })) {
+        throw "${ModuleName}: ARM64EC runtime module has no arm64ec code range"
+    }
+
+    return 'arm64ec'
+}
+
 # Guard: Cpp mode rejects a single RuntimeLibrary override
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 if ($SampleSet -eq 'Cpp' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
@@ -651,8 +1217,444 @@ if ($SampleSet -eq 'Cpp' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) 
 if ($SampleSet -eq 'Arm64EC' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
     throw 'Arm64EC foundation uses no CRT; RuntimeLibrary applies only to the C sample.'
 }
+if ($SampleSet -eq 'Arm64ECRuntime' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
+    throw 'Arm64ECRuntime builds both MT and MD; RuntimeLibrary applies only to the C sample.'
+}
 if ($VerifyOnly -and $SampleSet -ne 'Arm64EC') {
     throw 'VerifyOnly applies only to the ARM64EC foundation.'
+}
+
+if ($SampleSet -eq 'Arm64ECRuntime') {
+    $runtimeRoot = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'build/guests/arm64ec_windows_runtime')
+    $windowsSourceDirectory = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'Qiling/examples/src/windows')
+    $cppSourceDirectory = Get-NormalizedPath -Path (Join-Path $windowsSourceDirectory 'except')
+    $cppEventHeader = Get-NormalizedPath -Path (Join-Path $cppSourceDirectory 'CppTestEvents.h')
+    $runtimeSources = @(
+        [pscustomobject]@{ Name = 'c-hello'; IsCpp = $false
+            Source = (Get-NormalizedPath -Path (Join-Path $windowsSourceDirectory 'hello.c')) },
+        [pscustomobject]@{ Name = 'cpp-hello'; IsCpp = $true
+            Source = (Get-NormalizedPath -Path (Join-Path $cppSourceDirectory 'CppHelloWorld.cpp')) },
+        [pscustomobject]@{ Name = 'cpp-types'; IsCpp = $true
+            Source = (Get-NormalizedPath -Path (Join-Path $cppSourceDirectory 'TestCppTypes.cpp')) }
+    )
+    foreach ($runtimeSource in $runtimeSources) { Assert-File -Path $runtimeSource.Source }
+    Assert-File -Path $cppEventHeader
+
+    $runtimeToolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot `
+        -CrtLibraryName 'libcmt.lib' -RequiredLibraries @(
+            'libcmt.lib', 'msvcrt.lib', 'libcpmt.lib', 'msvcprt.lib',
+            'libvcruntime.lib', 'vcruntime.lib', 'oldnames.lib'
+        ) -RequiredTools @(
+            'bin/Hostx64/arm64/cl.exe', 'bin/Hostx64/arm64/link.exe',
+            'bin/Hostx64/x64/lib.exe', 'bin/Hostx64/x64/dumpbin.exe'
+        )
+    $runtimeToolsetDirectory = Get-NormalizedPath -Path $runtimeToolset.Directory
+    $runtimeSdk = Get-ValidatedWindowsSdk -RequestedVersion $WindowsSdkVersion
+    $runtimeToolsetInclude = Get-NormalizedPath -Path (Join-Path $runtimeToolsetDirectory 'include')
+    $runtimeToolsetLib = Get-NormalizedPath -Path (Join-Path $runtimeToolsetDirectory 'lib/arm64')
+    $runtimeUcrtLib = Get-NormalizedPath -Path $runtimeSdk.UcrtLib
+    $runtimeUmLib = Get-NormalizedPath -Path $runtimeSdk.UmLib
+    Assert-Directory -Path $runtimeToolsetInclude
+    Assert-Directory -Path $runtimeToolsetLib
+    Assert-Directory -Path $runtimeUcrtLib
+    Assert-Directory -Path $runtimeUmLib
+
+    # lib.exe is part of the recorded inventory even though these single-module
+    # executables need no generated import library.
+    $runtimeToolPaths = [ordered]@{
+        arm64Compiler = 'bin/Hostx64/arm64/cl.exe'
+        arm64Linker = 'bin/Hostx64/arm64/link.exe'
+        librarian = 'bin/Hostx64/x64/lib.exe'
+        dumpbin = 'bin/Hostx64/x64/dumpbin.exe'
+    }
+    $runtimeTools = [ordered]@{}
+    $runtimeToolRecords = @()
+    foreach ($role in $runtimeToolPaths.Keys) {
+        $toolPath = Get-NormalizedPath -Path (Join-Path $runtimeToolsetDirectory $runtimeToolPaths[$role])
+        Assert-File -Path $toolPath
+        $runtimeTools[$role] = $toolPath
+        $runtimeToolRecords += [ordered]@{ role = $role; path = $toolPath; sha256 = Get-FileSha256 -Path $toolPath }
+    }
+
+    # The ambient INCLUDE/LIB/LIBPATH variables are cleared below, so these two
+    # lists are the compiler's and the linker's complete recorded search order.
+    $runtimeIncludeDirectories = @(
+        $windowsSourceDirectory,
+        $cppSourceDirectory,
+        $runtimeToolsetInclude,
+        (Get-NormalizedPath -Path $runtimeSdk.UcrtInclude),
+        (Get-NormalizedPath -Path $runtimeSdk.SharedInclude),
+        (Get-NormalizedPath -Path $runtimeSdk.UmInclude)
+    )
+    $runtimeIncludeArguments = @($runtimeIncludeDirectories | ForEach-Object { "/I$_" })
+    $runtimeLibraryDirectories = @($runtimeToolsetLib, $runtimeUcrtLib, $runtimeUmLib)
+
+    # Required role bodies per identity. The static identities name the archive
+    # member that must own the body, so a similarly named import thunk cannot
+    # satisfy a /MT CRT, C++ or RTTI requirement.
+    $runtimeRoleTable = @{
+        'c-hello' = @{
+            MT = @(
+                @{ Symbol = '#mainCRTStartup'; Role = 'startup'; Owner = 'LIBCMT:exe_main.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#main'; Role = 'main'; Owner = 'sample.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#printf'; Role = 'c-formatted-output'; Owner = 'sample.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#exit'; Role = 'normal-exit'; Owner = 'libucrt:exit.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#malloc'; Role = 'crt-heap'; Owner = 'libucrt:malloc.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#memset'; Role = 'crt-memory'; Owner = 'libvcruntime:memset.obj'; Isa = 'arm64ec'; Kind = 'body' }
+            )
+            MD = @(
+                @{ Symbol = '#mainCRTStartup'; Role = 'startup'; Owner = 'MSVCRT:exe_main.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#main'; Role = 'main'; Owner = 'sample.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#printf'; Role = 'c-formatted-output'; Owner = 'sample.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#exit'; Role = 'normal-exit'; Owner = 'ucrt:api-ms-win-crt-runtime-l1-1-0.dll'; Isa = 'arm64ec'; Kind = 'import-thunk' }
+            )
+        }
+        'cpp-hello' = @{
+            MT = @(
+                @{ Symbol = '#mainCRTStartup'; Role = 'startup'; Owner = 'LIBCMT:exe_main.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#main'; Role = 'main'; Owner = 'sample.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#exit'; Role = 'normal-exit'; Owner = 'libucrt:exit.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#malloc'; Role = 'crt-heap'; Owner = 'libucrt:malloc.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#memset'; Role = 'crt-memory'; Owner = 'libvcruntime:memset.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '??0_Init_cout@std@@$$hQEAA@XZ'; Role = 'cpp-stream-init'; Owner = 'libcpmt:cout.obj'; Isa = 'arm64ec'; Kind = 'body' }
+            )
+            MD = @(
+                @{ Symbol = '#mainCRTStartup'; Role = 'startup'; Owner = 'MSVCRT:exe_main.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#main'; Role = 'main'; Owner = 'sample.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#exit'; Role = 'normal-exit'; Owner = 'ucrt:api-ms-win-crt-runtime-l1-1-0.dll'; Isa = 'arm64ec'; Kind = 'import-thunk' },
+                @{ Symbol = '?uncaught_exception@std@@$$hYA_NXZ'; Role = 'cpp-stream-support'; Owner = 'msvcprt:MSVCP140.dll'; Isa = 'arm64ec'; Kind = 'import-thunk' }
+            )
+        }
+        'cpp-types' = @{
+            MT = @(
+                @{ Symbol = '#mainCRTStartup'; Role = 'startup'; Owner = 'LIBCMT:exe_main.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#main'; Role = 'main'; Owner = 'sample.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#exit'; Role = 'normal-exit'; Owner = 'libucrt:exit.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#malloc'; Role = 'crt-heap'; Owner = 'libucrt:malloc.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#memset'; Role = 'crt-memory'; Owner = 'libvcruntime:memset.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '??0_Init_cout@std@@$$hQEAA@XZ'; Role = 'cpp-stream-init'; Owner = 'libcpmt:cout.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#__RTtypeid'; Role = 'cpp-rtti-typeid'; Owner = 'libvcruntime:rtti.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#__RTDynamicCast'; Role = 'cpp-rtti-dynamic-cast'; Owner = 'libvcruntime:rtti.obj'; Isa = 'arm64ec'; Kind = 'body' }
+            )
+            MD = @(
+                @{ Symbol = '#mainCRTStartup'; Role = 'startup'; Owner = 'MSVCRT:exe_main.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#main'; Role = 'main'; Owner = 'sample.obj'; Isa = 'arm64ec'; Kind = 'body' },
+                @{ Symbol = '#exit'; Role = 'normal-exit'; Owner = 'ucrt:api-ms-win-crt-runtime-l1-1-0.dll'; Isa = 'arm64ec'; Kind = 'import-thunk' },
+                @{ Symbol = '?uncaught_exception@std@@$$hYA_NXZ'; Role = 'cpp-stream-support'; Owner = 'msvcprt:MSVCP140.dll'; Isa = 'arm64ec'; Kind = 'import-thunk' },
+                @{ Symbol = '#__RTDynamicCast'; Role = 'cpp-rtti-dynamic-cast'; Owner = 'vcruntime:VCRUNTIME140.dll'; Isa = 'arm64ec'; Kind = 'import-thunk' }
+            )
+        }
+    }
+    $runtimeCppDataSymbols = @('ql_cpp_event_count', 'ql_cpp_events', 'ql_cpp_failures')
+
+    $runtimeBuilds = @()
+    foreach ($runtimeSource in $runtimeSources) {
+        foreach ($linkage in @('MT', 'MD')) {
+            $inputPaths = @($runtimeSource.Source)
+            if ($runtimeSource.IsCpp) { $inputPaths += $cppEventHeader }
+            $runtimeBuilds += [pscustomobject]@{
+                Id = "$linkage/$($runtimeSource.Name)"
+                Sample = $runtimeSource.Name
+                RuntimeLibrary = $linkage
+                SourceFile = $runtimeSource.Source
+                IsCpp = $runtimeSource.IsCpp
+                Inputs = $inputPaths
+                OutputDirectory = (Get-NormalizedPath -Path (Join-Path $runtimeRoot "$linkage/$($runtimeSource.Name)"))
+            }
+        }
+    }
+
+    $runtimeEnvironmentNames = @('CL', '_CL_', 'LINK', '_LINK_', 'INCLUDE', 'LIB', 'LIBPATH', 'PATH')
+    $runtimePreviousEnvironment = @{}
+    foreach ($name in $runtimeEnvironmentNames) {
+        $runtimePreviousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+    }
+
+    $runtimeSamples = @()
+    try {
+        foreach ($name in @('CL', '_CL_', 'LINK', '_LINK_', 'INCLUDE', 'LIB', 'LIBPATH')) {
+            [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+        }
+        $env:PATH = "$(Split-Path -Parent $runtimeTools['arm64Compiler']);$(Split-Path -Parent $runtimeTools['dumpbin']);$($runtimePreviousEnvironment['PATH'])"
+
+        foreach ($build in $runtimeBuilds) {
+            $identityDirectory = $build.OutputDirectory
+            $manifestFile = Join-Path $identityDirectory 'build.json'
+            $objectFile = Join-Path $identityDirectory 'sample.obj'
+            $compilerPdb = Join-Path $identityDirectory 'sample-compiler.pdb'
+            $executable = Join-Path $identityDirectory 'sample.exe'
+            $mapFile = Join-Path $identityDirectory 'sample.map'
+            $programPdb = Join-Path $identityDirectory 'sample.pdb'
+
+            # Normal CRT startup and normal default-library selection: no /ENTRY,
+            # no /NODEFAULTLIB, no /GS- and no custom load-config object.
+            $compilerArguments = @('/nologo', '/W4', "/$($build.RuntimeLibrary)", '/GL-', '/Zi',
+                '/arm64EC', '/arch:armv8.0', '/Od', '/Ob0')
+            if ($build.IsCpp) {
+                $compilerArguments += @('/TP', '/EHsc', '/GR', '/DQL_CPP_ACCEPTANCE=1')
+            } else {
+                $compilerArguments += '/TC'
+            }
+            $compilerArguments += $runtimeIncludeArguments
+            $compilerArguments += @("/Fo$objectFile", "/Fd$compilerPdb", '/c', $build.SourceFile)
+
+            $moduleArguments = @('/nologo', '/MACHINE:ARM64EC', '/SUBSYSTEM:CONSOLE', '/INCREMENTAL:NO',
+                '/DEBUG:FULL', '/OPT:NOICF', '/VERBOSE:LIB',
+                "/MAP:$mapFile", "/PDB:$programPdb", "/OUT:$executable")
+            $moduleArguments += $objectFile
+            foreach ($directory in $runtimeLibraryDirectories) { $moduleArguments += "/LIBPATH:$directory" }
+
+            $plannedArtifacts = @('sample.obj', 'sample-compiler.pdb', 'sample.exe', 'sample.map', 'sample.pdb')
+            $sourceHashes = [ordered]@{}
+            foreach ($inputPath in $build.Inputs) {
+                $sourceHashes[[System.IO.Path]::GetFileName($inputPath)] = Get-FileSha256 -Path $inputPath
+            }
+            $fingerprint = [ordered]@{
+                recipeSchema = 1
+                builder = Get-FileSha256 -Path $PSCommandPath
+                id = $build.Id
+                sample = $build.Sample
+                runtimeLibrary = $build.RuntimeLibrary
+                optimization = 'Od'
+                cpuModel = 'ARM64_A72'
+                entryArchitecture = 'arm64ec'
+                sources = $sourceHashes
+                toolsetDirectory = $runtimeToolsetDirectory
+                toolsetVersion = $runtimeToolset.Version.ToString()
+                windowsSdkVersion = $runtimeSdk.Version
+                tools = $runtimeToolRecords
+                includeDirectories = $runtimeIncludeDirectories
+                libraryDirectories = $runtimeLibraryDirectories
+                artifacts = $plannedArtifacts
+                objects = @([ordered]@{
+                    name = 'sample'; compiler = $runtimeTools['arm64Compiler']; arguments = $compilerArguments })
+                modules = @([ordered]@{
+                    name = 'sample.exe'; linker = $runtimeTools['arm64Linker']; arguments = $moduleArguments })
+            }
+            $fingerprintText = $fingerprint | ConvertTo-Json -Depth 12 -Compress
+
+            $existing = $null
+            if (Test-Path -LiteralPath $manifestFile -PathType Leaf) {
+                try {
+                    $existing = Get-Content -LiteralPath $manifestFile -Raw -Encoding utf8 | ConvertFrom-Json
+                } catch {
+                    $existing = $null
+                }
+            }
+            if (Test-Arm64ECRuntimeReusableBuild -Existing $existing `
+                -Fingerprint $fingerprintText -IdentityDirectory $identityDirectory `
+                -Dumpbin $runtimeTools['dumpbin']) {
+                Write-Host "Reusing verified ARM64EC runtime identity $($build.Id)"
+                $runtimeSamples += [pscustomobject]@{ Id = $build.Id }
+                continue
+            }
+
+            if (Test-Path -LiteralPath $identityDirectory -PathType Container) {
+                Remove-Item -LiteralPath $identityDirectory -Recurse -Force
+            }
+            New-Item -ItemType Directory -Path $identityDirectory -Force | Out-Null
+
+            $compileResult = Invoke-Arm64ECCapturedTool -FilePath $runtimeTools['arm64Compiler'] `
+                -Arguments $compilerArguments -WorkingDirectory $identityDirectory
+            if ($compileResult.ExitCode -ne 0) {
+                throw "Compiling the ARM64EC runtime sample '$($build.Id)' failed with exit code $($compileResult.ExitCode).$([Environment]::NewLine)$($compileResult.StandardOutput)$($compileResult.StandardError)"
+            }
+            Assert-File -Path $objectFile
+            Assert-File -Path $compilerPdb
+
+            $linkResult = Invoke-Arm64ECCapturedTool -FilePath $runtimeTools['arm64Linker'] `
+                -Arguments $moduleArguments -WorkingDirectory $identityDirectory
+            if ($linkResult.ExitCode -ne 0) {
+                throw "Linking the ARM64EC runtime sample '$($build.Id)' failed with exit code $($linkResult.ExitCode).$([Environment]::NewLine)$($linkResult.StandardOutput)$($linkResult.StandardError)"
+            }
+            foreach ($path in @($executable, $mapFile, $programPdb)) { Assert-File -Path $path }
+
+            # No generated entry is ignored: anything the toolchain produced whose
+            # path relative to the identity directory the artifact set does not name
+            # fails this identity.
+            $generatedEntries = @(Get-Arm64ECIdentityEntries -IdentityDirectory $identityDirectory)
+            $plannedEntries = @($plannedArtifacts | ForEach-Object { $_.ToLowerInvariant() })
+            $unrecordedFiles = @($generatedEntries | Where-Object { $plannedEntries -notcontains $_ })
+            if ($unrecordedFiles.Count -gt 0) {
+                throw "$($build.Id): the toolchain generated unrecorded output: $($unrecordedFiles -join ', ')"
+            }
+
+            $searchedLibraries = Get-Arm64ECRuntimeSearchedLibraries -LinkOutput $linkResult.StandardOutput `
+                -ModuleName $build.Id
+
+            $facts = Get-Arm64ECModuleFacts -Dumpbin $runtimeTools['dumpbin'] -ModulePath $executable
+            $hybridRanges = Get-Arm64ECHybridRanges -Dumpbin $runtimeTools['dumpbin'] -ModulePath $executable
+            $chpeVersion = Get-Arm64ECHybridMetadataVersion -Dumpbin $runtimeTools['dumpbin'] -ModulePath $executable
+            $header = Get-Arm64ECHeaderFacts -ModulePath $executable
+            $selectedKind = Get-Arm64ECRuntimeSelectedKind -ModuleName $build.Id -Machine $facts.Machine `
+                -ChpeVersion $chpeVersion -Ranges $hybridRanges
+            if ($header.machine -ne $facts.Machine) {
+                throw "$($build.Id): the PE header machine word disagrees with the dumpbin machine"
+            }
+
+            if ($build.RuntimeLibrary -eq 'MT') {
+                foreach ($import in $facts.Imports) {
+                    if ($import -match '^(ucrtbase|vcruntime|msvcp|msvcr|api-ms-win-crt-)') {
+                        throw "$($build.Id): a static runtime identity must not import $import"
+                    }
+                }
+            } elseif (-not @($facts.Imports | Where-Object { $_ -match '^(api-ms-win-crt-|ucrtbase)' })) {
+                throw "$($build.Id): a dynamic runtime identity must import the UCRT"
+            }
+
+            $symbols = Get-Arm64ECMapSymbols -MapPath $mapFile
+            $libraryProvenance = Get-Arm64ECRuntimeLibraryProvenance -SearchPaths $searchedLibraries -Symbols $symbols `
+                -ModuleName $build.Id -ObjectName 'sample.obj'
+
+            $roleRecords = @(Resolve-Arm64ECRuntimeEntryRole -Symbols $symbols -EntryPoint ([int]$header.entryPoint) `
+                -ModuleName 'sample.exe' -Ranges $hybridRanges)
+            foreach ($requirement in @($runtimeRoleTable[$build.Sample][$build.RuntimeLibrary])) {
+                $roleRecords += Resolve-Arm64ECRuntimeRoleSymbol -Symbols $symbols -Requirement $requirement `
+                    -ModuleName 'sample.exe' -Ranges $hybridRanges
+            }
+
+            $dataRvas = [ordered]@{}
+            if ($build.IsCpp) {
+                $moduleData = [ordered]@{}
+                foreach ($dataSymbol in $runtimeCppDataSymbols) {
+                    $matchedData = @($symbols | Where-Object { $_.Name -ceq $dataSymbol -and $_.Object -eq 'sample.obj' })
+                    if ($matchedData.Count -ne 1) {
+                        throw "$($build.Id): expected exactly one sample.obj definition of $dataSymbol, found $($matchedData.Count)"
+                    }
+                    $dataSymbolRecord = $matchedData[0]
+                    foreach ($range in $hybridRanges) {
+                        if ($dataSymbolRecord.Rva -ge $range.Start -and $dataSymbolRecord.Rva -le $range.End) {
+                            throw "$($build.Id): data symbol $dataSymbol lies inside the $($range.Isa) code range"
+                        }
+                    }
+                    $moduleData[$dataSymbol] = $dataSymbolRecord.Rva
+                }
+                $dataRvas['sample.exe'] = $moduleData
+            }
+
+            $artifactRecords = @()
+            foreach ($name in $plannedArtifacts) {
+                $artifactPath = Join-Path $identityDirectory $name
+                Assert-File -Path $artifactPath
+                $artifactRecords += [ordered]@{ file = $name; sha256 = Get-FileSha256 -Path $artifactPath }
+            }
+
+            $manifest = [ordered]@{
+                schema = 1
+                id = $build.Id
+                sample = $build.Sample
+                runtimeLibrary = $build.RuntimeLibrary
+                optimization = 'Od'
+                cpuModel = 'ARM64_A72'
+                entryArchitecture = 'arm64ec'
+                outputDirectory = $identityDirectory
+                inputs = @($build.Inputs | ForEach-Object {
+                    [ordered]@{ path = $_; sha256 = Get-FileSha256 -Path $_ } })
+                toolchain = [ordered]@{
+                    toolsetDirectory = $runtimeToolsetDirectory
+                    toolsetVersion = $runtimeToolset.Version.ToString()
+                    tools = $runtimeToolRecords
+                    windowsSdkRoot = (Get-NormalizedPath -Path $runtimeSdk.Root)
+                    windowsSdkVersion = $runtimeSdk.Version
+                    includeDirectories = $runtimeIncludeDirectories
+                    libraryDirectories = $runtimeLibraryDirectories
+                    librarySearchOrder = $searchedLibraries
+                    libraries = $libraryProvenance.Libraries
+                    linkerOwners = $libraryProvenance.LinkerOwners
+                    compileLog = [ordered]@{
+                        exitCode = $compileResult.ExitCode
+                        standardOutput = (ConvertTo-Arm64ECBoundedLogLines -Text $compileResult.StandardOutput `
+                            -Label "$($build.Id) compiler stdout")
+                        standardError = (ConvertTo-Arm64ECBoundedLogLines -Text $compileResult.StandardError `
+                            -Label "$($build.Id) compiler stderr")
+                    }
+                    linkLog = [ordered]@{
+                        exitCode = $linkResult.ExitCode
+                        standardOutput = (ConvertTo-Arm64ECBoundedLogLines -Text $linkResult.StandardOutput `
+                            -Label "$($build.Id) linker stdout")
+                        standardError = (ConvertTo-Arm64ECBoundedLogLines -Text $linkResult.StandardError `
+                            -Label "$($build.Id) linker stderr")
+                    }
+                }
+                objects = @([ordered]@{
+                    name = 'sample'
+                    source = [System.IO.Path]::GetFileName($build.SourceFile)
+                    target = 'arm64ec'
+                    language = $(if ($build.IsCpp) { 'C++' } else { 'C' })
+                    defines = @(if ($build.IsCpp) { 'QL_CPP_ACCEPTANCE=1' })
+                    compiler = $runtimeTools['arm64Compiler']
+                    arguments = $compilerArguments
+                    file = 'sample.obj'
+                    sha256 = Get-FileSha256 -Path $objectFile
+                    pdb = 'sample-compiler.pdb'
+                    pdbSha256 = Get-FileSha256 -Path $compilerPdb
+                })
+                modules = @([ordered]@{
+                    name = 'sample.exe'
+                    kind = 'exe'
+                    target = 'arm64ec'
+                    file = 'sample.exe'
+                    sha256 = Get-FileSha256 -Path $executable
+                    map = 'sample.map'
+                    mapSha256 = Get-FileSha256 -Path $mapFile
+                    pdb = 'sample.pdb'
+                    pdbSha256 = Get-FileSha256 -Path $programPdb
+                    objects = @('sample')
+                    exports = @()
+                    rawMachine = $facts.Machine
+                    header = $header
+                    selectedKind = $selectedKind
+                    chpeVersion = $chpeVersion
+                    codeRanges = @($hybridRanges | ForEach-Object {
+                        [ordered]@{ isa = $_.Isa; start = $_.Start; end = $_.End } })
+                    imports = $facts.Imports
+                    importNames = $facts.ImportNames
+                    linker = $runtimeTools['arm64Linker']
+                    arguments = $moduleArguments
+                    compilerCommands = @([ordered]@{
+                        object = 'sample'; compiler = $runtimeTools['arm64Compiler']; arguments = $compilerArguments })
+                })
+                artifacts = $artifactRecords
+                roles = $roleRecords
+                data_rvas = $dataRvas
+                outputs = [ordered]@{
+                    executable = $executable
+                    executableSha256 = Get-FileSha256 -Path $executable
+                    map = $mapFile
+                    mapSha256 = Get-FileSha256 -Path $mapFile
+                    object = $objectFile
+                    objectSha256 = Get-FileSha256 -Path $objectFile
+                    compilerPdb = $compilerPdb
+                    compilerPdbSha256 = Get-FileSha256 -Path $compilerPdb
+                    programPdb = $programPdb
+                    programPdbSha256 = Get-FileSha256 -Path $programPdb
+                }
+                fingerprint = $fingerprintText
+            }
+            Write-Arm64ECJsonIfChanged -Path $manifestFile -Value $manifest -Depth 16
+            $runtimeSamples += [pscustomobject]@{ Id = $build.Id }
+        }
+    } finally {
+        foreach ($name in $runtimeEnvironmentNames) {
+            [Environment]::SetEnvironmentVariable($name, $runtimePreviousEnvironment[$name], 'Process')
+        }
+    }
+
+    $runtimeIndex = [ordered]@{
+        schema = 1
+        architecture = 'arm64ec'
+        sampleSet = 'arm64ec-runtime'
+        cpuModel = 'ARM64_A72'
+        samples = @($runtimeSamples | ForEach-Object {
+            [ordered]@{
+                id = $_.Id
+                manifest = "$($_.Id)/build.json"
+            }
+        })
+    }
+    New-Item -ItemType Directory -Path $runtimeRoot -Force | Out-Null
+    Write-Arm64ECJsonIfChanged -Path (Join-Path $runtimeRoot 'samples.json') -Value $runtimeIndex -Depth 6
+    exit 0
 }
 
 if ($SampleSet -eq 'Arm64EC') {
