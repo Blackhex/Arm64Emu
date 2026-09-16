@@ -51,6 +51,18 @@ Task 12 before source integration, followed by a documentation-scoped Task 13
 review; do not repeat the broad review after Task 13. The plan-scoped SDD
 ledger is the authoritative execution-progress record.
 
+Recovery amendment, explicitly approved on 2026-09-16: an intermediate Task 1
+reuse-validation defect unintentionally rebuilt the canonical foundation
+artifacts. The user authorized one verified replacement foundation baseline,
+after fixing test isolation, preserving rollback copies, and rerunning the
+complete original foundation gates on both backends. This is not a general
+waiver of immutable-input protection. Preserve the old evidence with its old
+hashes, keep native/vendor/hive inputs unchanged, and label replacement-input
+evidence separately. Task 2 remains blocked until recovery and Task 1 review
+are complete. The user also authorized controller relay of delegate-authored
+patches through `apply_patch` when a worker lacks that tool; source authorship,
+focused validation, and independent review remain delegated/required.
+
 Planning baseline:
 
 | Repository | Revision |
@@ -271,6 +283,17 @@ before starting Task 1.
 
 ## Task 1: Preserve Foundation Build Reuse
 
+Status: complete on 2026-09-16 after independent source and recovery-evidence
+reviews. The immutable-input incident and explicitly approved replacement
+baseline remain documented in the recovery amendment above. Final foundation
+recovery verified341tests and exactly9 original records on each backend,
+both real high-half mutation controls, and unchanged3332protected plus67x64
+recovery-baseline inputs. Evidence is retained under
+`build/windows-arm64ec-runtime-acceptance/20260916T1244550278118Z-foundation-recovery`.
+Canonical verification now uses the real builder's read-only `-VerifyOnly`
+path, not an ordinary build invocation. The live Qiling gitlink remains
+unpublished in the parent until Task12. This is not Stage2 runtime completion.
+
 **Files:**
 - Modify: `.vscode/build-windows-arm64.ps1` at the foundation fingerprint/reuse and `samples.json` publication blocks.
 - Test: `Qiling/tests/test_windows_arm64ec_integration.py`, `HybridBuildTests`.
@@ -286,7 +309,7 @@ tools, linked libraries, declared metadata recipe version, or artifact contents
 must invalidate reuse. Unknown/malformed input fails closed. No timestamp-only
 acceptance and no unconditional acceptance of old manifests.
 
-- [ ] **Step 1: Add a behavioral regression using only temporary build outputs.**
+- [x] **Step 1: Add a behavioral regression using only temporary build outputs.**
 
 Add this method to `HybridBuildTests`; its existing `stage_builder` supplies
 the current script and foundation sources. Build once in the temporary root,
@@ -325,7 +348,7 @@ def test_foundation_reuse_survives_unrelated_builder_change(self):
         self.assertEqual(snapshot(), before)
 ```
 
-- [ ] **Step 2: Run the regression and retain the intended failure.**
+- [x] **Step 2: Run the regression and retain the intended failure.**
 
 ```powershell
 Invoke-Stage2Tests Release @('test_windows_arm64ec_integration.HybridBuildTests.test_foundation_reuse_survives_unrelated_builder_change')
@@ -336,7 +359,7 @@ not an absent compiler/source. Do not run a red rebuild against canonical
 Stage 1 outputs. Record all original native/foundation output hashes before
 any subsequent canonical build selection.
 
-- [ ] **Step 3: Make recipe comparison explicit and preserve unchanged JSON.**
+- [x] **Step 3: Make recipe comparison explicit and preserve unchanged JSON.**
 
 `Get-Arm64ECReuseKey` parses the JSON using `ConvertFrom-Json -AsHashtable`.
 Validate its exact known fields, treating absent `recipeSchema` as version 1
@@ -379,7 +402,7 @@ digest, ABI archive digest, recipe version, missing/extra/duplicate artifact,
 traversal path, and changed bytes. Each returns false; builder-only change
 returns true and leaves the old manifest bytes/time untouched.
 
-- [ ] **Step 4: Recheck reuse and the strict existing build-record contract.**
+- [x] **Step 4: Recheck reuse and the strict existing build-record contract.**
 
 ```powershell
 Invoke-Stage2Tests Release @('test_windows_arm64ec_integration.HybridBuildTests', 'test_windows_arm64ec_integration.HybridBuildRecordTests')
@@ -391,7 +414,7 @@ passes. Require original canonical source/fixture hashes unchanged afterward,
 including the index. There must be no new skip; a missing required foundation
 fixture is a prerequisite failure, not a successful task.
 
-- [ ] **Step 5: Commit the reviewed build-reuse change in its two owners.**
+- [x] **Step 5: Commit the reviewed build-reuse change in its two owners.**
 
 ```powershell
 git -C C:/Projekty/Arm64Emu/Qiling add -- tests/test_windows_arm64ec_integration.py
