@@ -8,6 +8,15 @@
 
 **Tech Stack:** Existing Python 3.13/unittest/pefile, PowerShell 7, MSVC 14.44.35207, Windows SDK 10.0.26100.0, Qiling selected-image parser and local Release/Debug Unicorn bindings.
 
+## Status (2026-09-20)
+
+- Complete and reviewed: Task 1 Qiling `549c8c50`, Task 2 Qiling `dc639bc7`, Task 3 Qiling `523cd305a1c8dc0c82fb8cfc0a214cf914bc7f2a`; wrapper parent commit `a9c22a50`.
+- Final checkpoint coverage is compile-only: 41 characterization-module tests plus 2 existing policy-off controls, for 43 tests per backend. Actual results were Release `60.550s` and Debug `60.464s`, with actual exit `0` and no skips.
+- The retained compile-only run is `build/windows-arm64ec-exception-characterization/20260920T0927203231976Z-md-od`; `characterization.json` SHA-256 is `c630e8eb8df9b2de3a0e6f21932d2d434b7868436c677022e759bbd0bba0eac9`.
+- Before/after fences verified 10516 canonical/source fingerprints around the final gates and 43 existing outputs through publication. These are measured fences, not continuous read-sharing locks.
+- No runtime guest execution, profile enablement, Stage 3 completion or full mixed-exception parity is claimed. Required unwind roles were cross-checked; helper slots and additional unwind entries remain observations. The public record retains the log-origin hash limitation.
+- Final broad checkpoint review found no findings. The next native-unwind implementation slice follows the approved architecture automatically; the full 12 identities / 72 runtime executions remain mandatory.
+
 ## Global Constraints
 
 - The [approved Stage 3 specification](../specs/2026-09-20-windows-arm64ec-mixed-exceptions-design.md) governs the work.
@@ -113,7 +122,7 @@ the resulting PE modules. Existing installed dependencies suffice.
 **Produces:** `decode_context_facts` and `read_context_facts`, with unit coverage
 in `Arm64ECExceptionContextFactsTests`. No compiler invocation yet.
 
-- [ ] **Step 1: Add decoder contract tests before implementation.** Use a
+- [x] **Step 1: Add decoder contract tests before implementation.** Use a
   packed literal record and corrupt one field at a time. The tests must check
   wrong size, magic, schema, count, unknown presence bits, invalid offsets,
   and contradictory absent-macro/nonzero-value pairs.
@@ -130,23 +139,23 @@ with self.assertRaises(ValueError):
     decode_context_facts(payload[:-1])
 ```
 
-- [ ] **Step 2: Run `Arm64ECExceptionContextFactsTests` and retain RED evidence.**
+- [x] **Step 2: Run `Arm64ECExceptionContextFactsTests` and retain RED evidence.**
   Distinguish initial missing-API errors from subsequent behavioral rejection tests.
-- [ ] **Step 3: Implement strict decoding.** Require bytes-like input of80bytes,
+- [x] **Step 3: Implement strict decoding.** Require bytes-like input of80bytes,
   unpack `<20I`, validate the header, alignment and bounded field extents, and
   return `size`, `alignment`, `offsets`, `flags`, `missing_macros`,
   `compiler_arm64ec` and `sizeof_context`. Do not equate size/range validity
   with support for arbitrary context groups.
-- [ ] **Step 4: Add and test the read-only PE wrapper.** Use the real
+- [x] **Step 4: Add and test the read-only PE wrapper.** Use the real
   `select_image_view(str(path))` API and its `SelectedImage.pe`; locate exactly
   one non-forwarded `ql_ec_context_facts` export, require all80bytes inside one
   initialized readonly non-executable section and a complete `get_data` result.
   Reject a code export, duplicate/forwarded export, truncation and writable data.
   Always close the selected image in `finally`, including decoder failures.
-- [ ] **Step 5: Run the full new class on Release and Debug, then task review.**
+- [x] **Step 5: Run the full new class on Release and Debug, then task review.**
   Use existing PE test helpers where their contracts fit; do not shadow an
   invented selected-view implementation in the tests.
-- [ ] **Step 6: Commit only the new Qiling test module after approval.**
+- [x] **Step 6: Commit only the new Qiling test module after approval.**
 
 ```powershell
 git -C Qiling add -- tests/test_windows_arm64ec_exceptions.py
@@ -166,12 +175,12 @@ new test module with `Arm64ECExceptionProbeBuildTests`.
 Extract their existing function definitions only; include dependencies explicitly.
 Inspect captured tool return fields rather than inventing them.
 
-- [ ] **Step 1: Add wrapper rejection tests.** Unsafe/duplicate run IDs,
+- [x] **Step 1: Add wrapper rejection tests.** Unsafe/duplicate run IDs,
   nonexistent toolchain and unsupported SDK selection must fail before output
   mutation. Use a temporary workspace copy of the wrapper/sources, not canonical
   fixture paths. Assert no guest execution command is present in the emitted
   operation graph; actual tool process statuses remain mandatory.
-- [ ] **Step 2: Add minimal real sources.** A shared `QlExceptionProbePayload`
+- [x] **Step 2: Add minimal real sources.** A shared `QlExceptionProbePayload`
   contains a uint64 cookie. Declare `ql_probe_throw_from_ec` as `dllimport` in
   the x64 driver and `dllexport` under `QL_EXCEPTION_PROBE_DLL` in the EC source.
   The EC file exports the context array and a noinline typed throw. The x64
@@ -189,7 +198,7 @@ void ql_probe_throw_from_ec(unsigned long long cookie) {
   nonzero otherwise. Its executable is never run in this plan. Populate every
   context word with `sizeof`, `alignof`, `offsetof` or the actual macro; compute
   presence bits with preprocessor branches. No fake CHPE/PE header fields in C.
-- [ ] **Step 3: Implement bounded compilation.** Discover/validate the existing
+- [x] **Step 3: Implement bounded compilation.** Discover/validate the existing
   14.44.35207 toolset and10.0.26100.0 SDK, and hash exact executables/libraries.
   Compile C++ with `/nologo /MD /EHsc /GR /Od /Zi /c`, plus `/arm64EC` only on
   the ARM64EC compiler. Link EC DLL first, then x64 EXE through its import
@@ -207,15 +216,15 @@ $result = Invoke-Arm64ECCapturedTool -FilePath $compiler `
   Drain both streams, record actual statuses and fail on nonzero/timeout/output
   overflow. Save/restore CL, _CL_, LINK, _LINK_, INCLUDE, LIB, LIBPATH and PATH.
   Every output directory and build record is created exclusively.
-- [ ] **Step 4: Inspect, do not execute.** Capture `/headers /imports /exports`,
+- [x] **Step 4: Inspect, do not execute.** Capture `/headers /imports /exports`,
   `/loadconfig`, unwind information and link-map object/archive ownership through
   bounded dumpbin invocations. Record source/tool/library/output hashes and exact
   command vectors in build.json. Keep complete logs for independent readback.
-- [ ] **Step 5: Run compile-only build tests, then task review.** Confirm the
+- [x] **Step 5: Run compile-only build tests, then task review.** Confirm the
   x64 EXE imports the EC peer and its own throw function is an EC DLL export,
   not a vcruntime import. Observe the toolchain's actual exception helper names
   instead of prescribing a particular CxxFrameHandler version.
-- [ ] **Step 6: Commit only the reviewed new sources/test module and wrapper
+- [x] **Step 6: Commit only the reviewed new sources/test module and wrapper
   in their owning repositories.** Keep the parent Qiling gitlink deferred until
   this characterization checkpoint is verified as a whole.
 
@@ -226,33 +235,33 @@ $result = Invoke-Arm64ECCapturedTool -FilePath $compiler `
 **Produces:** `read_exception_probe(run_directory)` and a verified schema1
 `characterization.json` in that run directory, with explicit compile-only status.
 
-- [ ] **Step 1: Add negative record tests.** Mutate copied output bytes, hashes,
+- [x] **Step 1: Add negative record tests.** Mutate copied output bytes, hashes,
   machine kind, imported peer name and context export size; require rejection.
   Verify missing logs/owners and path escape are errors. Do not mutate canonical
   outputs or vendor DLLs.
-- [ ] **Step 2: Independently read both PEs.** The x64 EXE must be rawAMD64
+- [x] **Step 2: Independently read both PEs.** The x64 EXE must be rawAMD64
   selected x64. The EC DLL must be rawAMD64 with validated hybrid metadata and
   selected ARM64EC, not ordinary ARM64. Use current parser structures and
   half-open ranges. Data exports have no ISA instruction range. If FFS exists,
   distinguish it from the A64 entry thunk and final throw body. Validate actual
   entry metadata and body ownership; keep map-symbol spans separate from the
   actual runtime-function extents supplied by unwind records.
-- [ ] **Step 3: Verify SDK facts and role evidence.** Check the compiled size/
+- [x] **Step 3: Verify SDK facts and role evidence.** Check the compiled size/
   offsets against the independent values above. Report macro presence/values,
   thunk/helper symbols, selected ISA ranges, unwind entries and linked archive
   owners. State explicitly that compile-time ownership is not proof of runtime
   allocation, copy, destruction or deallocation behavior.
-- [ ] **Step 4: Run the new module on both backends and existing policy-off
+- [x] **Step 4: Run the new module on both backends and existing policy-off
   controls.** Include the current
   `HybridRuntimePolicyTests.test_an_absent_profile_leaves_the_runtime_policy_disabled`
   and `test_unsupported_policy_settings_are_rejected_before_any_resource_exists`
   selectors after confirming their exact names locally. Do not enable exceptions
   or silently broaden these controls to unrelated suites.
-- [ ] **Step 5: Run one real isolated compile/inspection with complete before/
+- [x] **Step 5: Run one real isolated compile/inspection with complete before/
   after canonical source-input fingerprints.** Require source DLL/EXE/hive/build
   path sets, SHA256, sizes and exact modification times unchanged. No canonical
   build/setup dependency is invoked to perform this verification.
-- [ ] **Step 6: Review and commit the characterization checkpoint.** Preserve
+- [x] **Step 6: Review and commit the characterization checkpoint.** Preserve
   all diagnostics, real tool exits and raw facts. Do not label compile-only
   tests as guest execution or mixed exception support.
 
