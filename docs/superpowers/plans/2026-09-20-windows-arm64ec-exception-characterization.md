@@ -10,12 +10,13 @@
 
 ## Status (2026-09-20)
 
-- Complete and reviewed: Task 1 Qiling `549c8c50`, Task 2 Qiling `dc639bc7`, Task 3 Qiling `523cd305a1c8dc0c82fb8cfc0a214cf914bc7f2a`; wrapper parent commit `a9c22a50`.
-- Final checkpoint coverage is compile-only: 41 characterization-module tests plus 2 existing policy-off controls, for 43 tests per backend. Actual results were Release `60.550s` and Debug `60.464s`, with actual exit `0` and no skips.
-- The retained compile-only run is `build/windows-arm64ec-exception-characterization/20260920T0927203231976Z-md-od`; `characterization.json` SHA-256 is `c630e8eb8df9b2de3a0e6f21932d2d434b7868436c677022e759bbd0bba0eac9`.
+- Complete and reviewed: Task 1 Qiling `549c8c50`, Task 2 Qiling `dc639bc7`, Task 3 baseline `523cd305` and entry-prefix correction `92b3265a75e82445cc1011284434737cb5c1532b`; wrapper parent commit `a9c22a50`.
+- Final checkpoint coverage is compile-only: 42 characterization-module tests plus 2 existing policy-off controls, for 44 tests per backend. Actual results were Release `63.790s` and Debug `64.267s`, with actual exit `0` and no skips.
+- The current retained run is `build/windows-arm64ec-exception-characterization/20260920T1117518636274Z-entry-prefix-fixed`; `characterization.json` SHA-256 is `17a1e584a9b197767debae5b439463f3362245c062d57a6eb516025dd375a9b1`. The earlier `20260920T0927203231976Z-md-od` run and its `c630e8eb8df9b2de3a0e6f21932d2d434b7868436c677022e759bbd0bba0eac9` record are preserved but superseded for entry-thunk conclusions.
 - Before/after fences verified 10516 canonical/source fingerprints around the final gates and 43 existing outputs through publication. These are measured fences, not continuous read-sharing locks.
 - No runtime guest execution, profile enablement, Stage 3 completion or full mixed-exception parity is claimed. Required unwind roles were cross-checked; helper slots and additional unwind entries remain observations. The public record retains the log-origin hash limitation.
-- Final broad checkpoint review found no findings. The next native-unwind implementation slice follows the approved architecture automatically; the full 12 identities / 72 runtime executions remain mandatory.
+- After the broad review, an ABI check found that absent optional entry metadata did not imply an absent native thunk. The corrected reader decodes the pre-function relative pointer and cross-checks the entry thunk as a fifth required role. One scoped correction and scoped re-review passed; the broad review was not repeated.
+- The next native-unwind implementation slice follows the approved architecture automatically; the full 12 identities / 72 runtime executions remain mandatory.
 
 ## Global Constraints
 

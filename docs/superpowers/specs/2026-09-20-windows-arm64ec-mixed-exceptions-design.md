@@ -2,9 +2,11 @@
 
 Date: 2026-09-20
 
-Status: The user approved coordinator-assisted native unwinding as the Stage 3
-architecture. This written specification awaits review before implementation
-planning. No Stage 3 exception implementation or acceptance result is claimed.
+Status: The user explicitly approved this written Stage 3 specification and its
+coordinator-assisted native-unwinding architecture before the characterization
+plan. Compile-only exception characterization is complete, but no Stage 3
+runtime exception implementation, guest execution, or acceptance result is
+claimed.
 
 ## Goal And Baseline
 
