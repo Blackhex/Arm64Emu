@@ -2,11 +2,14 @@
 
 Date: 2026-09-16
 
-Status: The user approved runtime-first sequencing, the six-workload matrix,
-the hybrid runtime architecture, the view-aware cache contract, and the
-workflow/verification boundary during brainstorming. This written specification
-awaits user review. No Stage 2 runtime implementation, guest build, or acceptance
-run has been performed. Implementation planning follows written-spec approval.
+Status: Historical approved design. The bounded Stage 2 runtime/type and cache
+implementation is verified and integrated as of 2026-09-20 at parent
+`870b5117c6caeb1359022e6595d373ac1702b917`, Qiling
+`f3ceecec9fe441796fd1cbe3d0290108abd656a3`, and unchanged Unicorn
+`8e9c1125296fa0631e48cbcc76be1a8b5f9fa745`. The design below remains the
+approved baseline. This is not full ARM64/ARM64EC parity. Stage 3 remains
+mandatory: its architecture was approved separately, but its written
+specification is not yet approved and mixed-stack exceptions are unimplemented.
 
 ## Goal and Completion Boundary
 

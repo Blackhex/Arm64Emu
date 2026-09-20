@@ -31,6 +31,11 @@ shared Python environment goes into `.venv/`; neither is tracked by Git.
 | `Build/Windows ARM64 MD sample` | Build the separate `/MD /arch:armv8.0` ARM64 PE sample at `build/guests/arm64_windows_md/hello.exe`, independent of backend configuration. |
 | `Build/Windows ARM64 C++ samples` | Build all eight ARM64 C++ sample variants under `build/guests/arm64_windows_cpp`, covering `/MT` and `/MD` across the four supported workloads. |
 | `Build/Windows ARM64EC samples` | Build the no-CRT Windows ARM64EC/x64 foundation sample set under `build/guests/arm64ec_windows`. |
+| `Build/Windows ARM64EC runtime samples` | Build all six normal C/C++ runtime/type identities under `build/guests/arm64ec_windows_runtime`. |
+| `Setup/Windows ARM64EC runtime rootfs` | Collect the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime`. |
+| `Verify/Windows ARM64EC runtime rootfs` | Verify installed runtime identities and dependency closures without original acquisition directories. |
+| `Run/Windows ARM64EC runtime/Release` / `Run/Windows ARM64EC runtime/Debug` | Choose a runtime identity and run explicit hybrid mode with its dedicated profile; defaults to uncached execution. |
+| `Test/Windows ARM64EC runtime/Release` / `Test/Windows ARM64EC runtime/Debug` | Run the foundation/runtime contracts and uncached/cold/warm matrices using the selected backend. |
 | `Test/Release` / `Test/Debug` | Run Unicorn's native CTest suite, seven Qiling CPU-model checks, and dynamic/static ARM64 Linux ELF tests. Release is the default test. |
 | `Test/Windows ARM64/Release` / `Test/Windows ARM64/Debug` | Run the seven `test_pe.QLWinSingleTestHelperTests`, the focused `test_windows_arm64` module, and the real `/MT` acceptance cases `test_pe.PETest.test_pe_win_arm64_hello_static` and `test_pe.PETest.test_pe_win_arm64_hello_static_cached`. |
 | `Test/Windows ARM64 MD/Release` / `Test/Windows ARM64 MD/Debug` | Run the native dynamic CRT unit, integration, workflow, and cache checks for the `/MD` ARM64 sample against the selected backend. |
@@ -268,20 +273,75 @@ foundation runs and fail before partial work is reported as success. A hybrid
 CLI run must observe guest termination; a default zero OS exit field alone is
 not accepted as success.
 
-Stage 1 of the ARM64EC foundation is verified in this workspace on both local
-Release and Debug backends at parent `a4a9da4c`, Qiling `cab5a06e`, and
-Unicorn `8e9c1125`. It proves the opt-in no-CRT mixed-execution foundation,
-not general ARM64EC runtime parity.
+The explicit ARM64EC hybrid path now has two bounded layers in this workspace:
+the preserved Stage 1 no-CRT foundation and the measured Stage 2 runtime/type
+and cache slice. Stage 2 is integrated at parent `870b5117`, Qiling
+`f3ceecec`, and Unicorn `8e9c1125`. This explicit hybrid-mode claim does not
+change the native ARM64 support boundary or establish full ARM64/ARM64EC parity.
 
-ARM64EC outputs live under `build/guests/arm64ec_windows`; private installed
-runtime files live under `Qiling/examples/rootfs/arm64ec_windows`. Do not commit
-or redistribute Microsoft DLLs or registry hives. This validates the foundation
-fixtures only: CRT startup, hybrid DLL caching, broader `/MT` and `/MD` runtime
-coverage, mixed-stack C++ exceptions, debugger support, and final ARM64/ARM64EC
-feature parity remain dependent on later stages.
+ARM64EC foundation outputs live under `build/guests/arm64ec_windows`; private
+installed foundation files live under `Qiling/examples/rootfs/arm64ec_windows`.
+The normal-runtime sample set is separate: generated samples and manifests live
+under `build/guests/arm64ec_windows_runtime`, and the installed runtime fixture
+lives under `Qiling/examples/rootfs/arm64ec_windows_runtime`. Build and setup
+reuse the existing scripts with the dedicated `-SampleSet Arm64ECRuntime`
+selection; do not commit or redistribute Microsoft DLLs or registry hives.
+
+Exact runtime workflow tasks:
+
+- `Build/Windows ARM64EC runtime samples`
+- `Setup/Windows ARM64EC runtime rootfs`
+- `Verify/Windows ARM64EC runtime rootfs`
+- `Run/Windows ARM64EC runtime/Release`
+- `Run/Windows ARM64EC runtime/Debug`
+- `Test/Windows ARM64EC runtime/Release`
+- `Test/Windows ARM64EC runtime/Debug`
+
+The VS Code picker is `windowsArm64EcRuntimeSample` and accepts exactly these
+six literal IDs:
+
+- `MT/c-hello`
+- `MD/c-hello`
+- `MT/cpp-hello`
+- `MD/cpp-hello`
+- `MT/cpp-types`
+- `MD/cpp-types`
+
+The runtime run tasks always use the explicit hybrid path:
+`--windows-arm64ec` plus the dedicated
+[runtime profile](Qiling/examples/profiles/windows_arm64ec_runtime.ql).
+They default to uncached execution because they do not pass `--libcache`;
+add `--libcache` manually for the bounded cold/warm cache path.
+
+```powershell
+pwsh -NoProfile -File ./.vscode/build-windows-arm64.ps1 -SampleSet Arm64ECRuntime
+```
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path 'Unicorn/bindings/python')
+$env:LIBUNICORN_PATH = (Resolve-Path 'build/Release')
+pwsh -NoProfile -File ./.vscode/setup-windows-arm64-md.ps1 -SampleSet Arm64ECRuntime -VerifyOnly
+```
+
+```powershell
+$env:ARM64EMU_WORKSPACE = (Resolve-Path '.')
+$env:PYTHONPATH = (Resolve-Path 'Unicorn/bindings/python')
+$env:LIBUNICORN_PATH = (Resolve-Path 'build/Release')
+./.venv/Scripts/python.exe Qiling/qltool run `
+  -f build/guests/arm64ec_windows_runtime/MD/cpp-types/sample.exe `
+  --rootfs Qiling/examples/rootfs/arm64ec_windows_runtime `
+  --windows-arm64ec `
+  --profile Qiling/examples/profiles/windows_arm64ec_runtime.ql `
+  --timeout 300000000 `
+  --verbose off
+```
 
 Validated scope in this workspace:
 
+- ARM64EC runtime/type and cache stage verified within the six-workload scope.
+  The verified matrix includes `/MT` and `/MD` C/C++ normal startup and
+  type/lifetime workloads, Release and Debug A72 backends, and
+  uncached/cold/warm execution.
 - ARM64EC Stage 1 covers the three compiler-built no-CRT arrangements:
   `mixed-image`, `ec-exe-x64-dll`, and `x64-exe-ec-dll`. Each backend has the
   expected nine exclusive uncached Cortex-A72 foundation records: three
@@ -293,24 +353,53 @@ Validated scope in this workspace:
   shared TEB and last-error state, native `RtlCompareMemory`, selected Arm64X
   views, required initializers, shared guest state, and observed guest exits.
 - On both Release and Debug backends, the selected ARM64 C++ matrix passes 77 tests per backend plus 24 exclusive cache records per backend, covering `/MT` and `/MD` across Hello World, type/lifetime, and `/EHsc` exception workloads.
+- The six ARM64EC runtime IDs retain separate evidence sets per backend:
+  18 runtime records, 9 mixed-cache records, 9 preserved foundation records,
+  6 direct CLI identities, and 24 native ARM64 C++ compatibility records.
 - Within those selected workloads, native ARM64 C++ output, allocation, RTTI and cross-casts, virtual dispatch, object lifetime, typed and nested catches, cross-function unwinding, rethrow identity, RAII cleanup, and incomplete-constructor cleanup are verified on Cortex-A72.
 - The strict runtime manifest verifies exactly three shared preloads for the shared Windows loader path: `ntdll.dll`, `KernelBase.dll`, and `kernel32.dll`.
 - Native-only ARM64 mode continues to accept the default AA64 view of selected
   Arm64X dependencies. ARM64EC execution is a separate explicit hybrid opt-in,
   not an alternate ABI path for ordinary native ARM64 runs.
+- The retained runtime build uses MSVC toolset `14.44.35207` and Windows SDK
+  `10.0.26100.0`. Its UCRT file is version `10.0.22621.7582`, SHA-256
+  `5e693cedd61141542b3ba319cf24d91d2915ee27ed6b1a0b8e11b5d289359cf9`;
+  `msvcp140.dll` and `vcruntime140.dll` have file version `14.44.35211.0`.
+  These private fixture identities do not imply arbitrary runtime-version support.
+- Hybrid cache entries use bounded JSON and binary `*.arm64ec-cache1` records;
+  the existing native `*.cache2` format is unchanged. Warm loads reconstruct
+  current-process state, rebind command-line and heap values, and rerun required
+  initializers. Source bytes and modification times remain unchanged.
+- Final-source verification retains the 712-method full hybrid baseline plus
+  96 affected cache tests on each backend after the final review fixes. It does
+  not claim a full 714-method rerun on the final revision.
+- VS Code qualification used the actual `Test/Windows ARM64EC runtime/Debug`
+  task. The task-output API was insufficient; the final command, OS exit and
+  actual backend were independently attributed, and the concatenated terminal
+  output was retained. Six real CLI identities passed separately per backend;
+  this does not mean all seven task variants were executed through VS Code.
 - Windows ABI startup, process/thread setup, heap alignment, strict import resolution, guest module paths, metadata lookup, and `ExitProcess` are covered by the focused `test_windows_arm64` module and the helper/acceptance tests above.
+
+The measured Stage 2 acceptance used temporary performance-core affinity only
+for validation subprocesses. Default tasks, runtime policy and host-wide settings
+were unchanged. The Cortex-A72 guest, `300_000_000` microsecond public timeout,
+`10_000_000` assertion-runner instruction count, `30_000_000` microsecond
+initializer limit and `600` second hybrid child bound were not relaxed.
+Unrestricted slower host cores can miss the 30-second initializer deadline;
+this is not a host-independent performance guarantee.
 
 For the current parity assessment and the bounded support matrix, see
 [docs/windows-x64-arm64-support-matrix.md](docs/windows-x64-arm64-support-matrix.md).
 
 Current limits:
 
-- ARM64EC Stage 1 remains no-CRT, uncached, single-threaded, Cortex-A72
-  foundation evidence only. It does not claim normal ARM64EC C or C++ runtime
-  startup, both-linkage `/MT` and `/MD` ARM64EC runtime coverage, hybrid DLL
-  caches, mixed-stack C++ exceptions, a general scheduler, CFG enforcement,
-  persistent snapshots, debugger integration, or arbitrary ARM64EC application
-  compatibility.
+- This is not full ARM64/ARM64EC parity. Mixed-stack standard C++ exceptions,
+  cross-ISA rethrow identity, RAII and incomplete-constructor cleanup during
+  mixed unwinding, and the final combined parity matrix remain Stage 3 work.
+- The preserved foundation tasks remain no-CRT and uncached by default. The
+  separate runtime/type and cache scope covers only the six identities above.
+  It does not add a general scheduler, CFG enforcement, persistent snapshots,
+  debugger integration, or arbitrary ARM64EC application compatibility.
 - Broad CRT compatibility outside the selected C and C++ workloads is unverified.
 - No general STL, threading, software SEH, unhandled-exception parity, full ARM64 unwind-format conformance, driver, GUI, or arbitrary-application compatibility claim is made here.
 - The `HARDWARE` hive stays intentionally empty because it is a runtime-generated hive, not a file present in the installation image.

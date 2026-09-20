@@ -2336,6 +2336,21 @@ is still a separate Task 13 commit.
 
 ## Task 13: Publish the Measured Stage 2 Boundary
 
+Historical note: nested checklists above preserve the original execution
+procedure. The accepted evidence and measured status below are the completion
+authority; their original unchecked boxes do not mean the work was not run.
+
+### Measured Execution Status
+
+- [x] Tasks 1-12: implemented, verified, reviewed and integrated at parent
+    `870b5117c6caeb1359022e6595d373ac1702b917`, Qiling
+    `f3ceecec9fe441796fd1cbe3d0290108abd656a3`, unchanged Unicorn `8e9c1125`.
+- [x] Task 13 Step 1: final evidence and source revisions rechecked.
+- [x] Task 13 Step 2: bounded public runtime/cache scope documented.
+- [x] Task 13 Step 3: local links, command syntax, task identities and runtime
+    pins validated; independent documentation-only review completed. These four
+    documentation files form the separate measured-scope documentation commit.
+
 **Depends on:** verified Task 12 evidence and reviewed source integration.
 
 **Files:**
@@ -2347,7 +2362,7 @@ is still a separate Task 13 commit.
 - Consumes: actual final source revisions, private `summary.json`, exact identity sets, accepted limitations, and the source-integration commit.
 - Produces: measured completion documentation that explicitly keeps Stage 3 pending.
 
-- [ ] **Step 1: Check the evidence before changing public status.**
+- [x] **Step 1: Check the evidence before changing public status.**
 
 Reopen the authoritative final summary and attributable logs. Verify both
 linkages, both backends, runtime 18/mixed-cache 9/foundation 9 records per
@@ -2355,7 +2370,16 @@ backend, native compatibility, six real CLI identities/backend, original-input
 integrity, and the final task-runner qualification. Missing evidence blocks
 completion wording. Record actual test counts/skips, not planning estimates.
 
-- [ ] **Step 2: Document usable commands and the bounded support claim.**
+Measured on 2026-09-20: each backend passed 712 hybrid, 115 static, 50 dynamic,
+77 native C++, 28 x64 (only the two existing wchar skips), 7 bindings, 9 Linux
+and 12 CTest checks. The final review fixes then passed 96 affected cache tests
+per backend, including fresh runtime cold/warm and mixed-cache matrices. This
+does not claim a full 714-method rerun on the final source revision. Separate
+18 runtime, 9 mixed-cache, 9 foundation, 6 CLI and 24 native C++ records per
+backend were checked, retaining the original source snapshots and qualified
+post-review revalidation. Source integration is separate from this docs commit.
+
+- [x] **Step 2: Document usable commands and the bounded support claim.**
 
 Add the seven exact runtime task labels and six-ID picker to README workflow
 documentation, alongside the unchanged foundation/native commands. Show the
@@ -2381,7 +2405,7 @@ tool limitation. Do not claim all task variants ran from structural checks.
 Update spec/plan status with the measured revisions and completed task boxes;
 do not retroactively describe planning-only checks as runtime tests.
 
-- [ ] **Step 3: Validate documentation and commit it separately.**
+- [x] **Step 3: Validate documentation and commit it separately.**
 
 Check local links, task/profile paths, code-block syntax, exact matrix counts,
 ASCII/whitespace, and consistency with the retained evidence. Verify no private

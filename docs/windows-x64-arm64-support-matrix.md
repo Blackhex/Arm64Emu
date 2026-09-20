@@ -1,9 +1,9 @@
 # Windows x64 / ARM64 Feature Parity Assessment
 
-Audited: 2026-09-16.
+Audited: 2026-09-20.
 
-Source revisions: parent `a4a9da4c164409370c8d4cc32c2af77c22239f0f`, Qiling
-`cab5a06e2a0854ea0f1007a8682c240a71681338`, and Unicorn
+Source revisions: parent `870b5117c6caeb1359022e6595d373ac1702b917`, Qiling
+`f3ceecec9fe441796fd1cbe3d0290108abd656a3`, and Unicorn
 `8e9c1125296fa0631e48cbcc76be1a8b5f9fa745` (local 2.1.4 source bindings).
 
 ## Scope and Reading Guide
@@ -62,13 +62,14 @@ exclusive cache matrix. This is bounded workload evidence, not general C++,
 software SEH, unhandled-exception parity, exhaustive unwind-format coverage, or
 full Windows application parity.
 
-Windows ARM64EC Stage 1 is verified as an explicit opt-in mixed-execution
-foundation on Cortex-A72 with both local backends. It runs real compiler-built
-ARM64EC and x64 code in one emulated Windows x64-layout process across the
-three no-CRT arrangements: mixed code in one image, EC EXE to x64 DLL, and x64
-EXE to EC DLL. This is foundation evidence only; ARM64EC CRT startup, ARM64EC
-C/C++ `/MT` and `/MD` runtime parity, hybrid DLL caching, and mixed-stack C++
-exceptions remain mandatory later stages.
+Windows ARM64EC now has measured Stage 2 evidence only in explicit hybrid mode.
+The verified scope is `c-hello`, `cpp-hello` and `cpp-types` under both `/MT`
+and `/MD`, across uncached/cold/warm execution on Cortex-A72 and both local
+backends. The three no-CRT foundation arrangements remain a separate regression
+set. Per backend, evidence retains 18 runtime, 9 mixed-cache, 9 foundation,
+6 real CLI and 24 native ARM64 C++ compatibility records as separate sets.
+The native ARM64 column below is unchanged. Mixed-stack standard C++ exceptions
+and the final combined parity matrix remain Stage 3; this is not full parity.
 
 The x64-only selection contains 28 cases, tested on **both Release and Debug**.
 Each configuration produced **26 passes, zero failures or errors, two skips,
@@ -185,12 +186,51 @@ implementation. **Failing** takes precedence when a tested path has a known erro
 | Hardware enumeration | **Unverified** | **Unverified** | Registry-backed hardware descriptions are readable; general enumeration/API coverage is unverified. | Shared registry reader; no equivalent hardware-enumeration workload verified. | Reading saved descriptions does not implement devices, drivers, or a Windows kernel. |
 | Runtime function-table lookup | **Implemented** | **Partial** | Existing AMD64 12-byte records and lookup paths. | ARM64 8-byte records, packed/full-xdata function lengths, and lookup hooks tested. | Metadata lookup is not exception unwinding. Unsupported ARM64 entries raise when queried. |
 | Exception unwinding / SEH | **Partial** | **Partial** | Unhandled filtered/unfiltered C++ tests, caught C++ exceptions, and software SEH pass. | Standard `/EHsc` typed and nested catches, cross-function unwinding, rethrow identity, RAII destruction, and incomplete-constructor cleanup are verified with both `/MT` and `/MD` in `/Od` and `/O2`, including uncached and cold/warm-cache execution on both backends. Broad CRT exceptions, software SEH, unhandled-exception parity, and broader unwind-format compatibility remain unverified or unsupported. | x64 has broader measured exception coverage; ARM64 verifies the selected standard C++ exception workloads, not full Windows exception compatibility. |
-| ARM64X / ARM64EC | **Partial** | **Partial** | Ordinary x64 mode only; the native x64 column does not cover ARM64EC execution or alternate Arm64X view selection. | Native AA64 default-view loading only; the native ARM64 column does not cover ARM64EC code paths. | ARM64X is a PE/ABI packaging format, not a separate ARM instruction set. Separate explicit hybrid mode: Stage 1 verified a Windows x64-layout two-ISA process across the mixed-image, EC EXE to x64 DLL, and x64 EXE to EC DLL arrangements on Cortex-A72 in uncached Release and Debug runs without CRT. This is not full runtime, cache, exception, or general compatibility evidence. |
+| ARM64X / ARM64EC | **Partial** | **Partial** | Ordinary x64 mode only; the native x64 column does not cover ARM64EC execution or alternate Arm64X view selection. | Native AA64 default-view loading only; the native ARM64 column does not cover ARM64EC code paths. | ARM64X is a PE/ABI packaging format, not a separate ARM instruction set. The separate explicit hybrid mode is measured below; these native columns do not claim ARM64EC execution as a native ARM64 feature. |
 | Windows ARM32 | **Unsupported** | **Unsupported** | Not implied by x86/x64 guest support. | No Windows ARM32 calling-convention/runtime selection. | Unsupported even though Unicorn has A32/T32 CPU backends. |
 | GUI / desktop applications | **Unverified** | **Unverified** | Clipboard and shellcode cases pass; no complete desktop application suite was run. | Shares hook code, but no GUI application milestone was implemented or verified. | Do not equate these API samples with general GUI compatibility. |
 | Drivers / kernel-mode Windows | **Partial** | **Missing** | The `sioctl.sys` driver-object/IOCTL test passes, with logged initialization bailouts. | No supported native ARM64 driver environment. | One emulated driver sample is not a Windows kernel or broad driver compatibility. |
 | .NET / CLR | **Unverified** | **Unsupported** | DLL names and hooks do not establish a complete managed runtime. | Managed dependencies are outside the supported path; `mscoree.dll` is not force-loaded for native C. | General .NET applications are not claimed supported on either side by this audit. |
 | Entire Windows boot / system emulation | **Missing** | **Missing** | Not provided by this Qiling user-program workflow. | Not provided. | No Windows VM, kernel, or hardware-platform emulation parity is claimed. |
+
+### Explicit ARM64EC Hybrid Scope
+
+This table describes only `--windows-arm64ec` with the dedicated runtime profile,
+not ordinary native x64 or ARM64 mode.
+
+| Hybrid feature | Status | Verified boundary |
+| --- | --- | --- |
+| Normal C/C++ startup and types | **Verified** | Six `/MT` and `/MD` runtime identities on A72, Release and Debug; successful required initialization, native body/lifetime evidence and normal exit. |
+| Hybrid DLL cache | **Verified** | Uncached/cold/warm matrix, bounded `*.arm64ec-cache1` records, current-process reconstruction, no warm rewrite and rerun initialization; native `*.cache2` remains unchanged. |
+| Mixed foundation | **Verified** | Mixed-image, EC EXE to x64 DLL and x64 EXE to EC DLL; separate uncached and cache regression records. |
+| Mixed-stack C++ exceptions | **Pending Stage 3** | Both directions, nested callbacks, rethrow identity, RAII and incomplete-constructor cleanup are not implemented by Stage 2. |
+
+The retained runtime build uses MSVC toolset `14.44.35207`, Windows SDK
+`10.0.26100.0`, UCRT file version `10.0.22621.7582` with SHA-256
+`5e693cedd61141542b3ba319cf24d91d2915ee27ed6b1a0b8e11b5d289359cf9`, and
+VC runtime DLL file version `14.44.35211.0`. These are private fixture pins,
+not an arbitrary runtime-version compatibility claim.
+
+Final validation ran 712 hybrid, 115 static, 50 dynamic, 77 native C++, 28 x64,
+7 binding and 9 Linux tests, plus 12 CTest executables per backend. The only
+skips were the two existing `broken wchar implementation` structure tests.
+The final review fixes then passed 96 affected cache tests per backend, with
+fresh 12 runtime cold/warm and 9 mixed-cache records. No full 714-method rerun
+is claimed on the last revision. Tested sources and original inputs retained
+their SHA, size and exact modification times through integration.
+
+The actual `Test/Windows ARM64EC runtime/Debug` VS Code task passed during Task
+11. Its final command, OS exit and backend were independently attributed when
+the output API was insufficient; concatenated terminal output was retained.
+The six real CLI identities passed on both backends. Structural task checks do
+not imply all seven runtime task variants were executed through VS Code.
+
+Validation subprocesses used user-approved temporary performance-core affinity.
+Default tasks, runtime policy and host-wide settings were unchanged, as were
+the A72 guest, 300000000us public timeout, 10000000 assertion-runner instruction
+count, 30000000us initializer limit and 600s hybrid child bound. Slower cores
+under unrestricted scheduling can hit the initializer deadline; no
+host-independent throughput guarantee is made.
 
 ### Gap Priorities
 
@@ -259,7 +299,8 @@ Recorded application evidence includes:
 
 These checks are workload evidence, not exhaustive API or ISA conformance.
 ARM64 broad dynamic-CRT compatibility beyond the verified native C workload,
-ARM64EC runtime parity beyond the no-CRT foundation, full exception unwinding,
+ARM64EC compatibility beyond the six-workload runtime/cache scope, mixed-stack
+standard C++ exceptions, full exception unwinding,
 GUI applications, drivers, and general application compatibility are outside
 the verified workload. Neither architecture provides a booted Windows system
 or general hardware emulation through this user-program path.
