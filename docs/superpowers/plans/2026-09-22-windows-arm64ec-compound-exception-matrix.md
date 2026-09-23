@@ -240,7 +240,7 @@ Task tests use existing unittest conventions and [test-writing practices](../../
 
 **Interfaces:** `load_exception_matrix_builds`; `ExceptionMatrixBuildTests.build_fixture(selectors: dict) -> Path` stages the new sources and required existing helper scripts into a fresh private workspace and invokes the actual new wrapper. One class-owned build serves read-only cases; mutations use further private copies.
 
-- [ ] **Step 1: Add tests before the wrapper/reader.** Assert the missing public reader before I/O, then unsafe/reused-root/unknown-argument refusal and unchanged marker bytes/mtimes. Do not call a canonical builder for RED.
+- [x] **Step 1: Add tests before the wrapper/reader.** Assert the missing public reader before I/O, then unsafe/reused-root/unknown-argument refusal and unchanged marker bytes/mtimes. Do not call a canonical builder for RED.
 
 ```python
 def test_pilot_has_the_compiled_log_and_both_payload_owners(self):
@@ -253,8 +253,8 @@ def test_pilot_has_the_compiled_log_and_both_payload_owners(self):
     self.assertEqual(set(builds[PILOT_ID]['payloads']), {'arm64ec', 'x64'})
 ```
 
-- [ ] **Step 2: Run `ExceptionMatrixBuildTests` on Release; observe missing API/guard behavior, not missing module, SDK or environment.** The new module exists before this invocation: `& $python -m unittest -v test_windows_arm64ec_exception_matrix.ExceptionMatrixBuildTests` from Qiling/tests with the runbook environment.
-- [ ] **Step 3: Implement all ten case bodies and pilot-only build support.** Callback shims/typed catches follow the contracts above; nested/rethrow bodies execute actual bare `throw;`. Constructor failure is a real base/two-member constructor that throws from its body. Reuse captured tool discovery/calls and MD support archive ownership; create no rootfs and execute no guest here.
+- [x] **Step 2: Run `ExceptionMatrixBuildTests` on Release; observe missing API/guard behavior, not missing module, SDK or environment.** The new module exists before this invocation: `& $python -m unittest -v test_windows_arm64ec_exception_matrix.ExceptionMatrixBuildTests` from Qiling/tests with the runbook environment.
+- [x] **Step 3: Implement all ten case bodies and pilot-only build support.** Callback shims/typed catches follow the contracts above; nested/rethrow bodies execute actual bare `throw;`. Constructor failure is a real base/two-member constructor that throws from its body. Reuse captured tool discovery/calls and MD support archive ownership; create no rootfs and execute no guest here.
 
 ```cpp
 matrix::Guard<current_origin> catch_guard(context, 92u, 94u);
@@ -263,8 +263,8 @@ throw;
 ```
 
 Each origin translation unit defines its compile-time `current_origin`. `record_payload` is a new header-local helper that records the live payload address/origin/cookie through the owning writer; `Guard<current_origin>` records the supplied ctor/dtor phases. It does not synthesize later events. All origin payload copy/destructor and boundary functions are noinline; `/O2` remains future expansion, not `/Od` relabeling.
-- [ ] **Step 4: Implement strict independent build validation.** Verify captured tool operation graph, actual exports/imports/map/archive provenance, selected views, log initial bytes, both payload metadata chains, callback pointers/thunks and x64 checkpoint/driver-marker roles. Corrupt each in private copies, including refreshed self-hashes, and require rejection.
-- [ ] **Step 5: Run new build tests and existing lifetime/characterization classes on both backends.** Preserve a fresh pilot build for Task2 with source/helper/tool hashes. Review and commit Qiling fixture/tests separately from the parent wrapper; no runtime-feasibility claim.
+- [x] **Step 4: Implement strict independent build validation.** Verify captured tool operation graph, actual exports/imports/map/archive provenance, selected views, log initial bytes, both payload metadata chains, callback pointers/thunks and x64 checkpoint/driver-marker roles. Corrupt each in private copies, including refreshed self-hashes, and require rejection.
+- [x] **Step 5: Run new build tests and existing lifetime/characterization classes on both backends.** Preserve a fresh pilot build for Task2 with source/helper/tool hashes. Review and commit Qiling fixture/tests separately from the parent wrapper; no runtime-feasibility claim.
 
 ### Task 2: Prove All Ten Pilot Cases Through An Audited Runner
 
