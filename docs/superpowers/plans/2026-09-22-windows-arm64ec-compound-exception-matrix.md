@@ -272,7 +272,7 @@ Each origin translation unit defines its compile-time `current_origin`. `record_
 
 **Interfaces:** `decode_exception_matrix_log`, `assert_exception_matrix_result`, uncached `run_exception_matrix_case`, `_run_exception_matrix_staged`. Pure private `_assert_exception_matrix_case(testcase, case_id, records, *, writers)` validates one literal case before composition. `ExceptionMatrixOracleTests.case_control(case_id)` returns independently literal records/writer facts, not a fake authenticated build.
 
-- [ ] **Step 1: Add pure decoder/relations and real-byte observer rejection tests.** Cases include omitted cleanup, extra rethrow copy, changed catch identity, source==exception, wrong cookie/ISA/module, forbidden395, publication before fields, stale selected bytes, missing per-case native roles, missing driver return, high SIMD corruption and missing audit witness.
+- [x] **Step 1: Add pure decoder/relations and real-byte observer rejection tests.** Cases include omitted cleanup, extra rethrow copy, changed catch identity, source==exception, wrong cookie/ISA/module, forbidden395, publication before fields, stale selected bytes, missing per-case native roles, missing driver return, high SIMD corruption and missing audit witness.
 
 ```python
 def test_rethrow_cannot_change_the_exception_identity(self):
@@ -286,9 +286,9 @@ def test_rethrow_cannot_change_the_exception_identity(self):
         oracle(self, 7, records, writers=writers)
 ```
 
-- [ ] **Step 2: Run `ExceptionMatrixOracleTests` and `ExceptionMatrixRunnerContractTests` for RED, then implement the literal oracle and lifecycle collector.** Decoder checks exact8216 bytes/header/count bounds; full acceptance requires184 records/all10 cases/failures0 and untouched unused records. Bind static and observed facts to independent sources, not each other.
-- [ ] **Step 3: Stage the pilot's actual closure and implement early observers.** Reuse existing collector/staging primitives and source provenance; install observation before loader work and register partial Qiling ownership. Profile explicitly enables runtime/exceptions, declares allowed CRT families without forced loads, and retains limits. Parent records actual validated child exit; failures retain snapshot, final audit and restored affinity without masking the primary exception.
-- [ ] **Step 4: Execute `ExceptionMatrixPilotTests.test_md_od_uncached` on Release, then Debug only after Release passes.** It loads PILOT_ID from BUILD_ROOT, uses a fresh RUN_ROOT, calls runner then public predicate and writes an exclusive pilot result. All10 cases are required from this first execution.
+- [x] **Step 2: Run `ExceptionMatrixOracleTests` and `ExceptionMatrixRunnerContractTests` for RED, then implement the literal oracle and lifecycle collector.** Decoder checks exact8216 bytes/header/count bounds; full acceptance requires184 records/all10 cases/failures0 and untouched unused records. Bind static and observed facts to independent sources, not each other.
+- [x] **Step 3: Stage the pilot's actual closure and implement early observers.** Reuse existing collector/staging primitives and source provenance; install observation before loader work and register partial Qiling ownership. Profile explicitly enables runtime/exceptions, declares allowed CRT families without forced loads, and retains limits. Parent records actual validated child exit; failures retain snapshot, final audit and restored affinity without masking the primary exception.
+- [x] **Step 4: Execute `ExceptionMatrixPilotTests.test_md_od_uncached` on Release, then Debug only after Release passes.** It loads PILOT_ID from BUILD_ROOT, uses a fresh RUN_ROOT, calls runner then public predicate and writes an exclusive pilot result. All10 cases are required from this first execution.
 
 ```powershell
 Push-Location "$workspace/Qiling/tests"
@@ -298,7 +298,7 @@ try {
 } finally { Pop-Location }
 ```
 
-- [ ] **Step 5: Resolve only observed failures, then review/commit.** Preserve each failed run. Select the directly deciding owner and a cheap discriminating regression in its existing class; observe RED, apply the smallest authored fix, immediately rerun that check and the same Release pilot. Preserve old lifetime predicates/fixture. Run covering oracle/lifecycle/affected-owner checks both backends and the unchanged lifetime case if shared code changed. Commit only after both pilot runs and task review pass.
+- [x] **Step 5: Resolve only observed failures, then review/commit.** Preserve each failed run. Select the directly deciding owner and a cheap discriminating regression in its existing class; observe RED, apply the smallest authored fix, immediately rerun that check and the same Release pilot. Preserve old lifetime predicates/fixture. Run covering oracle/lifecycle/affected-owner checks both backends and the unchanged lifetime case if shared code changed. Commit only after both pilot runs and task review pass.
 
 ### Task 3: Expand And Qualify All Twelve Uncached Identities
 
