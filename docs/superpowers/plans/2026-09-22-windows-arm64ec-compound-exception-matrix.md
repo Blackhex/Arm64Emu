@@ -353,7 +353,7 @@ def test_a_warm_record_cannot_hide_a_cache_rewrite(self):
 
 **Interfaces:** Exclusive `write_exception_matrix_result`; `ExceptionMatrixAcceptanceTests.test_official_backend_matrix` produces exactly36 records for the currently loaded backend. `load_exception_matrix_results` aggregates independently validated receipts after both backends finish. `ExceptionMatrixResultTests` rejects missing/duplicate/foreign/stale rows.
 
-- [ ] **Step 1: Add writer/aggregation rejection tests and define exact result keys before the official run.** Records are under RESULTS_ROOT/backend/linkage/optimization/topology/cache_mode.json. A writer collision fails without overwrite. Each parent receipt binds source revision/fingerprints, actual child/outer exit, record SHA/size/mtime, UUID and public-predicate result.
+- [x] **Step 1: Add writer/aggregation rejection tests and define exact result keys before the official run.** Records are under RESULTS_ROOT/backend/linkage/optimization/topology/cache_mode.json. A writer collision fails without overwrite. Each parent receipt binds source revision/fingerprints, actual child/outer exit, record SHA/size/mtime, UUID and public-predicate result.
 
 ```python
 expected = {(backend, identity, mode)
@@ -363,7 +363,7 @@ self.assertEqual(set(load_exception_matrix_results(results_root)), expected)
 self.assertEqual(len(expected), 72)
 ```
 
-- [ ] **Step 2: Run focused writer/reader RED, then implement strict records and verifier.** Reject missing backend half, duplicate key/UUID, stale source or build, nonzero/missing actual exit, extra row, skipped identity, prepilot namespaces and mixed revisions. Each backend's fresh verification interpreter re-runs public predicates on its own36 records using its actual DLL identity. Final aggregation verifies those receipts/hashes; it does not pretend one interpreter loaded both DLLs.
+- [x] **Step 2: Run focused writer/reader RED, then implement strict records and verifier.** Reject missing backend half, duplicate key/UUID, stale source or build, nonzero/missing actual exit, extra row, skipped identity, prepilot namespaces and mixed revisions. Each backend's fresh verification interpreter re-runs public predicates on its own36 records using its actual DLL identity. Final aggregation verifies those receipts/hashes; it does not pretend one interpreter loaded both DLLs.
 - [ ] **Step 3: Freeze source/build/input/evidence hashes and run exactly the official method once per backend in separate processes.** Use a fresh official results root and unique private per-backend run roots. The method does one uncached child and one stage-once cold/warm pair for each identity. Abort on a failed row; no failed/diagnostic run is relabeled or patched into acceptance.
 - [ ] **Step 4: Independently read all72 records and run cleanup/rethrow-identity/SIMD corruption controls against real-record copies.** Also retain actual owner regressions for wrong-ISA/out-of-range context, unsupported groups, stale metadata and transactional failure from the existing hybrid suite. Record-level mutations are not additional guest runs.
 - [ ] **Step 5: Run the following retained compatibility selections sequentially on both backends without task prerequisites.** The runbook merges the real task environments and clears stale result-output variables, then sets fresh evidence roots for each published cache/CLI matrix. Require exact expected row sets through their current public predicates, not merely method totals.
