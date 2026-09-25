@@ -7,9 +7,12 @@ acceptance criteria were approved during brainstorming. The written
 specification was approved by the user's writing-plans invocation on
 2026-09-14. Stage 1 implementation and review were completed on 2026-09-16:
 the mixed-execution foundation is verified on both local backends at parent
-`a4a9da4c`, Qiling `cab5a06e`, and Unicorn `8e9c1125`. Stage 2 and Stage 3
-remain mandatory, unimplemented, and subject to separately approved
-specifications and plans.
+`a4a9da4c`, Qiling `cab5a06e`, and Unicorn `8e9c1125`. Stage 2 runtime/type
+and cache work was subsequently verified on both backends at parent `f8246835`.
+Stage 3 has its own approved specification and plan and is in progress: its
+mixed-exception lifetime and uncached compound work are verified, but the
+cold/warm compound matrix, official 72-execution gate, compatibility checks,
+and final review remain pending. Full parity is not yet claimed.
 
 ## Goal and Completion Boundary
 
