@@ -306,7 +306,7 @@ try {
 
 **Interfaces:** Expand closed selector support; keep defaultpilot behavior. `ExceptionMatrixOwnershipTests` validates independent build/runtime owner relations; `ExceptionMatrixUncachedTests.test_all_identities` executes12 diagnostic uncached cases per backend.
 
-- [ ] **Step 1: Add selector/ownership tests for nonpilot requests before expansion.** `All/All/All` must produce the literal12, with no duplicate/trailing descriptor or wrong per-module machine/linkage/optimization. Default remains one. Build source copy/destructor owners must match actual metadata references, not a nonempty string.
+- [x] **Step 1: Add selector/ownership tests for nonpilot requests before expansion.** `All/All/All` must produce the literal12, with no duplicate/trailing descriptor or wrong per-module machine/linkage/optimization. Default remains one. Build source copy/destructor owners must match actual metadata references, not a nonempty string.
 
 ```python
 def test_all_selectors_cover_the_exact_cross_product(self):
@@ -318,10 +318,10 @@ def test_all_selectors_cover_the_exact_cross_product(self):
         self.assertEqual(tuple(identity.split('/')), (build['linkage'], build['optimization'], build['topology']))
 ```
 
-- [ ] **Step 2: Observe unsupported-selection/ownership RED, then implement genuine link graphs.** Mixed image links EC driver/EC+x64 bodies; split topologies use genuine opposite-ISA peers and typed getters. Static EC helper archive is selected from actual `/MT` toolchain libraries, not the MD archive by assumption. Capture optimizer-stable owner bodies and actual static CRT roles.
-- [ ] **Step 3: Characterize then execute in order: remaining MD/Od topologies, all MD/O2, all MT/Od, then MT/O2.** For each new topology/linkage prove storage/copy/destruction/deallocation and per-case native handler ownership before accepting. Diagnose first failures locally; no vendor patch, extra acquisition, CPU change, skip or partial-MD completion.
-- [ ] **Step 4: Run `ExceptionMatrixBuildTests`, `ExceptionMatrixOwnershipTests` and `ExceptionMatrixUncachedTests` on both backends.** Use a fresh full build with `& $builder -RunId $runId -Topology All -RuntimeLibrary All -Optimization All`, followed by fresh per-backend RUN_ROOTs. These24 diagnostic runs are not the final official72.
-- [ ] **Step 5: Review and commit the complete uncached identity/ownership scope.** Keep candidate-only compiler observations labeled as such until real execution passes. Retain old fixture/source/PDB/hive/cache fingerprints and all failed roots.
+- [x] **Step 2: Observe unsupported-selection/ownership RED, then implement genuine link graphs.** Mixed image links EC driver/EC+x64 bodies; split topologies use genuine opposite-ISA peers and typed getters. Static EC helper archive is selected from actual `/MT` toolchain libraries, not the MD archive by assumption. Capture optimizer-stable owner bodies and actual static CRT roles.
+- [x] **Step 3: Characterize then execute in order: remaining MD/Od topologies, all MD/O2, all MT/Od, then MT/O2.** For each new topology/linkage prove storage/copy/destruction/deallocation and per-case native handler ownership before accepting. Diagnose first failures locally; no vendor patch, extra acquisition, CPU change, skip or partial-MD completion.
+- [x] **Step 4: Run `ExceptionMatrixBuildTests`, `ExceptionMatrixOwnershipTests` and `ExceptionMatrixUncachedTests` on both backends.** Use a fresh full build with `& $builder -RunId $runId -Topology All -RuntimeLibrary All -Optimization All`, followed by fresh per-backend RUN_ROOTs. These24 diagnostic runs are not the final official72.
+- [x] **Step 5: Review and commit the complete uncached identity/ownership scope.** Keep candidate-only compiler observations labeled as such until real execution passes. Retain old fixture/source/PDB/hive/cache fingerprints and all failed roots.
 
 ### Task 4: Reconstruct Compound Execution Across Cold And Warm Cache
 
