@@ -329,7 +329,7 @@ def test_all_selectors_cover_the_exact_cross_product(self):
 
 **Interfaces:** `run_exception_matrix_cache_pair`; strict cache fields in the same public predicate; `ExceptionMatrixCacheContractTests` and `ExceptionMatrixCacheTests.test_all_identity_pairs`.
 
-- [ ] **Step 1: Add focused pair/result controls before caching.** Require fresh child UUIDs and actual exits, cold misses/saves for the exact expected DLL set, warm hits and zero saves, unchanged cache bytes/mtime, actual current image/IAT/exception registrations and freshly successful initializers. Negative controls relabel uncached records, change a current pointer/view/key, mutate a cache timestamp or skip overlay reset.
+- [x] **Step 1: Add focused pair/result controls before caching.** Require fresh child UUIDs and actual exits, cold misses/saves for the exact expected DLL set, warm hits and zero saves, unchanged cache bytes/mtime, actual current image/IAT/exception registrations and freshly successful initializers. Negative controls relabel uncached records, change a current pointer/view/key, mutate a cache timestamp or skip overlay reset.
 
 ```python
 def test_a_warm_record_cannot_hide_a_cache_rewrite(self):
@@ -342,10 +342,10 @@ def test_a_warm_record_cannot_hide_a_cache_rewrite(self):
 ```
 
 `cache_control` returns an explicitly synthetic valid cached observation over a real private staged build, reusing literal case records and independently measured cache facts. It is not guest acceptance.
-- [ ] **Step 2: Run contract RED; implement stage-once pair and delegating cache observation.** Use real `QlPeCache.restore_hybrid`/`save_hybrid`, existing runtime cache observers where suitable, no serialized live context or second cache format. Public warm-on-fresh-root rejection stays strict; the internal staged child is the only warm path.
-- [ ] **Step 3: Validate parent and child evidence independently.** Parent fingerprints exact staged immutable files and caches around each child; reset only that sample's registry overlay. Warm reconstructs selected/rebased views, helper slots, primary/supplementary RFE, exports/IAT and per-process exception state, and reruns required CRT/DLL startup. Use deliberately different command-line/private layout inputs in the reconstruction regression and check changed pointers only where the test arranged that change.
-- [ ] **Step 4: Run a real pilot pair, then12 pairs per backend with fresh roots.** Every cold/warm child meets the same184-event, native, register, audit and exit predicates under unchanged bounds. These48 diagnostic cached executions remain separate from the final72.
-- [ ] **Step 5: Run enclosing cache/oracle/lifecycle and affected existing cache tests, review and commit.** Preserve native `.cache2` and hybrid cache identities unless a separately reviewed change is genuinely needed; no silent format migration.
+- [x] **Step 2: Run contract RED; implement stage-once pair and delegating cache observation.** Use real `QlPeCache.restore_hybrid`/`save_hybrid`, existing runtime cache observers where suitable, no serialized live context or second cache format. Public warm-on-fresh-root rejection stays strict; the internal staged child is the only warm path.
+- [x] **Step 3: Validate parent and child evidence independently.** Parent fingerprints exact staged immutable files and caches around each child; reset only that sample's registry overlay. Warm reconstructs selected/rebased views, helper slots, primary/supplementary RFE, exports/IAT and per-process exception state, and reruns required CRT/DLL startup. Use deliberately different command-line/private layout inputs in the reconstruction regression and check changed pointers only where the test arranged that change.
+- [x] **Step 4: Run a real pilot pair, then12 pairs per backend with fresh roots.** Every cold/warm child meets the same184-event, native, register, audit and exit predicates under unchanged bounds. These48 diagnostic cached executions remain separate from the final72.
+- [x] **Step 5: Run enclosing cache/oracle/lifecycle and affected existing cache tests, review and commit.** Preserve native `.cache2` and hybrid cache identities unless a separately reviewed change is genuinely needed; no silent format migration.
 
 ### Task 5: Freeze And Validate The Official72 Plus Compatibility
 
