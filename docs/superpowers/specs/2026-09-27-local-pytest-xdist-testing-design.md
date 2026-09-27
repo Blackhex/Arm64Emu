@@ -45,8 +45,10 @@ This causes four concrete problems:
 1. Broad tasks serialize work that has no shared mutable state.
 2. Fast failures are hidden behind minutes or hours of unrelated guest work.
 3. Aggregator modules and overlapping task selectors execute some assertions
-   more than once. The maintained inventory records 483 unique Qiling cases but
-   609 discovery entries, including 126 imported duplicates.
+  more than once. Fresh full discovery of the current `Qiling/tests` tree
+  records 1,690 entries but only 1,564 unique unittest IDs: 126 entries are
+  imported duplicates. The maintained Q1-Q13 inventory's 483/609 subtotal is a
+  narrower catalog, not the full post-ARM64EC suite.
 4. The current `Test/All/*` graph repeats the ARM64EC Foundation modules through
    the Runtime selector while newer exception modules are not selected by that
    aggregate.
