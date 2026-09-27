@@ -16,12 +16,12 @@ $libraryPath = Join-Path $libraryDirectory 'unicorn.dll'
 $python = Join-Path $workspaceRoot '.venv/Scripts/python.exe'
 
 if (-not (Test-Path -LiteralPath $libraryPath -PathType Leaf)) {
-    throw "Run Build/Unicorn/$Configuration or Build/All/$Configuration first. Missing library: $libraryPath"
+    throw "Run Build/Unicorn/Host/$Configuration or Build/All/$Configuration first. Missing library: $libraryPath"
 }
 
 if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     if ($VerifyOnly) {
-        throw "The Python environment is missing. Run Build/Qiling/$Configuration or Build/All/$Configuration first."
+        throw "The Python environment is missing. Run Build/Qiling/Host/$Configuration or Build/All/$Configuration first."
     }
     & py -3.13 -m venv (Join-Path $workspaceRoot '.venv')
     if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python 3.13 environment.' }
@@ -37,7 +37,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The Python environment is not x64.' }
 
     if (-not $VerifyOnly) {
-        & $python -m pip install --editable $qilingRoot
+        & $python -m pip install --editable "$qilingRoot[test]"
         if ($LASTEXITCODE -ne 0) { throw 'Installing Qiling and its declared dependencies failed.' }
     }
 
@@ -50,6 +50,7 @@ import importlib.metadata
 import sys
 from pathlib import Path
 
+import pytest, xdist, psutil
 import qiling
 import unicorn
 from unicorn.unicorn_py3.unicorn import uclib
@@ -67,9 +68,12 @@ if not actual_library.samefile(expected_library):
 if not unicorn.uc_arch_supported(unicorn.UC_ARCH_ARM64):
     raise RuntimeError("The local Unicorn backend does not support ARM64")
 print(f"Qiling: {importlib.metadata.version('qiling')}")
+print(f"pytest: {importlib.metadata.version('pytest')}")
+print(f"pytest-xdist: {importlib.metadata.version('pytest-xdist')}")
+print(f"psutil: {importlib.metadata.version('psutil')}")
 print(f"Unicorn source bindings: {unicorn.__version__}")
 print(f"Unicorn DLL: {actual_library}")
-print("Local Qiling, Unicorn source bindings, and ARM64 backend verified.")
+print("Local Qiling, Unicorn source bindings, ARM64 backend, and test dependencies verified.")
 '@
     & $python -P -c $verification $qilingRoot $unicornRoot $libraryPath
     if ($LASTEXITCODE -ne 0) { throw 'Local backend validation failed.' }
