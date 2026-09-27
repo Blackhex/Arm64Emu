@@ -1,3 +1,4 @@
 /build/
 /.venv/
+/.worktrees/
 /.vscode/task-history.ndjson
