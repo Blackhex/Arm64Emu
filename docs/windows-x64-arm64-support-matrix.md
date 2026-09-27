@@ -1,9 +1,9 @@
 # Windows x64 / ARM64 Feature Parity Assessment
 
-Audited: 2026-09-20.
+Audited: 2026-09-27.
 
-Source revisions: parent `870b5117c6caeb1359022e6595d373ac1702b917`, Qiling
-`f3ceecec9fe441796fd1cbe3d0290108abd656a3`, and Unicorn
+Source revisions: parent `c49332bdc5a6dd79159d03e144b91b15b6eb50e1`, Qiling
+`b977f16175ac3e0d2c5fd07d946ab3ce423a7a0a`, and Unicorn
 `8e9c1125296fa0631e48cbcc76be1a8b5f9fa745` (local 2.1.4 source bindings).
 
 ## Scope and Reading Guide
@@ -57,19 +57,18 @@ ARM64 C++ is also verified on Cortex-A72 with both `/MT` and `/MD` across the
 selected workloads: console output, allocation, RTTI and cross-casts, virtual
 dispatch, object lifetime, and standard `/EHsc` typed and nested catches,
 cross-function unwinding, rethrow identity, RAII destruction, and incomplete
-constructor cleanup. Each backend passes 77 C++ tests plus the full 24-record
+constructor cleanup. Each backend passes 78 C++ tests plus the full 24-record
 exclusive cache matrix. This is bounded workload evidence, not general C++,
 software SEH, unhandled-exception parity, exhaustive unwind-format coverage, or
 full Windows application parity.
 
-Windows ARM64EC now has measured Stage 2 evidence only in explicit hybrid mode.
-The verified scope is `c-hello`, `cpp-hello` and `cpp-types` under both `/MT`
-and `/MD`, across uncached/cold/warm execution on Cortex-A72 and both local
-backends. The three no-CRT foundation arrangements remain a separate regression
-set. Per backend, evidence retains 18 runtime, 9 mixed-cache, 9 foundation,
-6 real CLI and 24 native ARM64 C++ compatibility records as separate sets.
-The native ARM64 column below is unchanged. Mixed-stack standard C++ exceptions
-and the final combined parity matrix remain Stage 3; this is not full parity.
+Windows ARM64EC has measured Stage 1 foundation, Stage 2 runtime/cache and Stage
+3 compound standard C++ exception evidence in explicit hybrid mode. The Stage 3
+matrix covers 12 `/MT`/`/MD`, `/Od`/`/O2` and topology identities in uncached,
+cold and warm modes on Cortex-A72 and both local backends, for 72 official guest
+records. The three no-CRT foundation arrangements and six normal runtime/type
+identities remain separate regression sets. This is bounded workload evidence,
+not unrestricted parity.
 
 The x64-only selection contains 28 cases, tested on **both Release and Debug**.
 Each configuration produced **26 passes, zero failures or errors, two skips,
@@ -203,7 +202,7 @@ not ordinary native x64 or ARM64 mode.
 | Normal C/C++ startup and types | **Verified** | Six `/MT` and `/MD` runtime identities on A72, Release and Debug; successful required initialization, native body/lifetime evidence and normal exit. |
 | Hybrid DLL cache | **Verified** | Uncached/cold/warm matrix, bounded `*.arm64ec-cache1` records, current-process reconstruction, no warm rewrite and rerun initialization; native `*.cache2` remains unchanged. |
 | Mixed foundation | **Verified** | Mixed-image, EC EXE to x64 DLL and x64 EXE to EC DLL; separate uncached and cache regression records. |
-| Mixed-stack C++ exceptions | **Pending Stage 3** | Both directions, nested callbacks, rethrow identity, RAII and incomplete-constructor cleanup are not implemented by Stage 2. |
+| Mixed-stack C++ exceptions | **Verified** | Twelve identities cover both throw/catch directions, nested callbacks, bare-rethrow identity, RAII and incomplete-constructor cleanup across `/MT`/`/MD`, `/Od`/`/O2`, three topologies, uncached/cold/warm modes and both backends. |
 
 The retained runtime build uses MSVC toolset `14.44.35207`, Windows SDK
 `10.0.26100.0`, UCRT file version `10.0.22621.7582` with SHA-256
@@ -211,13 +210,14 @@ The retained runtime build uses MSVC toolset `14.44.35207`, Windows SDK
 VC runtime DLL file version `14.44.35211.0`. These are private fixture pins,
 not an arbitrary runtime-version compatibility claim.
 
-Final validation ran 712 hybrid, 115 static, 50 dynamic, 77 native C++, 28 x64,
-7 binding and 9 Linux tests, plus 12 CTest executables per backend. The only
-skips were the two existing `broken wchar implementation` structure tests.
-The final review fixes then passed 96 affected cache tests per backend, with
-fresh 12 runtime cold/warm and 9 mixed-cache records. No full 714-method rerun
-is claimed on the last revision. Tested sources and original inputs retained
-their SHA, size and exact modification times through integration.
+Final compatibility validation ran 831 Stage 1/2, 115 native ARM64 `/MT`, 50
+native ARM64 `/MD`, 78 native ARM64 C++, 28 x64, 7 binding and 9 CPU/Linux tests,
+plus 12 CTest executables per backend. The only skips were the two existing
+`broken wchar implementation` structure tests. Per backend, independent
+readback accepted 42 Stage 1/2 publications and 24 native C++ publications.
+The official exception matrix separately accepted 36 records per backend, and
+all 216 copy-only cleanup-identity, rethrow-identity and SIMD-high-half
+corruptions were rejected. All 1032 frozen sources remained current.
 
 The actual `Test/Windows ARM64EC runtime/Debug` VS Code task passed during Task
 11. Its final command, OS exit and backend were independently attributed when
@@ -277,7 +277,7 @@ Recorded application evidence includes:
 - Normal `/MD` Hello World on Cortex-A72, using Windows 11 UCRT 10.0.22621.7582,
    with successful required CRT initialization, native formatting, and observed
    zero-status termination on both Release and Debug.
-- ARM64 C++ on Cortex-A72 with both `/MT` and `/MD`: 77 tests per backend, 24
+- ARM64 C++ on Cortex-A72 with both `/MT` and `/MD`: 78 tests per backend, 24
    exclusive cache records per backend, native body evidence for normal main,
    `ExitProcess`, and the selected standard C++ exception roles in uncached,
    cold, and warm execution.
@@ -296,14 +296,23 @@ Recorded application evidence includes:
    compiler-owned entry/exit/fast-forward/adjustor thunks, bounded signature
    examples including the tested eight-argument variadic fixture, shared Windows
    state, selected Arm64X views, required initializers, and observed exits.
+- Windows ARM64EC Stage 3 compound exceptions: 12 identities formed from both
+   CRT linkages, both optimization levels and all three mixed-code topologies;
+   each passed uncached, cold and warm execution on Release and Debug. Every
+   record verifies all ten exception cases, native handler/unwind ownership,
+   rethrow and cleanup identity, full-width checkpoint state, initialization,
+   cache behavior, audit closure and qualified exit.
 
 These checks are workload evidence, not exhaustive API or ISA conformance.
 ARM64 broad dynamic-CRT compatibility beyond the verified native C workload,
-ARM64EC compatibility beyond the six-workload runtime/cache scope, mixed-stack
-standard C++ exceptions, full exception unwinding,
+ARM64EC compatibility beyond the verified foundation, runtime/type and compound
+exception identities, full exception unwinding,
 GUI applications, drivers, and general application compatibility are outside
 the verified workload. Neither architecture provides a booted Windows system
 or general hardware emulation through this user-program path.
+
+See the [compound exception completion report](superpowers/2026-09-27-windows-arm64ec-compound-exception-matrix-completion.md)
+for the exact matrix, revisions, retained gates and evidence roots.
 
 ## Source References
 
