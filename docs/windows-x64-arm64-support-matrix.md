@@ -219,7 +219,7 @@ The official exception matrix separately accepted 36 records per backend, and
 all 216 copy-only cleanup-identity, rethrow-identity and SIMD-high-half
 corruptions were rejected. All 1032 frozen sources remained current.
 
-The actual `Test/Windows ARM64EC runtime/Debug` VS Code task passed during Task
+The task now named `Test/Qiling/Windows ARM64EC Runtime/Debug` passed during Task
 11. Its final command, OS exit and backend were independently attributed when
 the output API was insufficient; concatenated terminal output was retained.
 The six real CLI identities passed on both backends. Structural task checks do

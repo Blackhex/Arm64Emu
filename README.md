@@ -24,23 +24,28 @@ shared Python environment goes into `.venv/`; neither is tracked by Git.
 
 | Task | Result |
 | --- | --- |
-| `Build/Unicorn/Release` / `Build/Unicorn/Debug` | Build only the native Unicorn backend. |
-| `Build/Qiling/Release` / `Build/Qiling/Debug` | Install editable Qiling and its dependencies, and verify the existing local backend without building Unicorn. Requires the matching Unicorn configuration to have been built once. |
-| `Build/All/Release` / `Build/All/Debug` | Build Unicorn first, then prepare and verify Qiling. Release is the default build. |
-| `Build/Windows ARM64 sample` | Build the guest `/MT` ARM64 PE sample at `build/guests/arm64_windows/hello.exe`, independent of backend configuration. |
-| `Build/Windows ARM64 MD sample` | Build the separate `/MD /arch:armv8.0` ARM64 PE sample at `build/guests/arm64_windows_md/hello.exe`, independent of backend configuration. |
-| `Build/Windows ARM64 C++ samples` | Build all eight ARM64 C++ sample variants under `build/guests/arm64_windows_cpp`, covering `/MT` and `/MD` across the four supported workloads. |
-| `Build/Windows ARM64EC samples` | Build the no-CRT Windows ARM64EC/x64 foundation sample set under `build/guests/arm64ec_windows`. |
-| `Build/Windows ARM64EC runtime samples` | Build all six normal C/C++ runtime/type identities under `build/guests/arm64ec_windows_runtime`. |
+| `Build/Unicorn/Host/Release` / `Build/Unicorn/Host/Debug` | Build only the native Unicorn host backend. |
+| `Build/Qiling/Host/Release` / `Build/Qiling/Host/Debug` | Install editable Qiling and its dependencies, and verify the existing local backend without building Unicorn. Requires the matching Unicorn host configuration to have been built once. |
+| `Build/Host/Release` / `Build/Host/Debug` | Build Unicorn first, then prepare and verify Qiling against that host backend. |
+| `Build/Qiling/Test/Release` / `Build/Qiling/Test/Debug` | Build every backend-independent Windows guest binary used by the configured Qiling tests. Both tasks produce the same guest outputs. |
+| `Build/All/Release` / `Build/All/Debug` | Build the selected host environment and all Qiling guest test binaries. Release is the default build. |
+| `Build/Qiling/Test/Windows ARM64 C MT` | Build the guest `/MT` ARM64 PE sample at `build/guests/arm64_windows/hello.exe`, independent of backend configuration. |
+| `Build/Qiling/Test/Windows ARM64 C MD` | Build the separate `/MD /arch:armv8.0` ARM64 PE sample at `build/guests/arm64_windows_md/hello.exe`, independent of backend configuration. |
+| `Build/Qiling/Test/Windows ARM64 C++` | Build all eight ARM64 C++ sample variants under `build/guests/arm64_windows_cpp`, covering `/MT` and `/MD` across the four supported workloads. |
+| `Build/Qiling/Test/Windows ARM64EC Foundation` | Build the no-CRT Windows ARM64EC/x64 foundation sample set under `build/guests/arm64ec_windows`. |
+| `Build/Qiling/Test/Windows ARM64EC Runtime` | Build all six normal C/C++ runtime/type identities under `build/guests/arm64ec_windows_runtime`. |
 | `Setup/Windows ARM64EC runtime rootfs` | Collect the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime`. |
 | `Verify/Windows ARM64EC runtime rootfs` | Verify installed runtime identities and dependency closures without original acquisition directories. |
 | `Run/Windows ARM64EC runtime/Release` / `Run/Windows ARM64EC runtime/Debug` | Choose a runtime identity and run explicit hybrid mode with its dedicated profile; defaults to uncached execution. |
-| `Test/Windows ARM64EC runtime/Release` / `Test/Windows ARM64EC runtime/Debug` | Run the foundation/runtime contracts and uncached/cold/warm matrices using the selected backend. |
-| `Test/Release` / `Test/Debug` | Run Unicorn's native CTest suite, seven Qiling CPU-model checks, and dynamic/static ARM64 Linux ELF tests. Release is the default test. |
-| `Test/Windows ARM64/Release` / `Test/Windows ARM64/Debug` | Run the seven `test_pe.QLWinSingleTestHelperTests`, the focused `test_windows_arm64` module, and the real `/MT` acceptance cases `test_pe.PETest.test_pe_win_arm64_hello_static` and `test_pe.PETest.test_pe_win_arm64_hello_static_cached`. |
-| `Test/Windows ARM64 MD/Release` / `Test/Windows ARM64 MD/Debug` | Run the native dynamic CRT unit, integration, workflow, and cache checks for the `/MD` ARM64 sample against the selected backend. |
-| `Test/Windows ARM64 C++/Release` / `Test/Windows ARM64 C++/Debug` | Run both-linkage ARM64 C++ runtime, exception, native unwind, and cache workflow tests with the selected backend. |
-| `Test/Windows ARM64EC/Release` / `Test/Windows ARM64EC/Debug` | Run the ARM64EC foundation tests and integration matrix with the selected backend. |
+| `Test/Unicorn/Native/Release` / `Test/Unicorn/Native/Debug` | Run Unicorn's native CTest engine and CPU suites. |
+| `Test/Unicorn/Python/Release` / `Test/Unicorn/Python/Debug` | Run the strict Python binding memory-map and callback-exception regressions. |
+| `Test/Qiling/Linux ARM64/Release` / `Test/Qiling/Linux ARM64/Debug` | Run Qiling's CPU-model checks and dynamic/static ARM64 Linux ELF tests. |
+| `Test/Qiling/Windows ARM64 C MT/Release` / `Test/Qiling/Windows ARM64 C MT/Debug` | Run the focused Windows ARM64 loader, ABI, state, and real `/MT` C acceptance selection. |
+| `Test/Qiling/Windows ARM64 C MD/Release` / `Test/Qiling/Windows ARM64 C MD/Debug` | Run native dynamic CRT unit, integration, workflow, and cache checks for the `/MD` ARM64 sample. |
+| `Test/Qiling/Windows ARM64 C++/Release` / `Test/Qiling/Windows ARM64 C++/Debug` | Run both-linkage ARM64 C++ runtime, exception, native unwind, and cache workflow tests. |
+| `Test/Qiling/Windows ARM64EC Foundation/Release` / `Test/Qiling/Windows ARM64EC Foundation/Debug` | Run the ARM64EC foundation tests and integration matrix. |
+| `Test/Qiling/Windows ARM64EC Runtime/Release` / `Test/Qiling/Windows ARM64EC Runtime/Debug` | Run the foundation/runtime contracts and uncached/cold/warm matrices. |
+| `Test/All/Release` / `Test/All/Debug` | Run every configured Unicorn and Qiling test task for the selected backend. Release is the default test. |
 | `Run/Release` / `Run/Debug` | Build and run the native Unicorn ARM64 sample, then Qiling's ARM64 Linux Hello World using the same backend configuration. |
 | `Run/Windows ARM64/Release` / `Run/Windows ARM64/Debug` | Run the guest `/MT` ARM64 PE sample through Qiling with the selected local Unicorn backend after rootfs verification. |
 | `Run/Windows ARM64 MD/Release` / `Run/Windows ARM64 MD/Debug` | Run the guest `/MD` ARM64 PE sample through Qiling with the selected local Unicorn backend after dynamic-rootfs verification. |
@@ -57,13 +62,12 @@ shared Python environment goes into `.venv/`; neither is tracked by Git.
 | `Verify/Windows ARM64EC rootfs` | Re-validate the installed ARM64EC fixture, sample identities, and dependency closure without requiring original acquisition directories. |
 | `Clean/Release` / `Clean/Debug` | Remove native outputs for that configuration, retaining sources and the Python environment. |
 
-`Build/Release` and `Build/Debug` remain aliases for the corresponding
-`Build/All/*` tasks. Separate `Test/Unicorn/*`, `Test/Qiling/*`, and
-`Run/Unicorn/*` / `Run/Qiling/*` tasks are also available. Test and run tasks
-still build their prerequisites automatically. The original native x86-64
-sample and sample-picker tasks remain available. The existing combined Linux
-and native default dependency chains are unchanged: the Windows ARM64 tasks are
-opt-in and do not alter `Build/All/*`, `Test/*`, `Run/*`, or `Setup/Qiling rootfs`.
+Separate `Test/Unicorn/*`, `Test/Qiling/*`, and `Run/Unicorn/*` /
+`Run/Qiling/*` tasks are also available. Test and run tasks use `Build/Host/*`
+plus only their required guest builder, so focused workflows stay narrow. The
+original native x86-64 sample and sample-picker tasks remain available.
+`Build/All/*` and `Test/All/*` are intentionally comprehensive aggregates;
+select an owning host, guest-build, or test task for a narrower operation.
 
 The combined tests are focused integration checks, not Qiling's complete
 multi-platform suite. Qiling's sample should print `Hello, World!`; no ARM64
@@ -87,10 +91,10 @@ Qiling's entire supported platform set.
 
 The Windows ARM64 guest build is separate from the backend configuration. It
 emits the default `/MT` sample under `build/guests/arm64_windows`, while the
-separate `Build/Windows ARM64 MD sample` task emits the `/MD` guest under
+separate `Build/Qiling/Test/Windows ARM64 C MD` task emits the `/MD` guest under
 `build/guests/arm64_windows_md`. `Run/Windows ARM64/*`,
-`Test/Windows ARM64/*`, `Run/Windows ARM64 MD/*`, and
-`Test/Windows ARM64 MD/*` switch only the local Unicorn DLL through
+`Test/Qiling/Windows ARM64 C MT/*`, `Run/Windows ARM64 MD/*`, and
+`Test/Qiling/Windows ARM64 C MD/*` switch only the local Unicorn DLL through
 `LIBUNICORN_PATH=build/Release` or `build/Debug`.
 
 To verify an existing build without reinstalling Python dependencies:
@@ -169,7 +173,7 @@ normal CRT startup and real Windows 11 ARM64 UCRT formatting on Cortex-A72.
 `Debug` selects the host Unicorn DLL; both backend configurations use the same
 release-CRT `/MD` guest, not `/MDd`.
 
-Run `Build/Windows ARM64 MD sample`, then `Setup/Windows ARM64 MD rootfs` once.
+Run `Build/Qiling/Test/Windows ARM64 C MD`, then `Setup/Windows ARM64 MD rootfs` once.
 The setup is implemented by [.vscode/setup-windows-arm64-md.ps1](.vscode/setup-windows-arm64-md.ps1),
 and run/test use the opt-in profile
 [Qiling/examples/profiles/windows_arm64_md.ql](Qiling/examples/profiles/windows_arm64_md.ql).
@@ -186,7 +190,7 @@ explicit sources, while `-VerifyOnly` checks the installed fixture without
 requiring those source directories.
 
 Use `Run/Windows ARM64 MD/Release` or `Run/Windows ARM64 MD/Debug` to run it,
-and the matching `Test/Windows ARM64 MD/*` tasks for native initialization,
+and the matching `Test/Qiling/Windows ARM64 C MD/*` tasks for native initialization,
 formatting, normal exit, and uncached/cold/warm acceptance. Run and test use
 the same native CRT profile. Existing static and default Linux/native tasks are
 unchanged.
@@ -208,9 +212,9 @@ exception/RAII checks in `/Od` or `/O2` form. Both linkage choices are available
 with the Release and Debug host backends; those backends do not select debug
 CRT linkage.
 
-Run `Build/Windows ARM64 C++ samples`, then `Setup/Windows ARM64 C++ rootfs`.
+Run `Build/Qiling/Test/Windows ARM64 C++`, then `Setup/Windows ARM64 C++ rootfs`.
 Use `Run/Windows ARM64 C++/Release` or `Run/Windows ARM64 C++/Debug` and select
-the linkage and workload. The matching `Test/Windows ARM64 C++/*` tasks include
+the linkage and workload. The matching `Test/Qiling/Windows ARM64 C++/*` tasks include
 both linkages, native context probes, and per-build cold/warm checks.
 
 C++ outputs are isolated below `build/guests/arm64_windows_cpp/MT` and `MD`.
@@ -240,7 +244,7 @@ unhandled-exception parity, GUI applications, or an entire Windows system.
 
 The ARM64EC workflows are opt-in and leave the ordinary x64, ARM64, dynamic CRT,
 C++, and default native/Linux tasks unchanged. Build the generated fixtures with
-`Build/Windows ARM64EC samples`, then run `Setup/Windows ARM64EC rootfs` once.
+`Build/Qiling/Test/Windows ARM64EC Foundation`, then run `Setup/Windows ARM64EC rootfs` once.
 The setup uses the same private Windows ARM64 acquisition inputs as the existing
 Windows workflows plus the guest-built peer DLLs, and `Verify/Windows ARM64EC
 rootfs` validates an installed fixture without requiring those source directories.
@@ -290,13 +294,13 @@ selection; do not commit or redistribute Microsoft DLLs or registry hives.
 
 Exact runtime workflow tasks:
 
-- `Build/Windows ARM64EC runtime samples`
+- `Build/Qiling/Test/Windows ARM64EC Runtime`
 - `Setup/Windows ARM64EC runtime rootfs`
 - `Verify/Windows ARM64EC runtime rootfs`
 - `Run/Windows ARM64EC runtime/Release`
 - `Run/Windows ARM64EC runtime/Debug`
-- `Test/Windows ARM64EC runtime/Release`
-- `Test/Windows ARM64EC runtime/Debug`
+- `Test/Qiling/Windows ARM64EC Runtime/Release`
+- `Test/Qiling/Windows ARM64EC Runtime/Debug`
 
 The VS Code picker is `windowsArm64EcRuntimeSample` and accepts exactly these
 six literal IDs:
@@ -383,7 +387,7 @@ Validated scope in this workspace:
   CPU/Linux tests, 28 ordinary x64 tests, 7 binding regressions and 12 native
   CTest executables per backend. The x64 runs retained only the two existing
   broken-wchar skips. Exact publication sets were independently reread.
-- VS Code qualification used the actual `Test/Windows ARM64EC runtime/Debug`
+- VS Code qualification used the task now named `Test/Qiling/Windows ARM64EC Runtime/Debug`
   task. The task-output API was insufficient; the final command, OS exit and
   actual backend were independently attributed, and the concatenated terminal
   output was retained. Six real CLI identities passed separately per backend;

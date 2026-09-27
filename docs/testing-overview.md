@@ -84,7 +84,7 @@ belong to the CPU engine. For example,
 an instruction and invalidates its cached translation. This is not Qiling's
 disk cache for loaded DLL images.
 
-**Execution:** the workspace's `Test/Unicorn/Release` and `Debug` tasks select
+**Execution:** the workspace's `Test/Unicorn/Native/Release` and `Debug` tasks select
 this category, with four parallel CTest executables and a 120-second limit per
 executable. Unicorn's [native CI workflow](../Unicorn/.github/workflows/build-uc2.yml#L1)
 also invokes CTest across host/compiler configurations. `--list` enumerates
@@ -118,8 +118,10 @@ checks that an exception raised in a Python callback propagates correctly.
 use the [regression harness](../Unicorn/tests/regress/regress.py#L1).
 Unicorn's [wheel CI](../Unicorn/.github/workflows/build-wheels-publish.yml#L1)
 discovers legacy Python regressions. This directory is not automatically part
-of the local 12-executable CTest selection, and standalone reproducer success
-criteria can differ from assertion-based unit tests.
+of the local 12-executable CTest selection. The workspace's
+`Test/Unicorn/Python/Release` and `Debug` tasks run the strict
+`memmap.MemMap` and `hook_raises_exception` selections (7 tests); standalone
+reproducer success criteria can differ from assertion-based unit tests.
 
 ### U3. Unicorn Language-Binding Tests and Examples
 
@@ -259,7 +261,7 @@ foundation module alone is not proof of arbitrary Windows applications.
 
 **Owner:** Qiling. **Count and runner:** 50 unittest cases in
 [the dynamic-CRT module](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1),
-selected by `Test/Windows ARM64 MD/Release` or `Debug`.
+selected by `Test/Qiling/Windows ARM64 C MD/Release` or `Debug`.
 
 **Purpose:** show that a native C executable linked with `/MD` can use real
 Windows runtime DLLs, rather than merely reproduce output in Python. The
@@ -292,10 +294,10 @@ and a passing C sample is not broad CRT or C++ compatibility certification.
 ### Q3. Qiling Windows ARM64 C++ and Exceptions
 
 **Owner:** Qiling, including tests that call real Windows unwind routines.
-**Count:** 77 unittest cases: 57 in
+**Count:** 78 unittest cases: 58 in
 [the general C++ module](../Qiling/tests/test_windows_arm64_cpp.py#L1) and 20 in
 [the exception module](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L1).
-**Runner:** `Test/Windows ARM64 C++/Release` or `Debug` selects both modules.
+**Runner:** `Test/Qiling/Windows ARM64 C++/Release` or `Debug` selects both modules.
 
 **Purpose:** verify native C++ library/type/lifetime behavior and standard
 `/EHsc` exception recovery with both static and dynamic CRT linkage. This is
@@ -567,8 +569,8 @@ platform scripts; it does not simply run every one of the 482 unique cases.
 These counts describe selection, not a claim that every CI platform passed.
 
 **Qiling inventory reconciliation:** Q1-Q12 contain
-106 + 50 + 77 + 49 + 85 + 3 + 28 + 8 + 15 + 32 + 8 + 21 = **482 unique cases**.
-Adding Q13's re-imported 65 and 61 gives **608 discovery entries**, not new
+106 + 50 + 78 + 49 + 85 + 3 + 28 + 8 + 15 + 32 + 8 + 21 = **483 unique cases**.
+Adding Q13's re-imported 65 and 61 gives **609 discovery entries**, not new
 coverage.
 
 ## Workspace Test Selections and Results
@@ -581,12 +583,15 @@ The task definitions are in [../.vscode/tasks.json](../.vscode/tasks.json).
 
 | Local task or selection | Test owner | Count per backend | Selected category and purpose |
 | --- | --- | --- | --- |
-| `Test/Unicorn/Release` or `Debug` | **Unicorn** | 12 executables / 170 C cases | U1: native CPU/engine checks |
-| `Test/Qiling/Release` or `Debug` | **Qiling** | 9 unittest cases | Q10's seven CPU-enum checks and Q5's two dynamic/static ARM64 Linux ELF runs; a small smoke selection |
-| `Test/Release` or `Debug` | **Both packages**, selected by the workspace | The preceding two selections | Default orchestration; does not automatically include Windows ARM64 tasks |
-| `Test/Windows ARM64/Release` or `Debug` | **Qiling** | 115 unittest cases | Q1 plus nine shared Q4 methods: validate the Windows foundation and real static-C path |
-| `Test/Windows ARM64 MD/Release` or `Debug` | **Qiling** | 50 unittest cases | Q2: validate native dynamic C runtime integration |
-| `Test/Windows ARM64 C++/Release` or `Debug` | **Qiling** | 77 unittest cases | Q3: validate selected C++ semantics, native evidence, build/workflow and cache contracts |
+| `Test/Unicorn/Native/Release` or `Debug` | **Unicorn** | 12 executables / 170 C cases | U1: native CPU/engine checks |
+| `Test/Unicorn/Python/Release` or `Debug` | **Unicorn** | 7 unittest cases | Strict shared-memory and callback-exception binding regressions |
+| `Test/Qiling/Linux ARM64/Release` or `Debug` | **Qiling** | 9 unittest cases | Q10's seven CPU-enum checks and Q5's two dynamic/static ARM64 Linux ELF runs |
+| `Test/Qiling/Windows ARM64 C MT/Release` or `Debug` | **Qiling** | 115 unittest cases | Q1 plus nine shared Q4 methods: validate the Windows foundation and real static-C path |
+| `Test/Qiling/Windows ARM64 C MD/Release` or `Debug` | **Qiling** | 50 unittest cases | Q2: validate native dynamic C runtime integration |
+| `Test/Qiling/Windows ARM64 C++/Release` or `Debug` | **Qiling** | 78 unittest cases | Q3: validate selected C++ semantics, native evidence, build/workflow and cache contracts |
+| `Test/Qiling/Windows ARM64EC Foundation/Release` or `Debug` | **Qiling** | Foundation modules | Validate no-CRT ARM64EC/x64 mixed execution and workflows |
+| `Test/Qiling/Windows ARM64EC Runtime/Release` or `Debug` | **Qiling** | Foundation plus runtime modules | Validate normal runtime and uncached/cold/warm ARM64EC matrices |
+| `Test/All/Release` or `Debug` | **Both packages**, selected by the workspace | All preceding configured suites | Comprehensive orchestration for one backend; the ARM64EC Runtime task intentionally overlaps Foundation coverage |
 | Original x64 parity selection | **Qiling** | 28 unittest cases | Subset of Q4 and Q10 protecting existing Windows behavior; [local runner](../build/x64-parity/run_suite.py#L1) |
 
 The task selections overlap portions of the repository inventory. For example,

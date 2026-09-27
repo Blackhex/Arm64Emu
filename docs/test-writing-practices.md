@@ -308,8 +308,10 @@ From the workspace root, after the matching native build has completed:
 The commands list registered cases, run one case, then run the ARM64 suite.
 `--list` proves selection, not execution. Rebuild after changing C tests; an
 old executable can otherwise appear green while omitting the new case. Use
-`Test/Unicorn/Release` and `Test/Unicorn/Debug` for the configured native suite.
-They do not run the binding tests or every legacy reproducer.
+`Test/Unicorn/Native/Release` and `Test/Unicorn/Native/Debug` for the configured
+native suite. Use `Test/Unicorn/Python/Release` and `Debug` for the strict
+`memmap.MemMap` and `hook_raises_exception` binding regressions. These tasks do
+not run every legacy reproducer.
 
 ### Qiling: Select a Method or Class Explicitly
 
@@ -346,7 +348,8 @@ module does not automatically update all tasks or CI. Inspect the relevant
 [Windows script](../Qiling/tests/test_pe.bat#L1),
 [Unicorn CMake registration](../Unicorn/CMakeLists.txt#L1488), or binding runner.
 Update only the selections intended to own the new coverage. The default
-workspace `Test/Release` and `Test/Debug` do **not** include Windows ARM64 suites.
+workspace `Test/All/Release` and `Test/All/Debug` include every configured
+suite; use the narrower owner-first tasks while developing a focused change.
 
 Report executable/case counts, subtests, guest executions and assertions using
 their actual units. List skips and failures separately. For expensive acceptance,
