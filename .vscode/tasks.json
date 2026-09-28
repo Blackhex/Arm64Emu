@@ -59,7 +59,7 @@
     },
     {
       "label": "Clean/Qiling/Test Evidence",
-      "detail": "Show retained local pytest evidence roots with age and size, then remove them only for this explicit invocation.",
+      "detail": "Show age and size for retained Qiling pytest evidence under build/test-runs/qiling, then delete only that dedicated root.",
       "type": "process",
       "command": "pwsh",
       "args": [

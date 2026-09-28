@@ -22,7 +22,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$evidenceRoot = Join-Path $WorkspaceRoot 'build/test-runs'
+$evidenceRoot = Join-Path $WorkspaceRoot 'build/test-runs/qiling'
 
 function Get-DirectoryBytes {
     param([string]$Path)
@@ -43,12 +43,12 @@ function Format-DirectoryAge {
 
 function Invoke-CleanEvidence {
     if (-not (Test-Path -LiteralPath $evidenceRoot)) {
-        Write-Host 'No retained Qiling pytest evidence roots were found.'
+        Write-Host 'No retained Qiling pytest evidence roots were found under build/test-runs/qiling.'
         return
     }
     $directories = Get-ChildItem -LiteralPath $evidenceRoot -Directory | Sort-Object LastWriteTimeUtc
     if (-not $directories) {
-        Write-Host 'No retained Qiling pytest evidence roots were found.'
+        Write-Host 'No retained Qiling pytest evidence roots were found under build/test-runs/qiling.'
         return
     }
     foreach ($directory in $directories) {
@@ -164,32 +164,66 @@ function Merge-Manifests {
 function New-Allocation {
     param(
         [object[]]$WindowsSelected,
-        [object[]]$LinuxSelected
+        [object[]]$LinuxSelected,
+        [int]$WorkerBudget
     )
 
-    $windowsHeavy = @($WindowsSelected | Where-Object { $_.cost -ne 'fast' })
-    $linuxHeavy = @($LinuxSelected | Where-Object { $_.cost -ne 'fast' })
-    $windowsFast = @($WindowsSelected | Where-Object { $_.cost -eq 'fast' })
-    $linuxFast = @($LinuxSelected | Where-Object { $_.cost -eq 'fast' })
-    $heavyBudget = 2
-    $windowsHeavyWorkers = 0
-    $linuxHeavyWorkers = 0
-    if ($windowsHeavy.Count -gt 0 -and $linuxHeavy.Count -gt 0) {
-        $windowsHeavyWorkers = 1
-        $linuxHeavyWorkers = 1
-    } elseif ($windowsHeavy.Count -gt 0) {
-        $windowsHeavyWorkers = $heavyBudget
-    } elseif ($linuxHeavy.Count -gt 0) {
-        $linuxHeavyWorkers = $heavyBudget
+    if ($WorkerBudget -le 0) {
+        throw 'WorkerBudget must be a positive integer.'
     }
+
+    $allocation = [ordered]@{
+        windows = [ordered]@{ fast_workers = 0; heavy_workers = 0 }
+        linux = [ordered]@{ fast_workers = 0; heavy_workers = 0 }
+    }
+
     $activeLanes = @()
-    if ($WindowsSelected.Count -gt 0) { $activeLanes += 'windows' }
-    if ($LinuxSelected.Count -gt 0) { $activeLanes += 'linux' }
-    $fastPerLane = if ($activeLanes.Count -gt 0) { [math]::Max(1, [math]::Floor($WorkerBudget / $activeLanes.Count)) } else { 0 }
-    return [pscustomobject]@{
-        windows = [pscustomobject]@{ fast_workers = $(if ($WindowsSelected.Count -gt 0) { $fastPerLane } else { 0 }); heavy_workers = $windowsHeavyWorkers }
-        linux = [pscustomobject]@{ fast_workers = $(if ($LinuxSelected.Count -gt 0) { $fastPerLane } else { 0 }); heavy_workers = $linuxHeavyWorkers }
+    if ($WindowsSelected.Count -gt 0) {
+        $activeLanes += [pscustomobject]@{
+            name = 'windows'
+            has_heavy = (@($WindowsSelected | Where-Object { $_.cost -ne 'fast' }).Count -gt 0)
+        }
     }
+    if ($LinuxSelected.Count -gt 0) {
+        $activeLanes += [pscustomobject]@{
+            name = 'linux'
+            has_heavy = (@($LinuxSelected | Where-Object { $_.cost -ne 'fast' }).Count -gt 0)
+        }
+    }
+
+    if ($activeLanes.Count -eq 0) {
+        return [pscustomobject]$allocation
+    }
+    if ($WorkerBudget -lt $activeLanes.Count) {
+        throw "WorkerBudget $WorkerBudget is smaller than the $($activeLanes.Count) concurrently active lane(s). Increase -WorkerBudget or reduce the selected lanes."
+    }
+
+    foreach ($lane in $activeLanes) {
+        $allocation[$lane.name].fast_workers = 1
+    }
+
+    $remainingBudget = $WorkerBudget - $activeLanes.Count
+    $heavyBudget = [math]::Min(2, $remainingBudget)
+    foreach ($lane in $activeLanes) {
+        if ($heavyBudget -le 0) {
+            break
+        }
+        if ($lane.has_heavy) {
+            $allocation[$lane.name].heavy_workers += 1
+            $remainingBudget -= 1
+            $heavyBudget -= 1
+        }
+    }
+
+    $roundRobinIndex = 0
+    while ($remainingBudget -gt 0) {
+        $lane = $activeLanes[$roundRobinIndex % $activeLanes.Count]
+        $allocation[$lane.name].fast_workers += 1
+        $remainingBudget -= 1
+        $roundRobinIndex += 1
+    }
+
+    return [pscustomobject]$allocation
 }
 
 function Get-SelectedPlan {
@@ -272,7 +306,7 @@ function Get-SelectedPlan {
         }
     }
 
-    $allocation = New-Allocation -WindowsSelected $windowsSelected.ToArray() -LinuxSelected $linuxSelected.ToArray()
+    $allocation = New-Allocation -WindowsSelected $windowsSelected.ToArray() -LinuxSelected $linuxSelected.ToArray() -WorkerBudget $WorkerBudget
     return [pscustomobject]@{
         schema = 1
         backend = $Backend
@@ -280,6 +314,7 @@ function Get-SelectedPlan {
         domain = $Domain
         last_failed = [bool]$LastFailed
         migration_compat = [bool]$MigrationCompat
+        worker_budget = $WorkerBudget
         selected = $selected.ToArray()
         lanes = [ordered]@{
             windows = [ordered]@{

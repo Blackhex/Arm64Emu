@@ -16,8 +16,35 @@ $setupScriptRelative = 'Qiling/tests/tools/setup_wsl_tests.py'
 $verifyScriptRelative = 'Qiling/tests/tools/verify_wsl_tests.py'
 $pointerDirectory = Join-Path $WorkspaceRoot 'build/pytest-wsl'
 $pointerPath = Join-Path $pointerDirectory 'receipt-pointer.json'
-$requiredPackages = @('cmake', 'ninja-build', 'pkg-config', 'python3-venv', 'python3-dev', 'build-essential', 'git')
-$requiredTools = @('python3', 'cmake', 'ninja', 'git', 'pkg-config', 'cc', 'file')
+$requiredToolPackages = [ordered]@{
+    python3 = @('python3', 'python3-venv', 'python3-dev')
+    cmake = @('cmake')
+    ninja = @('ninja-build')
+    git = @('git')
+    'pkg-config' = @('pkg-config')
+    cc = @('build-essential')
+    file = @('file')
+}
+
+function Get-RequiredTools {
+    return @($requiredToolPackages.Keys)
+}
+
+function Get-RequiredPackages {
+    $packages = New-Object 'System.Collections.Generic.List[string]'
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($tool in $requiredToolPackages.Keys) {
+        foreach ($package in @($requiredToolPackages[$tool])) {
+            if ($seen.Add([string]$package)) {
+                $packages.Add([string]$package)
+            }
+        }
+    }
+    return @($packages.ToArray())
+}
+
+$requiredTools = Get-RequiredTools
+$requiredPackages = Get-RequiredPackages
 
 function Invoke-Wsl {
     param(
