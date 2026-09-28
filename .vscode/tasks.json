@@ -33,6 +33,44 @@
       "problemMatcher": []
     },
     {
+      "label": "Setup/Qiling/Test/WSL",
+      "detail": "Prepare the isolated WSL-native pytest environment without elevating unless the script is run explicitly with -InstallSystemPackages.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-qiling-wsl-tests.ps1"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify/Qiling/Test/WSL",
+      "detail": "Validate the recorded WSL pytest receipt and both Linux Unicorn builds without mutating the distro.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-qiling-wsl-tests.ps1",
+        "-VerifyOnly"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Clean/Qiling/Test Evidence",
+      "detail": "Show retained local pytest evidence roots with age and size, then remove them only for this explicit invocation.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-CleanEvidence"
+      ],
+      "problemMatcher": []
+    },
+    {
       "label": "Build/Unicorn/Host/Release",
       "type": "process",
       "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe",
