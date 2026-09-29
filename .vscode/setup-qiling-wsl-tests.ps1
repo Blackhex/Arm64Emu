@@ -17,7 +17,7 @@ $verifyScriptRelative = 'Qiling/tests/tools/verify_wsl_tests.py'
 $pointerDirectory = Join-Path $WorkspaceRoot 'build/pytest-wsl'
 $pointerPath = Join-Path $pointerDirectory 'receipt-pointer.json'
 $requiredToolPackages = [ordered]@{
-    python3 = @('python3', 'python3-venv', 'python3-dev')
+    python3 = @('python3', 'python3-venv', 'python3-dev', 'python3-psutil')
     cmake = @('cmake')
     ninja = @('ninja-build')
     git = @('git')
@@ -70,7 +70,8 @@ function Invoke-Wsl {
 function Get-WslWorkspacePath {
     param([string]$Root)
 
-    $result = Invoke-Wsl -Arguments @('-d', $Distro, '--', 'wslpath', '-a', $Root)
+    $escapedRoot = $Root.Replace('\', '\\')
+    $result = Invoke-Wsl -Arguments @('-d', $Distro, '--', 'wslpath', '-a', $escapedRoot)
     if (-not $result.Text) {
         throw 'wslpath returned an empty workspace path.'
     }
@@ -86,10 +87,10 @@ function Get-WslHome {
 }
 
 function Get-WslCacheRoot {
-    param([string]$Home)
+    param([string]$WslHome)
 
     $workspaceLeaf = Split-Path -Leaf $WorkspaceRoot
-    return "$Home/.cache/arm64emu/$workspaceLeaf"
+    return "$WslHome/.cache/arm64emu/$workspaceLeaf"
 }
 
 function Get-RootfsCommit {
@@ -128,8 +129,8 @@ function Write-ReceiptPointer {
 }
 
 function Get-MissingTools {
-    $probe = 'missing=(); for tool in ' + ($requiredTools -join ' ') + '; do command -v "$tool" >/dev/null 2>&1 || missing+=("$tool"); done; printf ''%s
-'' "${missing[@]}"; test ${#missing[@]} -eq 0'
+    $probe = 'missing=(); for tool in ' + ($requiredTools -join ' ') + '; do command -v "\$tool" >/dev/null 2>&1 || missing+=("\$tool"); done; if ! python3 -c "import psutil" >/dev/null 2>&1; then missing+=("python3-psutil"); fi; printf ''%s
+'' "\${missing[@]}"; test \${#missing[@]} -eq 0'
     $result = Invoke-Wsl -Arguments @('-d', $Distro, '--', 'bash', '-lc', $probe) -AllowFailure
     $missing = @()
     foreach ($line in $result.Output) {
@@ -155,7 +156,9 @@ function Invoke-WslPython {
         [string[]]$ScriptArguments
     )
 
-    $result = Invoke-Wsl -Arguments @('-d', $Distro, '--', 'python3', $ScriptPath) + $ScriptArguments -AllowFailure
+    $qilingRoot = "$wslWorkspace/Qiling"
+    $arguments = @('-d', $Distro, '--', 'env', "PYTHONPATH=$qilingRoot", 'python3', $ScriptPath) + $ScriptArguments
+    $result = Invoke-Wsl -Arguments $arguments -AllowFailure
     if ($result.ExitCode -ne 0) {
         if ($result.Text) {
             Write-Error $result.Text
@@ -216,7 +219,7 @@ if ($missing.ExitCode -ne 0 -and $missing.Missing.Count -gt 0) {
 
 $wslWorkspace = Get-WslWorkspacePath -Root $WorkspaceRoot
 $wslHome = Get-WslHome
-$cacheRoot = Get-WslCacheRoot -Home $wslHome
+$cacheRoot = Get-WslCacheRoot -WslHome $wslHome
 $receiptPath = "$cacheRoot/setup-receipt.json"
 $rootfsCommit = Get-RootfsCommit
 $setupArgs = @(
