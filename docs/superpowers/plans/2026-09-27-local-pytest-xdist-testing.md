@@ -1415,6 +1415,78 @@ git -C Qiling add tests/test_windows_arm64ec.py tests/support/windows_arm64ec.py
 git -C Qiling commit -m "test: migrate ARM64EC Windows API contracts to pytest"
 ```
 
+## Approved Amendment: Iteration-Speed Checkpoint
+
+Approved by the user on 2026-11-05. This is an additional gate between
+Tasks 23 and 24, not a new milestone or a replacement for the original
+migration, equivalence, Smoke, Deep, or Certification requirements. Retain
+all earlier failures, baselines, receipts, and completion records unchanged.
+
+**Scope:** First finish the Task 23 changes in its three planned files. Reuse
+the existing worker-seed, sandbox, and receipt infrastructure. If a measured
+preparation bottleneck requires a shared-infrastructure change, limit it to
+`Qiling/tests/support/sandbox.py`, `Qiling/tests/conftest.py`, or
+`Qiling/tests/support/receipts.py` and its corresponding existing
+`test_pytest_sandbox.py`, `test_pytest_support.py`, or
+`test_pytest_receipts.py` contract tests. Do not change production emulation,
+canonical fixtures, backend selection, or host-wide settings.
+
+- [ ] **Checkpoint 1: Repair Task 23 with bounded reproductions**
+
+Use the retained iterator-indexing failures and a weak-reference fixture
+ownership probe as RED evidence. Verify that class-instance fixture aliases,
+bound methods, hooks, and cleanup callbacks no longer retain closed Qiling
+graphs after node teardown, including assertion failure. Do not substitute
+unconditional garbage collection for releasing reachable owners. Run each
+small reproducer immediately after its fix, before a larger cohort.
+
+- [ ] **Checkpoint 2: Separate preparation from mutable runtime state**
+
+Use Task 8's `materialize_worker_seed` and `reset_node_sandbox` for repeated
+immutable fixture preparation where measurements justify it. Prove one seed
+materialization per descriptor per worker and independent node mutations.
+Keep Qiling, Unicorn, coordinators, live PE views, heaps, hooks, journals,
+policy, and registry/cache mutations node-private. Do not restore the old
+class-shared live process or introduce initialized-process snapshots.
+
+- [ ] **Checkpoint 3: Measure the representative iteration path**
+
+Select a fixed representative subset from the converted Task 23 state/API
+nodes, including real hybrid construction and cross-ISA dispatch. Record its
+exact node IDs and fixture/input identity before execution. Measure fixture
+preparation, setup, test execution, teardown, controller wall time, per-worker
+RSS, and actual worker/node overlap separately using existing receipt hooks
+or a bounded private diagnostic. Keep native/Python ownership audits active.
+
+Run the same subset serially and with two workers on each backend, using
+`--max-worker-restart=0`, private writable state, and the same assertions and
+inputs. Repeat each condition twice and retain both receipts. Require a lower
+median parallel wall time, actual overlap of two worker PIDs, and no linear
+per-node growth caused by retained fixture graphs. Report allocator high-water
+behavior separately from live ownership. Set a measured per-worker memory
+budget before attempting the larger cohort; do not increase concurrency to
+hide a retention defect. A failed comparison keeps this checkpoint open.
+
+- [ ] **Checkpoint 4: Apply the bounded iteration rule**
+
+After each edit, run the cheapest affected check first. During debugging,
+use exact nodes and fail-fast selection rather than letting a known failing
+full partition continue for hours. Only expand to affected cohorts after
+local success. Reuse evidence only when its relevant source/input identity
+matches; never relabel old failures as passing. Run every required Task 23
+fast/guest, cleanup, legacy-caller, and both-backend acceptance gate before
+task acceptance, without fail-fast exclusions hiding unexecuted coverage.
+
+- [ ] **Checkpoint 5: Review and resume the existing plan**
+
+Record commands, phase timings, worker overlap, memory/ownership results,
+immutable-input comparisons, and remaining limitations in this plan's private
+Task 23 report and ledger. Require independent spec and quality approval for
+Task 23 and any checkpoint changes before Task 24 starts. The heavy-worker
+cap remains two unless measured receipts justify a separately reviewed change.
+The final three Smoke runs per backend must still each finish below 300
+seconds, and all 72 compound exception Certification rows remain mandatory.
+
 ### Task 24: Convert ARM64EC Initialization And Transaction Cleanup Contracts
 
 **Files:**
