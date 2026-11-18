@@ -166,13 +166,15 @@ tests in 8.59 seconds and recorded its resource-fitted allocation in
 on each backend under a 3-GiB working-set cap, including the large-memory case
 that commits over 5 GiB.
 
-A `Test/All/Smoke/Release/AllowUnisolated` run through the VS Code task API
-passed the Unicorn native and Python tasks but failed Qiling Smoke after 97.65
-seconds. VS Code's only `pwsh` was the Microsoft Store app alias, so 88
-`tests/test_pytest_workspace.py` nodes that launch nested `pwsh` failed with
+With a non-packaged PowerShell 7 (the official `win-x64.zip`) first on VS
+Code's `PATH`, a `Test/All/Smoke/Release/AllowUnisolated` run through the VS
+Code task API passed. Unicorn native CTest passed 12 tests in 9.50 seconds, the
+Unicorn Python task passed, and Qiling Smoke passed 3,119 nodes (3,117 plus the
+two wchar xfails) in 139.48 seconds, each node exactly once. Earlier attempts
+under the Microsoft Store `pwsh` app alias failed 88
+`tests/test_pytest_workspace.py` nodes that launch nested `pwsh` with
 `PermissionError: [WinError 5]` from `AssignProcessToJobObject`, and the
-controller rejected the incomplete lane receipts. A passing editor run is
-still pending a non-packaged PowerShell 7 on VS Code's `PATH`.
+controller rejected the incomplete lane receipts.
 
 ## Package Ownership and Reading Guide
 

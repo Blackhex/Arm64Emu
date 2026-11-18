@@ -68,7 +68,7 @@ fixtures before reaching that guard.
 | `Test/Qiling/Smoke/Release` / `Test/Qiling/Smoke/Debug` | Select the local Qiling Smoke tier; the complete run is limited to 300 seconds. Accepted at controller level on both backends with explicit unisolated opt-in. |
 | `Test/Qiling/Deep/Release` / `Test/Qiling/Deep/Debug` | Select Smoke plus broader, slower local Qiling tests. Accepted at controller level on both backends with explicit unisolated opt-in. |
 | `Test/Qiling/Certification/Release` / `Test/Qiling/Certification/Debug` | Select Deep plus exclusive certification workloads, including the 36 ARM64EC compound exception rows. Accepted at controller level on both backends with explicit unisolated opt-in. |
-| `Test/All/{Smoke,Deep,Certification}/{Release,Debug}` | Combine the corresponding Qiling tier with configured Unicorn native and Python tests. `Test/All/Smoke/Release` is the default test. A passing editor run of `Test/All/Smoke/Release/AllowUnisolated` still requires a non-packaged PowerShell 7 on VS Code's `PATH`. |
+| `Test/All/{Smoke,Deep,Certification}/{Release,Debug}` | Combine the corresponding Qiling tier with configured Unicorn native and Python tests. `Test/All/Smoke/Release` is the default test. A passing editor run of `Test/All/Smoke/Release/AllowUnisolated` requires a non-packaged PowerShell 7 on VS Code's `PATH`. |
 | `Run/Release` / `Run/Debug` | Build and run the native Unicorn ARM64 sample and Qiling's Windows ARM64 sample using the same backend configuration. |
 | `Run/Windows ARM64/Release` / `Run/Windows ARM64/Debug` | Run the guest `/MT` ARM64 PE sample through Qiling with the selected local Unicorn backend after rootfs verification. |
 | `Run/Windows ARM64 MD/Release` / `Run/Windows ARM64 MD/Debug` | Run the guest `/MD` ARM64 PE sample through Qiling with the selected local Unicorn backend after dynamic-rootfs verification. |
@@ -152,13 +152,14 @@ With the former two heavy workers, Deep took about 11,100 seconds (Release) and
 11,736 seconds (Debug). Strict build-provenance validation still requires the
 recorded SDK inputs.
 
-Through the editor aggregate, Unicorn native CTest passed all 12 Release tests
-in 8.59 seconds with a resource-fitted allocation recorded in `native.json`.
-The same `Test/All/Smoke/Release/AllowUnisolated` editor run passed the Unicorn
-Python task but failed Qiling Smoke: VS Code's only `pwsh` was the Store app
-alias, so 88 `tests/test_pytest_workspace.py` nodes that launch nested `pwsh`
-failed with `AssignProcessToJobObject` access denied. A passing editor run
-still requires a non-packaged PowerShell 7 on VS Code's `PATH`.
+Through the editor aggregate, with a non-packaged PowerShell 7 first on VS
+Code's `PATH`, `Test/All/Smoke/Release/AllowUnisolated` passed. Unicorn native
+CTest passed all 12 Release tests in 9.50 seconds with a resource-fitted
+allocation recorded in `native.json`, and the Unicorn Python task passed. Qiling
+Smoke passed 3,119 nodes (3,117 plus the two wchar xfails) in 139.48 seconds.
+Earlier attempts under the Store `pwsh` alias failed 88
+`tests/test_pytest_workspace.py` nodes that launch nested `pwsh` with
+`AssignProcessToJobObject` access denied.
 
 See the [testing overview](docs/testing-overview.md). Qiling's Windows sample
 should print `Hello, World!`; no ARM64 hardware is needed.

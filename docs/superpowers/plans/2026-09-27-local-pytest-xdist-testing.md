@@ -2142,7 +2142,7 @@ xfails. Runs invoked the live controller directly with explicit unisolated
 opt-in and the automatic worker budget; WSL items are historical per the scope
 note.
 
-- [ ] **Step 6: Run Unicorn and workspace aggregates**
+- [x] **Step 6: Run Unicorn and workspace aggregates**
 
 Run Unicorn native CTest and Python regressions on both backends. Native CTest
 uses the same resource-fitted parallelism and records it in its receipt. Run one `Test/All/Smoke/Release` through the VS Code task API and verify terminal exit/output attribution. Validate the Deep and Certification aggregate dependency graphs without redundantly rerunning already accepted Qiling evidence.
@@ -2151,32 +2151,41 @@ Under the approved local-supervision fallback, use the explicitly opted-in
 `Test/All/Smoke/Release/AllowUnisolated` aggregate for the passing editor run.
 The default aggregate retains its test-data-isolation guard.
 
-Status: blocked on a non-packaged PowerShell 7 in the VS Code environment.
-Through the editor aggregate, Unicorn native CTest passed 12 tests in 8.59 s
-with a resource-fitted allocation recorded in `native.json`
-(`build/test-runs/unicorn/Release-4bb78fccd5d64e03b46c943ace079a2a`), and the
-Unicorn Python task passed. Qiling Smoke failed in 97.65 s
-(`build/test-runs/qiling/Release-ead6b839985a4c9ca9ba59bbdd2eb2ea`): VS Code's
-only `pwsh` was the Microsoft Store app alias, which cannot be assigned to the
-test Job, so 88 `tests/test_pytest_workspace.py` nodes that launch nested
-`pwsh` failed with `PermissionError: [WinError 5]` from
-`AssignProcessToJobObject`, and the controller rejected the lane receipts.
+Status: passed. The first two editor attempts ran under the Microsoft Store
+`pwsh` app alias, which cannot be assigned to the test Job: 88
+`tests/test_pytest_workspace.py` nodes that launch nested `pwsh` failed with
+`PermissionError: [WinError 5]` from `AssignProcessToJobObject`, and the
+controller rejected the lane receipts
+(`build/test-runs/qiling/Release-ead6b839985a4c9ca9ba59bbdd2eb2ea`). With the
+official non-packaged `win-x64.zip` PowerShell 7.7.0 first on VS Code's
+`PATH`, `Test/All/Smoke/Release/AllowUnisolated` through the VS Code task API
+passed:
+- Unicorn native CTest passed 12 tests in 9.50 s with a resource-fitted
+  allocation in `native.json`
+  (`build/test-runs/unicorn/Release-9cc965cd185747429fd8571d1359d630`).
+- The Unicorn Python task passed.
+- Qiling Smoke passed 3,119 nodes (3,117 plus the two wchar xfails) in
+  139.48 s, each node once
+  (`build/test-runs/qiling/Release-178e1ff084be4c86a21b19a004b0ae42`).
+
+The Deep and Certification aggregates each depend, in sequence, on Unicorn
+Native, Unicorn Python and the matching Qiling tier and backend.
 
 - [x] **Step 7: Update maintained documentation from receipts**
 
 Replace unittest guidance with native pytest fixtures, semantic parametrization, marker rules, isolation, WSL routing, focused/tier commands, and evidence requirements. Record actual unique node, skip, workload-row, and certification counts and measured wall/memory values. Keep historical documents unchanged.
 
-- [ ] **Step 8: Run documentation and task consistency checks**
+- [x] **Step 8: Run documentation and task consistency checks**
 
 Verify every documented task exists, every count comes from a retained receipt,
 every local link resolves, Markdown has no unfinished markers, and
 `git diff --check` passes in parent and Qiling.
 
-- [ ] **Step 9: Request independent source and documentation reviews**
+- [x] **Step 9: Request independent source and documentation reviews**
 
 Review the complete Qiling migration against the design and disposition ledger, then review maintained docs against final receipts. Fix Critical/Important findings with focused RED/GREEN checks and one scoped re-review; do not rerun unaffected multi-hour evidence solely for wording changes.
 
-- [ ] **Step 10: Commit**
+- [x] **Step 10: Commit**
 
 Mark every completed plan checkbox only after its evidence exists, then:
 
@@ -2185,7 +2194,7 @@ git add README.md docs/test-writing-practices.md docs/testing-overview.md docs/w
 git commit -m "docs: record local pytest testing workflow"
 ```
 
-- [ ] **Step 11: Verify final repository state**
+- [x] **Step 11: Verify final repository state**
 
 Require clean parent, Qiling, and Unicorn worktrees; parent Qiling gitlink equals Qiling HEAD; final task graph has unique labels and resolved dependencies; and no process from acceptance remains active.
 
