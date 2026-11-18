@@ -6,10 +6,17 @@ Source revisions: parent `c49332bdc5a6dd79159d03e144b91b15b6eb50e1`, Qiling
 `b977f16175ac3e0d2c5fd07d946ab3ce423a7a0a`, and Unicorn
 `8e9c1125296fa0631e48cbcc76be1a8b5f9fa745` (local 2.1.4 source bindings).
 
+> **Evidence boundary:** The workload results and "Verified" labels below were
+> audited before the Windows-only cutover and have not been re-audited row by
+> row. The current pytest Smoke, Deep and Certification tiers, including all 36
+> ARM64EC compound exception rows per backend, have since passed at controller
+> level on Release and Debug; see the
+> [final local acceptance](testing-overview.md#final-local-acceptance).
+
 ## Scope and Reading Guide
 
-This document describes this checkout of Arm64Emu, not the compatibility of
-Microsoft Windows itself or every upstream Qiling/Unicorn release. Both guest
+This assessment describes Arm64Emu, not the compatibility of Microsoft Windows
+itself or every upstream Qiling/Unicorn release. Both guest
 architectures run on a **Windows x64 host**. In this document, Windows x64 means
 an AMD64 Windows guest, while Windows ARM64 means a native AArch64 Windows guest.
 Release and Debug select the host Unicorn DLL; they do not select different
@@ -210,7 +217,7 @@ The retained runtime build uses MSVC toolset `14.44.35207`, Windows SDK
 VC runtime DLL file version `14.44.35211.0`. These are private fixture pins,
 not an arbitrary runtime-version compatibility claim.
 
-Final compatibility validation ran 831 Stage 1/2, 115 native ARM64 `/MT`, 50
+Before the Windows-only cutover, compatibility validation ran 831 Stage 1/2, 115 native ARM64 `/MT`, 50
 native ARM64 `/MD`, 78 native ARM64 C++, 28 x64, 7 binding and 9 CPU/Linux tests,
 plus 12 CTest executables per backend. The only skips were the two existing
 `broken wchar implementation` structure tests. Per backend, independent
@@ -284,9 +291,9 @@ Recorded application evidence includes:
 - Uncached dynamic execution plus cold cache creation and warm restoration of the
    required ARM64 dynamic CRT DLL set on both backends, with actual CRT
    execution, output, and guest exit status checked on every run.
-- Passing Windows ARM64 acceptance on Release and Debug, including cache and
-   entry-frame regressions, plus the recorded native CTest, CPU-model, and ARM64
-   Linux regression checks.
+- Pre-cutover Windows ARM64 acceptance on Release and Debug, including cache
+   and entry-frame regressions, plus historical native CTest, CPU-model, and
+   ARM64 Linux checks. Linux guest coverage is retired.
 - Focused x86/x64 calling-convention, process-state, heap, and import
    regression checks.
 - The x64-only audit: 28 selected cases per backend, with 26 passes and two

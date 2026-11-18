@@ -1,12 +1,178 @@
 # Testing in Qiling and Unicorn
 
-Inventory snapshot: **2026-09-12**, Qiling `9ab80b57`, Unicorn `7c5db941`.
-Organization revised: **2026-09-14**. Counts come from source inspection,
-unittest discovery and the compiled Unicorn executables' `--list` output;
-they are not a claim that every listed suite was executed.
+The detailed package inventory below is a **historical snapshot** from
+2026-09-12, Qiling `9ab80b57`, Unicorn `7c5db941`, revised 2026-09-14.
+Its case counts and unittest-era descriptions are not current pytest
+collection counts or claims that every listed suite was executed. Current
+workspace selection and execution are described in the next section.
 
 For guidance on adding or changing tests, see the companion
 [test-writing practices](test-writing-practices.md).
+
+## Current Local Test Pyramid
+
+Qiling's correctness tests use native pytest with explicit cost, host and
+domain markers. Cost describes the kind of work, not the testing layer:
+`fast` is an in-process contract test, `host_tool` runs more expensive host
+tools, and `guest` executes a real guest. Unit and integration tests can
+therefore occur in any tier; not all Smoke tests are unit tests.
+
+| Tier | Selection | Intended use |
+| --- | --- | --- |
+| Smoke | `fast` or explicitly marked `smoke`, excluding certification | Intended fast feedback; the **entire Qiling run**, including discovery, is bounded to 300 seconds. |
+| Deep | Non-certification eligible tests, including Smoke | Intended broader integration and guest-runtime coverage without the Smoke wall limit. |
+| Certification | Eligible tests, including Deep and explicit certification workloads | Intended qualification, including the ARM64EC workload matrix. |
+
+The [live controller](../.vscode/run-qiling-tests.ps1) fails closed by
+default because test-data isolation is not yet available. For explicitly
+accepted local development, `-AllowUnisolated` (or the lane CLI's
+`--allow-unisolated`) opts out of test-data isolation; Windows Job supervision
+remains required for Python lanes. Handles for children created through Python's
+`_winapi.CreateProcess` hook are captured before resume, but native process
+creation, including direct `ctypes` calls, is not exhaustively audited.
+Resident memory limits are sampled rather than hard caps, so short-lived peaks
+can be missed. The live combined receipt records these limitations. Native
+Unicorn CTest tasks request a 3-GiB hard working-set cap in instrumented test
+cases and sample the process tree, reporting observed breaches after CTest
+exits. Other descendants may not have that cap, and descendant exits are not
+exhaustively accounted for. Build dependencies run outside the sampler.
+Untrusted workloads still require isolation.
+Use a non-packaged PowerShell 7 (MSI or ZIP install) as the first `pwsh` on
+`PATH`, including VS Code's: a Microsoft Store PowerShell process cannot be
+assigned to the test Job, so tests that launch nested `pwsh` fail with
+`AssignProcessToJobObject` access denied.
+
+The task graph selects one Windows lane; retired non-Windows guest cases are
+excluded from normal collection, including exact-node selections. Tier
+expressions also exclude `requires_elf` and `retired_non_windows`; the Windows
+lane excludes `host_linux`.
+
+Every test suite uses the lower of two worker counts: the logical processors
+(including SMT), and the measured per-worker memory estimates that fit in the
+available physical memory measured when the run is planned or launched, after
+a 512-MiB coordinator reserve. The estimates are checked in, with their source
+receipts, percentile and per-backend distributions, in the
+[measurement manifest](../Qiling/tests/manifests/measurements.json), built by
+[measurements.py](../Qiling/tests/tools/measurements.py): heavy workers reserve
+the larger backend p99 of heavy-node peaks (worker plus descendants) rounded up
+to 512 MiB (currently 2 GiB); fast workers reserve the lower of 512 MiB and the
+measured fast p99 (currently 512 MiB); native CTest reserves its largest sampled
+process peak once (× 1.25, rounded up to 512 MiB and capped at the 3.5-GiB
+limit; currently 3.5 GiB) and, per further slot, the largest tree peak beyond
+that process divided by min(parallelism, tests) − 1, × 1.25, rounded up to
+512 MiB (currently 512 MiB).
+Unmeasured fixture preflight checks still reserve 3.5 GiB each. There is no
+fixed worker cap or extra system reserve; an explicit positive `-WorkerBudget`
+(lane `--heavy-workers`) can only narrow the result. The controller records the
+measured inputs, estimates and decision in its plan, then passes them and the
+resolved process-tree limit to the lane, which records them in
+`worker-allocation.json`. The estimates only size worker counts: the sampled
+hard guards remain 3.5 GiB per process and the measured available physical
+memory for the combined process tree, and exceeding either stops the run.
+Certification workloads run exclusively; there are no automatic retries.
+Deep and Certification heavy phases run in ordered waves of 50 nodes per heavy
+worker (at least 100 nodes), each a fresh pytest-xdist invocation with the same
+heavy workers, so retained worker memory cannot accumulate across the whole
+heavy selection. A failed wave stops later waves; their nodes are reported as
+not executed. Heavy nodes run longest first using the manifest's measured
+seconds; unmeasured nodes follow in collection order. Known large-memory nodes
+(a measured peak of at least 3 GiB) are dealt round-robin into different waves.
+Smoke uses the Smoke manifest's measured seconds. In Smoke's overlapped phases,
+heavy workers (at most one per selected heavy node) keep their estimates and
+fast work gets the remaining logical processors and memory.
+Tier tasks do not build or acquire fixtures. Preserve canonical fixture inputs
+and use private worker/node copies.
+
+Qiling supports Windows PE and Windows shellcode on x86, x64 and ARM64, plus
+bounded opt-in ARM64EC hybrid PE execution; Windows ARM32 is unsupported.
+Existing ARM64X evidence uses an ARM64-header hybrid image, not marker-machine
+ARM64EC/ARM64X execution.
+
+Windows x86/x86-64 PE tests also need privately prepared sample and runtime
+fixtures. Malware and anti-analysis sample tests have been removed, but the
+rootfs fork still contains encrypted malware archives; do not extract or execute
+them on a shared machine. Focused C and C++ hello tests passed for both x86
+and x64 on Release and Debug with a temporary verified runtime fixture; this
+does not establish complete x86 or x64 coverage. See
+the [PE fixture setup](../README.md#windows-x86-and-x86-64-pe-fixtures).
+
+### Phase Temp Directories
+
+Each lane phase keeps its pytest basetemp and per-phase `TEMP`/`TMP` under the
+git-ignored `build/qlp/qlp-*` directories in the workspace, with
+`<phase-root>/t` as `TEMP`. They avoid `%TEMP%` because Windows Storage Sense
+deletes files older than seven days, by modification time, from it during a
+run, and fixture copies keep their old modification times. Store Python also
+redirects new folders under `%LOCALAPPDATA%` to a private package location that
+native tools cannot see.
+
+A passing lane removes its phase roots unless a phase's own supervision kept a
+live observation-only native helper such as VCTIP. That root gets a
+`retained.json` owner record, and the next lane reclaims it once every recorded
+member, matched by PID and creation ticks, has exited. A failed lane keeps all
+of its phase roots as evidence. `Clean/Qiling/Test Evidence` removes them along
+with their run root, listing each root's age and size. It keeps any root with a
+live retained member and never touches roots that no cleaned run recorded.
+
+### Final Local Acceptance
+
+The final acceptance root, `build/test-runs/acceptance/20261118-main-27`, is a
+local ignored artifact. Every gate passed against an unchanged, frozen source
+fence of 10,140 files. Runs used explicit unisolated opt-in, partial
+native-descendant accounting, sampled memory limits and automatic
+resource-fitted workers on a host with 32 logical CPUs and 64 GB of RAM (about
+44–47 GB available at launch). The environment was a Python 3.13 venv with
+pytest 8.4.2, pytest-xdist 3.8.0 and psutil 7.2.2, and a non-packaged
+PowerShell 7 first on `PATH`.
+
+Two collections per backend produced the same ordered 4,773 unique nodes on
+Release and Debug: 3,119 in Smoke, 4,743 in Deep and 4,773 in Certification.
+Certification adds 30 nodes to Deep: 24 ARM64EC exception-matrix nodes that
+declare 36 compound workload rows per backend, plus six C++ build/setup
+certification nodes in `tests/test_windows_arm64_cpp.py`
+(`TestCppBuild::test_build_matrix`,
+`TestCppBuild::test_cpp_mode_rejects_a_single_linkage_override` and four
+`TestCppSetup` nodes). The historical 1,564-ID inventory includes five
+explicitly removed sample tests.
+
+| Gate | Release | Debug |
+| --- | --- | --- |
+| Smoke, three consecutive runs | 162.72, 159.31, 158.33 s | 161.39, 162.46, 158.79 s |
+| Deep | 2,671.43 s; 20 heavy workers; peak about 34.8 GB | 2,676.33 s; 21 heavy workers; peak about 35.1 GB |
+| Certification | 4,433.40 s; 21 heavy workers; peak about 36.9 GB | 4,516.05 s; 21 heavy workers; peak about 34.3 GB |
+
+Each Smoke run selected 3,119 nodes, each Deep run 4,743 and each
+Certification run 4,773. All passed except the two expected
+`tests/test_struct.py::test_wchar[windows]` and
+`tests/test_struct.py::test_wchar_array[windows]` xfails, which receipts record
+as skipped. Certification executed all 36 compound rows per backend (72 in
+total). Smoke's allocation fitted 32 fast or 20 heavy workers; its overlapped
+phases ran one heavy and 31 fast workers, with sampled combined tree peaks of
+about 9.6–9.9 GB across the six runs. Every Smoke run stayed within its
+300-second bound; Deep and Certification have a 21,600-second whole-run bound.
+Peaks are sampled process-tree resident memory in decimal GB. There were no
+retries. Receipt audits found every
+selected node exactly once, with no missing or duplicate nodes, no failures and
+no undeclared child exits; the controller enforces declared child exits through
+`expected_child_exit_codes`. Strict build-provenance validation still requires
+the recorded SDK inputs.
+
+For comparison, an earlier accepted Deep run under the former two-heavy-worker
+contract took about 11,100 seconds on Release and 11,736 seconds on Debug.
+
+Through the editor aggregate, `Test/Unicorn/Native/Release` passed all 12 CTest
+tests in 8.59 seconds and recorded its resource-fitted allocation in
+`native.json`. Earlier, all 171 listed Unicorn native cases passed individually
+on each backend under a 3-GiB working-set cap, including the large-memory case
+that commits over 5 GiB.
+
+A `Test/All/Smoke/Release/AllowUnisolated` run through the VS Code task API
+passed the Unicorn native and Python tasks but failed Qiling Smoke after 97.65
+seconds. VS Code's only `pwsh` was the Microsoft Store app alias, so 88
+`tests/test_pytest_workspace.py` nodes that launch nested `pwsh` failed with
+`PermissionError: [WinError 5]` from `AssignProcessToJobObject`, and the
+controller rejected the incomplete lane receipts. A passing editor run is
+still pending a non-packaged PowerShell 7 on VS Code's `PATH`.
 
 ## Package Ownership and Reading Guide
 
@@ -18,7 +184,7 @@ Unicorn's Python, Rust, Go and Java binding tests all belong to **Unicorn**.
 | Test owner | Responsibility under test | Typical input and expected result | Catalog |
 | --- | --- | --- | --- |
 | **Unicorn** | CPU engine and language bindings | Machine-code bytes produce exact register/memory results, callbacks or engine errors | [Unicorn test categories](#unicorn-test-categories) |
-| **Qiling** | Loaders, OS services, ABI, runtime libraries and guest workflows | An executable or firmware image loads, uses the emulated environment and produces the expected behavior | [Qiling test categories](#qiling-test-categories) |
+| **Qiling** | Windows PE loader, OS services, ABI, runtime libraries and guest workflows | A Windows PE or shellcode workload uses the emulated environment and produces the expected behavior | [Qiling test categories](#qiling-test-categories) |
 | **Arm64Emu workspace** | Selection and orchestration of the two packages' tests | Editor tasks select suites and host backends; they do not create a third CPU/OS test implementation | [Workspace selections and results](#workspace-test-selections-and-results) |
 
 Within each package, every category keeps its **purpose, tested features,
@@ -42,13 +208,14 @@ these overlapping labels.
 ## Unicorn Test Categories
 
 **Owner of every test in this section: Unicorn.** These tests can run the
-Unicorn engine directly without Qiling. They do not test PE/ELF loading,
-Windows registry behavior, Linux filesystem emulation, or C++ CRT startup.
+Unicorn engine directly without Qiling. They do not test PE loading,
+Windows registry behavior or C++ CRT startup. CPU architecture tests do not
+imply support for a corresponding Qiling guest OS.
 
 ### U1. Unicorn Native CPU and Engine Tests
 
-**Count:** 170 C cases in 12 CTest executables, identical registrations in the
-inspected Release and Debug builds. **Runner:** CTest launches executables;
+**Count:** 171 C cases in 12 CTest executables, with matching registrations in
+the current private Release and Debug builds. **Runner:** CTest launches executables;
 Acutest selects and evaluates their individual `TEST_LIST` cases.
 
 **Purpose:** establish that the engine executes instructions and honors its
@@ -57,7 +224,7 @@ an engine, selects a CPU model, maps memory, writes a few instructions, sets
 registers, executes, and checks exact values or error codes. This isolates CPU
 and engine defects from any guest operating system or executable loader.
 
-The [CMake test registration](../Unicorn/CMakeLists.txt#L1488) builds samples
+The [CMake test registration](../Unicorn/CMakeLists.txt#L1503) builds samples
 as well as unit-test executables, but registers only the latter with CTest.
 The shared [../Unicorn/tests/unit/unicorn_test.h](../Unicorn/tests/unit/unicorn_test.h)
 provides `OK` and `uc_assert_err` helpers and endian conversions.
@@ -66,7 +233,7 @@ provides `OK` and `uc_assert_err` helpers and endian conversions.
 | --- | ---: | --- | --- | --- |
 | x86 | 54 | Protect x86 execution and engine integration | 16/32/64-bit modes, flags, segmentation, x87/FXSAVE, syscall hooks, MMIO, self-modifying code, nested emulation, MMU/TLB | [test_x86_smc_xor](../Unicorn/tests/unit/test_x86.c#L615) |
 | ARM | 30 | Protect ARM/Thumb and architectural state transitions | Endianness, privilege changes, Cortex-M state, exception return, coprocessor registers, saved contexts and memory hooks | [test_arm_thumb_sub](../Unicorn/tests/unit/test_arm.c#L37) |
-| ARM64 | 15 | Verify AArch64 execution and engine bookkeeping | Stop addresses/counts, code patching, translation invalidation, system registers, hooks, PC synchronization, MMU and memory protection | [test_arm64_until](../Unicorn/tests/unit/test_arm64.c#L20) |
+| ARM64 | 15 | Verify AArch64 execution and engine bookkeeping | Stop addresses/counts, code patching, translation invalidation, system registers, hooks, PC synchronization, MMU and memory protection | [test_arm64_until](../Unicorn/tests/unit/test_arm64.c#L19) |
 | RISC-V | 21 | Protect RV32/RV64 execution and register behavior | PC updates, floating-point registers, ECALL, MMIO, code patching, MMU and privilege behavior | [test_riscv64_ecall](../Unicorn/tests/unit/test_riscv.c#L442) |
 | MIPS | 10 | Prevent branch/delay-slot and decoding regressions | Endianness, stopping in delay slots, MIPS16, floating-point registers and crash reproducers | [test_mips_stop_at_delay_slot](../Unicorn/tests/unit/test_mips.c#L78) |
 | PowerPC | 5 | Verify selected instruction and special-register behavior | Integer/FP arithmetic, system-call instruction, condition registers and special registers | [test_ppc32_fadd](../Unicorn/tests/unit/test_ppc.c#L38) |
@@ -74,24 +241,27 @@ provides `OK` and `uc_assert_err` helpers and endian conversions.
 | SPARC | 1 | Protect virtual-memory access behavior | Virtual reads | [test_virtual_read](../Unicorn/tests/unit/test_sparc.c#L6) |
 | S390X | 1 | Check a basic execution path | Register-load instruction results | [test_s390x_lr](../Unicorn/tests/unit/test_s390x.c#L14) |
 | TriCore | **0** | Placeholder, not active case coverage | No assertions registered | [Empty TEST_LIST](../Unicorn/tests/unit/test_tricore.c#L6) |
-| Shared memory API | 18 | Protect engine memory-management contracts | Map/unmap, protection, MMIO splitting, large/wrapping addresses, snapshots and virtual/physical access | [test_snapshot](../Unicorn/tests/unit/test_mem.c#L278) |
+| Shared memory API | 19 | Protect engine memory-management contracts | Map/unmap, protection, MMIO splitting, large/wrapping addresses, snapshots and virtual/physical access | [test_snapshot](../Unicorn/tests/unit/test_mem.c#L376) |
 | Engine controls | 13 | Verify configurable execution behavior | Mode/page-size queries, exit addresses, translation-cache controls, TLB clearing, stop/IP behavior and no-execute handling | [test_uc_ctl_exits](../Unicorn/tests/unit/test_ctl.c#L92) |
-| **Total** | **170** | | | |
+| **Total** | **171** | | | |
 
 **Cache meaning in this Unicorn category:** translation-block and TLB caches
 belong to the CPU engine. For example,
-[test_arm64_code_patching_count](../Unicorn/tests/unit/test_arm64.c#L90) changes
+[test_arm64_code_patching_count](../Unicorn/tests/unit/test_arm64.c#L89) changes
 an instruction and invalidates its cached translation. This is not Qiling's
 disk cache for loaded DLL images.
 
 **Execution:** the workspace's `Test/Unicorn/Native/Release` and `Debug` tasks select
-this category, with four parallel CTest executables and a 120-second limit per
-executable. Unicorn's [native CI workflow](../Unicorn/.github/workflows/build-uc2.yml#L1)
+this category. CTest runs min(logical processors, registered tests, 1 + the
+measured per-slot estimates that fit in available physical memory after the
+coordinator reserve and the largest-process reserve) executables in parallel,
+with a 120-second limit per executable; the `native.json` receipt records the
+measured inputs, test count, estimates, parallelism and tree limit. Unicorn's [native CI workflow](../Unicorn/.github/workflows/build-uc2.yml#L1)
 also invokes CTest across host/compiler configurations. `--list` enumerates
 cases without executing them.
 
 **Limit:** these are targeted checks, not exhaustive ISA conformance. A test
-name alone is not coverage evidence: [test_arm64_v8_pac](../Unicorn/tests/unit/test_arm64.c#L121)
+name alone is not coverage evidence: [test_arm64_v8_pac](../Unicorn/tests/unit/test_arm64.c#L120)
 executes **CASAL on MAX**, not pointer authentication on A72. CPU syscall
 instruction tests verify instruction/hook behavior, not a whole OS syscall
 implementation.
@@ -205,10 +375,10 @@ guest code, but their purpose is to validate Qiling's loader, OS, ABI or user
 workflow. They may use real binaries/root filesystems, synthetic PE metadata,
 small machine-code probes, mocked external services, or host build tools.
 
-**Inventory:** 482 distinct unittest case IDs across 38 test-named modules;
+**Historical inventory:** 482 distinct unittest case IDs across 38 test-named modules;
 33 unique cases were marked skipped in the inspected Windows environment.
-The twelve counted categories Q1-Q12 below partition those 482 cases. Q13
-contains aggregators and profiling/demo scripts, not additional unique cases.
+The historical total included now-retired non-Windows categories, which are
+not listed below. Historical counts do not represent current selection.
 
 Discovery produces 608 entries if imported cases are counted twice: the
 POSIX aggregator re-imports 65 cases and the performance module 61. Finding a
@@ -231,26 +401,26 @@ Several cases deliberately protect shared x86/x64 behavior too.
 
 | Qiling test class | Cases | Purpose | Features checked and linked example |
 | --- | ---: | --- | --- |
-| WindowsArm64FixtureTests | 8 | Reject incompatible or malformed PE inputs | Machine/native-view and metadata checks; [test_rejects_wrong_machine](../Qiling/tests/test_windows_arm64.py#L211) |
-| WindowsArm64StateTests | 3 | Preserve architectural state across Windows thread operations | TEB/thread setup, scalar/SIMD save/restore; [test_suspend_resume_preserves_arm64_scalar_and_simd_registers](../Qiling/tests/test_windows_arm64.py#L432) |
-| WindowsArm64ModulePathTests | 3 | Expose the correct guest module identity without extra dependencies | Guest paths, truncation, bounded preloads; [test_static_arm64_sample_does_not_force_preload_clr_or_ucrt](../Qiling/tests/test_windows_arm64.py#L499) |
-| WindowsArm64LoaderTests | 17 | Load and bind images correctly or fail with useful context | Imports, forwarded names/ordinals/API sets, cycles, relocations and IAT; [off-preferred-base relocation test](../Qiling/tests/test_windows_arm64.py#L946) |
-| WindowsPeCacheRegressionTests | 2 | Keep shared cached images separate from mutable process state | Export descriptors and private reconstruction; [test_warm_cache_rebuilds_process_data_without_mutating_payload](../Qiling/tests/test_windows_arm64.py#L1063) |
-| WindowsPeEntryFrameTests | 4 | Enter programs with the correct architecture-specific stack frame | x64 entry alignment, return policies and unaffected other paths; [test_x8664_exe_frame_is_independent_of_dependency_outcome](../Qiling/tests/test_windows_arm64.py#L1173) |
-| WindowsStateRegressionTests | 5 | Protect existing process state and termination semantics | x86/x64 TEB layouts and masked exit codes; [test_exit_process_records_guest_status_and_stops_emulation](../Qiling/tests/test_windows_arm64.py#L1258) |
-| WindowsArm64MetadataTests | 9 | Interpret valid unwind metadata and reject invalid records | Function-table stride/ranges, packed flags and xdata validation; [test_rejects_truncated_arm64_xdata_header](../Qiling/tests/test_windows_arm64.py#L1444) |
-| WindowsHeapAlignmentTests | 6 | Supply memory that satisfies the Windows ABI | Alignment after odd allocations, atomics, reuse, bounds and snapshots; [aligned atomic target test](../Qiling/tests/test_windows_arm64.py#L1574) |
-| WindowsArm64AbiTests | 8 | Marshal guest calls and returns correctly | X0-X7 arguments, stack slots, value widths and LR; [test_stack_arguments_start_at_sp_without_shadow_space](../Qiling/tests/test_windows_arm64.py#L1681) |
-| WindowsSelectorTests | 3 | Choose the correct ABI without changing other architectures | ARM64, x86 cdecl/stdcall and x64 convention selection; [test_x86_selector_preserves_cdecl_and_stdcall_distinction](../Qiling/tests/test_windows_arm64.py#L1754) |
-| WindowsCollectorTests | 38 | Build and verify a usable, minimal Windows fixture | DLL/hive copying, hashes, imports/forwarders, overwrite rules and source-independent verification; [test_main_verify_only_uses_existing_rootfs_without_source_inputs](../Qiling/tests/test_windows_arm64.py#L2762) |
+| WindowsArm64FixtureTests | 8 | Reject incompatible or malformed PE inputs | Machine/native-view and metadata checks; [test_rejects_wrong_machine](../Qiling/tests/test_windows_arm64.py#L100) |
+| WindowsArm64StateTests | 3 | Preserve architectural state across Windows thread operations | TEB/thread setup, scalar/SIMD save/restore; [test_suspend_resume_preserves_arm64_scalar_and_simd_registers](../Qiling/tests/test_windows_arm64.py#L321) |
+| WindowsArm64ModulePathTests | 3 | Expose the correct guest module identity without extra dependencies | Guest paths, truncation, bounded preloads; [test_static_arm64_sample_does_not_force_preload_clr_or_ucrt](../Qiling/tests/test_windows_arm64.py#L390) |
+| WindowsArm64LoaderTests | 17 | Load and bind images correctly or fail with useful context | Imports, forwarded names/ordinals/API sets, cycles, relocations and IAT; [off-preferred-base relocation test](../Qiling/tests/test_windows_arm64.py#L856) |
+| WindowsPeCacheRegressionTests | 2 | Keep shared cached images separate from mutable process state | Export descriptors and private reconstruction; [test_warm_cache_rebuilds_process_data_without_mutating_payload](../Qiling/tests/test_windows_arm64.py#L1021) |
+| WindowsPeEntryFrameTests | 4 | Enter programs with the correct architecture-specific stack frame | x64 entry alignment, return policies and unaffected other paths; [test_x8664_exe_frame_is_independent_of_dependency_outcome](../Qiling/tests/test_windows_arm64.py#L1163) |
+| WindowsStateRegressionTests | 5 | Protect existing process state and termination semantics | x86/x64 TEB layouts and masked exit codes; [test_exit_process_records_guest_status_and_stops_emulation](../Qiling/tests/test_windows_arm64.py#L1274) |
+| WindowsArm64MetadataTests | 9 | Interpret valid unwind metadata and reject invalid records | Function-table stride/ranges, packed flags and xdata validation; [test_rejects_truncated_arm64_xdata_header](../Qiling/tests/test_windows_arm64.py#L1478) |
+| WindowsHeapAlignmentTests | 6 | Supply memory that satisfies the Windows ABI | Alignment after odd allocations, atomics, reuse, bounds and snapshots; [aligned atomic target test](../Qiling/tests/test_windows_arm64.py#L1611) |
+| WindowsArm64AbiTests | 8 | Marshal guest calls and returns correctly | X0-X7 arguments, stack slots, value widths and LR; [test_stack_arguments_start_at_sp_without_shadow_space](../Qiling/tests/test_windows_arm64.py#L1723) |
+| WindowsSelectorTests | 3 | Choose the correct ABI without changing other architectures | ARM64, x86 cdecl/stdcall and x64 convention selection; [test_x86_selector_preserves_cdecl_and_stdcall_distinction](../Qiling/tests/test_windows_arm64.py#L1797) |
+| WindowsCollectorTests | 38 | Build and verify a usable, minimal Windows fixture | DLL/hive copying, hashes, imports/forwarders, overwrite rules and source-independent verification; [test_main_verify_only_uses_existing_rootfs_without_source_inputs](../Qiling/tests/test_windows_arm64.py#L2791) |
 | **Total** | **106** | | |
 
-**Local execution:** the workspace's static-C task adds **7** `QLWinSingleTestHelperTests` and **2**
+**Historical selection:** the static-C task added **7** `QLWinSingleTestHelperTests` and **2**
 real acceptance methods from [../Qiling/tests/test_pe.py](../Qiling/tests/test_pe.py),
 giving **115 cases**. Representative methods are
-[test_validate_subprocess_rejects_timeout](../Qiling/tests/test_pe.py#L263),
-[test_pe_win_arm64_hello_static](../Qiling/tests/test_pe.py#L358), and
-[test_pe_win_arm64_hello_static_cached](../Qiling/tests/test_pe.py#L373).
+[test_validate_subprocess_rejects_timeout](../Qiling/tests/test_pe.py#L555)
+and [test_pe_win_arm64_hello_static](../Qiling/tests/test_pe.py#L717), now
+parametrized as `[uncached]` and `[cold-warm-cache]`.
 
 Those nine extra cases are owned by Qiling's shared PE module and counted in
 Q4's source inventory, not twice in the 482 total. **Limit:** the static-C
@@ -274,17 +444,17 @@ typed call observers and warm-cache relocation are tested independently.
 
 | Qiling test class | Cases | Purpose | Features checked and linked example |
 | --- | ---: | --- | --- |
-| ChpeVersionTests | 4 | Decode complete supported native-view metadata | Version layouts, truncated/unknown headers and bounds; [test_supported_versions_decode_their_complete_headers](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L245) |
-| DynamicBuildTests | 2 | Keep guest build identities separate | `/MD` output isolation and unchanged `/MT` defaults; [test_md_build_keeps_existing_static_output](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L292) |
-| DynamicWorkflowTests | 2 | Keep editor/CLI execution aligned with acceptance | Task/profile inputs and ordinary CLI; [test_normal_qltool_run_uses_the_native_profile](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L355) |
-| NativeCrtPolicyTests | 17 | Execute only the intended native runtime code | Actual module ownership, opt-in boundaries, overrides, return observers and per-process cache policy; [test_api_observers_surround_real_native_execution](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L440) |
-| NativeCrtInitializationTests | 6 | Distinguish successful DLL startup from errors | Initializer return, timeout/early-stop rejection and TEB last-error state; [test_timeout_cannot_count_as_success](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L719) |
-| UcrtApiSetTests | 7 | Resolve runtime dependencies to the correct real host | CRT API-set names, exports and nested/cyclic forwarders; [test_collector_follows_required_nested_api_set_forwarders](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L793) |
-| DynamicFixtureTests | 3 | Make dependency overrides private and verifiable | Canonical names, architecture checks, verification without source directories; [test_override_is_private_canonical_and_source_independent](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L881) |
-| DynamicSetupTests | 4 | Prevent setup from corrupting other fixtures | Destination overlap/junction guards, hashes and runtime pin; [test_junction_cannot_alias_the_static_fixture](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1038) |
-| DynamicAcceptanceTests | 2 | Prove the selected real C application works | Native formatting/startup/exit, uncached and cold/warm runs; [test_cold_and_warm_native_crt](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1070) |
-| WarmCrtRelocationTests | 1 | Prevent a previously observed warm-IAT regression | Restored image base and unchanged cached payload; [test_relocated_warm_iat_uses_restored_base_and_preserves_payload](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1098) |
-| A72FeatureTests | 2 | Avoid claiming unavailable CPU features through Windows APIs | A72 LSE/RCpc reporting and unchanged other-architecture policy; [test_a72_never_advertises_lse_or_rcpc](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1157) |
+| ChpeVersionTests | 4 | Decode complete supported native-view metadata | Version layouts, truncated/unknown headers and bounds; [test_supported_versions_decode_their_complete_headers](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L204) |
+| DynamicBuildTests | 2 | Keep guest build identities separate | `/MD` output isolation and unchanged `/MT` defaults; [test_linkage](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L260) |
+| DynamicWorkflowTests | 2 | Keep editor/CLI execution aligned with acceptance | Task/profile inputs and ordinary CLI; [test_normal_qltool_run_uses_the_native_profile](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L319) |
+| NativeCrtPolicyTests | 17 | Execute only the intended native runtime code | Actual module ownership, opt-in boundaries, overrides, return observers and per-process cache policy; [test_api_observers_surround_real_native_execution](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L379) |
+| NativeCrtInitializationTests | 6 | Distinguish successful DLL startup from errors | Initializer return, timeout/early-stop rejection and TEB last-error state; [test_timeout_cannot_count_as_success](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L677) |
+| UcrtApiSetTests | 7 | Resolve runtime dependencies to the correct real host | CRT API-set names, exports and nested/cyclic forwarders; [test_collector_follows_required_nested_api_set_forwarders](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L758) |
+| DynamicFixtureTests | 3 | Make dependency overrides private and verifiable | Canonical names, architecture checks, verification without source directories; [test_override_is_private_canonical_and_source_independent](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L841) |
+| DynamicSetupTests | 4 | Prevent setup from corrupting other fixtures | Destination overlap/junction guards, hashes and runtime pin; [test_static_alias](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1008) |
+| DynamicAcceptanceTests | 2 | Prove the selected real C application works | Native formatting/startup/exit, uncached and cold/warm runs; [test_cold_and_warm_native_crt](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1044) |
+| WarmCrtRelocationTests | 1 | Prevent a previously observed warm-IAT regression | Restored image base and unchanged cached payload; [test_warm_iat_uses_relocated_base_without_rewrite](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1070) |
+| A72FeatureTests | 2 | Avoid claiming unavailable CPU features through Windows APIs | A72 LSE/RCpc reporting and unchanged other-architecture policy; [test_a72_never_advertises_lse_or_rcpc](../Qiling/tests/test_windows_arm64_dynamic_crt.py#L1130) |
 | **Total** | **50** | | |
 
 **Limit:** this is bounded dynamic-runtime coverage. Feature-reporting tests
@@ -307,18 +477,18 @@ uses the intended binaries, CPU, native code and assertions.
 
 | Qiling test class | Cases | Purpose | Features checked and linked example |
 | --- | ---: | --- | --- |
-| CppEvidenceTests | 5 | Ensure the harness observes genuine native execution | Real decoded non-control instructions, full Python-hook audit, pinned private dispatcher identity; [test_branches_and_hints_do_not_count_as_native_computation](../Qiling/tests/test_windows_arm64_cpp.py#L565) |
-| CppCacheIsolationTests | 2 | Keep writable test state and recorded results isolated | Selected registry overlay removal, exclusive result creation and identity validation; [test_result_recorder_preserves_identity_and_rejects_duplicates](../Qiling/tests/test_windows_arm64_cpp.py#L640) |
-| CppCoreAcceptanceTests | 3 | Prove native core C++ behavior for both linkages | Output, allocation, RTTI/cross-casts, virtual dispatch, lifetimes and actual DLL closure; [test_core_runtime_and_types_for_both_linkages](../Qiling/tests/test_windows_arm64_cpp.py#L658) |
-| CppWorkflowTests | 2 | Make the usable workflows match the tested contract | Exact task dependencies, selectors, profile/backend paths and real CLI runs; [test_tasks_keep_both_linkages_and_all_workload_choices](../Qiling/tests/test_windows_arm64_cpp.py#L699) |
-| CppBuildTests | 2 | Produce distinct reproducible guest build identities | Eight builds, linkage/optimization flags, PE imports and artifact hashes; [test_cpp_builds_both_linkages_without_changing_c_outputs](../Qiling/tests/test_windows_arm64_cpp.py#L767) |
-| CppCollectorTests | 5 | Avoid loading another workload's dependencies | Per-sample requirements, union closure, source-independent verification and legacy API compatibility; [test_union_keeps_static_and_dynamic_requirements_separate](../Qiling/tests/test_windows_arm64_cpp.py#L893) |
-| CppSetupTests | 3 | Verify all samples without overwriting existing C fixtures | Eight identities, current output hashes and protected roots; [test_cpp_setup_rejects_both_existing_c_roots_before_writes](../Qiling/tests/test_windows_arm64_cpp.py#L994) |
-| CppNativePolicyTests | 35 | Bound native delegation and preserve other Windows behavior | Actual-owner runtime/unwind/pointer/SList/memset targets, rejection rules, overrides, cache isolation and legacy x64 fallback; [native memset audit/fill test](../Qiling/tests/test_windows_arm64_cpp.py#L1342) |
-| NativeArm64UnwindTests | 3 | Test real native unwinding separately from whole applications | SDK context layout, packed/full-xdata frames, saved GPR/SIMD state and default-off rejection; [native frame-restoration test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L157) |
-| NtContinueBoundaryTests | 15 | Restore a guest context without an ordinary API return clobbering it | Register masks, X18 preservation, aliases, rollback, missing targets and observer cleanup; [test_continue_group_masks_restore_only_requested_register_sets](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L363) |
-| CppExceptionAcceptanceTests | 1 | Prove compiler-generated exception semantics across four builds | Typed/nested catches, mismatch rejection, cross-frame unwind, rethrow identity, RAII and constructor-failure cleanup; [four-identity exception test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L687) |
-| CppCacheMatrixTests | 1 | Prove warm execution does not inherit a prior process's initialized state | Sixteen cold/warm runs with exact cache operations, native behavior and no warm rewrite; [test_all_build_identities_with_cold_and_warm_cache](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L706) |
+| CppEvidenceTests | 5 | Ensure the harness observes genuine native execution | Real decoded non-control instructions, full Python-hook audit, pinned private dispatcher identity; [test_branches_and_hints_do_not_count_as_native_computation](../Qiling/tests/test_windows_arm64_cpp.py#L169) |
+| CppCacheIsolationTests | 2 | Keep writable test state and recorded results isolated | Selected registry overlay removal, exclusive result creation and identity validation; [test_result_recorder_preserves_identity_and_rejects_duplicates](../Qiling/tests/test_windows_arm64_cpp.py#L259) |
+| CppCoreAcceptanceTests | 3 | Prove native core C++ behavior for both linkages | Output, allocation, RTTI/cross-casts, virtual dispatch, lifetimes and actual DLL closure; [test_core_matrix](../Qiling/tests/test_windows_arm64_cpp.py#L284) |
+| CppWorkflowTests | 2 | Make the usable workflows match the tested contract | Exact task dependencies, selectors, profile/backend paths and real CLI runs; [test_tasks_keep_both_linkages_and_all_workload_choices](../Qiling/tests/test_windows_arm64_cpp.py#L317) |
+| CppBuildTests | 2 | Produce distinct reproducible guest build identities | Eight builds, linkage/optimization flags, PE imports and artifact hashes; [test_build_matrix](../Qiling/tests/test_windows_arm64_cpp.py#L388) |
+| CppCollectorTests | 5 | Avoid loading another workload's dependencies | Per-sample requirements, union closure, source-independent verification and legacy API compatibility; [test_union_keeps_static_and_dynamic_requirements_separate](../Qiling/tests/test_windows_arm64_cpp.py#L517) |
+| CppSetupTests | 3 | Verify all samples without overwriting existing C fixtures | Eight identities, current output hashes and protected roots; [test_cpp_setup_rejects_both_existing_c_roots_before_writes](../Qiling/tests/test_windows_arm64_cpp.py#L660) |
+| CppNativePolicyTests | 35 | Bound native delegation and preserve other Windows behavior | Actual-owner runtime/unwind/pointer/SList/memset targets, rejection rules, overrides, cache isolation and legacy x64 fallback; [native memset audit/fill test](../Qiling/tests/test_windows_arm64_cpp.py#L1039) |
+| NativeArm64UnwindTests | 3 | Test real native unwinding separately from whole applications | SDK context layout, packed/full-xdata frames, saved GPR/SIMD state and default-off rejection; [native frame-restoration test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L200) |
+| NtContinueBoundaryTests | 15 | Restore a guest context without an ordinary API return clobbering it | Register masks, X18 preservation, aliases, rollback, missing targets and observer cleanup; [test_groups](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L423) |
+| CppExceptionAcceptanceTests | 1 | Prove compiler-generated exception semantics across four builds | Typed/nested catches, mismatch rejection, cross-frame unwind, rethrow identity, RAII and constructor-failure cleanup; [four-identity exception test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L820) |
+| CppCacheMatrixTests | 1 | Prove warm execution does not inherit a prior process's initialized state | Sixteen cold/warm runs with exact cache operations, native behavior and no warm rewrite; [test_cache_matrix](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L838) |
 | **Total** | **77** | | |
 
 These acceptance tests require more than a success message. They check actual
@@ -331,11 +501,10 @@ cleanup; see [../Qiling/examples/src/windows/except/TestCppEx.cpp](../Qiling/exa
 
 #### Qiling C++ execution isolation and DLL cache checks
 
-Windows acceptance uses [QLWinSingleTest](../Qiling/tests/test_pe.py#L185) to
-execute cases in child processes. This avoids retaining large amounts of
-Unicorn state in the Windows Python process and allows the harness to reject
-child crashes, exceptions and timeouts. The test framework also has dedicated
-tests for the process wrapper itself, not just guest programs.
+Windows acceptance uses [QLWinSingleTest](../Qiling/tests/support/windows_pe.py#L197) to
+execute cases in child processes and reject direct-child crashes, exceptions
+and timeouts. This does not establish descendant ownership; the live
+controller remains blocked. The framework also tests the process wrapper.
 
 The cache under test here is **Qiling's PE/DLL loading cache**, not Unicorn's
 CPU translation/TLB cache. **Uncached** disables the DLL cache, **cold** starts
@@ -379,115 +548,33 @@ evidence. The shared PE module also contains the ARM64 C acceptance methods.
 
 **How it is tested:** real PE binaries and shellcode exercise guest behavior;
 small fake-process tests validate the runner's crash/timeout handling. Selected
-cases use [QLWinSingleTest](../Qiling/tests/test_pe.py#L185) child processes to
+cases use [QLWinSingleTest](../Qiling/tests/support/windows_pe.py#L197) child processes to
 release engine resources and propagate failures reliably.
 
 | Qiling component / class | Cases | Purpose | Features checked and linked example |
 | --- | ---: | --- | --- |
-| Shared PE / PETest | 27 | Protect executable loading and Windows application behavior | PE startup, imports, hooks, CLI arguments, TLS/FLS, clipboard and cache paths, including two ARM64 C acceptance methods; [test_pe_win_x8664_hello](../Qiling/tests/test_pe.py#L338) |
-| Shared PE / QLWinSingleTestHelperTests | 7 | Ensure a broken child run cannot be reported as a pass | Timeout, exit-code and exception handling; [test_validate_subprocess_rejects_timeout](../Qiling/tests/test_pe.py#L263) |
-| PE system / PETest | 2 | Exercise selected DLL/system and driver paths | Loading and executing the supplied Windows system examples; [test_pe_win_x86_sality](../Qiling/tests/test_pe_sys.py#L28) |
-| Windows shellcode / PEShellcodeTest | 4 | Test Windows execution without a normal PE entry path | Shellcode and pointer-access behavior; [test_windowssc_x86](../Qiling/tests/test_peshellcode.py#L40) |
-| x86 C++ / CppTests_x86 | 2 | Protect basic 32-bit C++ workflows | Hello World and C++ type behavior; [test_cpp_helloworld](../Qiling/tests/test_windows_cpp_x86.py#L23) |
-| x64 C++ / CppTests_x8664 | 6 | Protect existing 64-bit runtime and exception behavior | Hello World, types, C++ exceptions, software SEH and filtered/unfiltered unhandled cases; [test_cpp_helloworld](../Qiling/tests/test_windows_cpp_x8664.py#L23) |
-| Windows debugger / DebuggerTest | 1 | Verify the Windows guest debugger path | PE execution through the GDB integration; [test_pe_gdbdebug](../Qiling/tests/test_windows_debugger.py#L42) |
-| **Total** | **49** | | |
+| Shared PE / PETest | 23 | Protect executable loading and Windows application behavior | PE startup, imports, hooks, CLI arguments, TLS/FLS, clipboard and cache paths, including two ARM64 C acceptance methods; [test_pe_win_hello](../Qiling/tests/test_pe.py) |
+| Shared PE / QLWinSingleTestHelperTests | 7 | Ensure a broken child run cannot be reported as a pass | Timeout, exit-code and exception handling; [test_validate_subprocess_rejects_timeout](../Qiling/tests/test_pe.py#L555) |
+| PE system / PETest | 1 | Exercise Windows driver paths | Loading and executing the x64 driver example; [test_pe_win_x8664_driver](../Qiling/tests/test_pe_sys.py) |
+| Windows shellcode / PEShellcodeTest | 4 | Test Windows execution without a normal PE entry path | Shellcode and pointer-access behavior; [test_windows_shellcode](../Qiling/tests/test_peshellcode.py#L67) |
+| x86 C++ / CppTests_x86 | 2 | Protect basic 32-bit C++ workflows | Hello World and C++ type behavior; [test_cpp_helloworld](../Qiling/tests/test_windows_cpp_x86.py#L42) |
+| x64 C++ / CppTests_x8664 | 6 | Protect existing 64-bit runtime and exception behavior | Hello World, types, C++ exceptions, software SEH and filtered/unfiltered unhandled cases; [test_cpp_helloworld](../Qiling/tests/test_windows_cpp_x8664.py#L42) |
+| Windows debugger / DebuggerTest | 1 | Verify the Windows guest debugger path | PE execution through the GDB integration; [test_pe_gdbdebug](../Qiling/tests/test_windows_debugger.py#L74) |
+| **Total** | **44** | | |
 
 **Limit:** the workspace's 28-case x64 parity selection is a subset assembled
 from these and other Qiling modules, not this entire category. Some existing
 x64 passes tolerate dependency-initialization bailouts; they are not proof that
 every loaded DLL completes all startup behavior.
 
-### Q5. Qiling ELF, POSIX and Linux Integration
+A scoped run of 17 x64 PE, driver and C++ nodes passed on both backends using
+a private verified fixture. Release took 150.68 seconds and Debug 151.68
+seconds. This is not the full parity selection or complete Deep acceptance.
 
-**Owner:** Qiling. **Count:** 85 cases. **Purpose:** verify that Qiling can
-load Unix-style programs and implement enough OS behavior for their workflows.
-Unlike Unicorn ECALL/syscall-instruction tests, these check the surrounding
-file, process, memory and network behavior supplied by Qiling.
+### Historical non-Windows categories
 
-**Execution and limits:** predominantly real guest programs using the relevant
-root filesystem; some tests also need host networking or platform facilities.
-Different guest architectures test the same OS concepts through different ABIs.
-Discovery alone does not establish that every fixture/platform is usable.
-
-| Qiling suite | Cases | Purpose | Features checked and linked example |
-| --- | ---: | --- | --- |
-| ELFTest in ELF module | 53 | Verify loading and ordinary OS integration | Static/dynamic ELF, syscalls/hooks, snapshots, paths, files, directory entries, mappings and epoll; [test_elf_linux_arm64](../Qiling/tests/test_elf.py#L448) |
-| ELFTest in multithread module | 24 | Protect process/thread and concurrent I/O behavior | execve/cloexec, clone, thread scheduling and TCP/UDP/HTTP workloads; [test_multithread_elf_linux_arm64](../Qiling/tests/test_elf_multithread.py#L90) |
-| ELF_KO_Test | 3 | Exercise selected Linux kernel-module environments | Loading and running supplied module examples; [test_demigod_m0hamed_x86](../Qiling/tests/test_elf_ko.py#L19) |
-| RISCVTest | 4 | Exercise RISC-V Linux through Qiling's loader and OS | RV32/RV64 guest program execution; [test_riscv32_hello_linux](../Qiling/tests/test_riscv.py#L14) |
-| Router ELFTest | 1 | Test an application-level embedded Linux workflow | Tenda AC15 HTTP daemon execution; [test_tenda_ac15_arm](../Qiling/tests/test_tendaac15_httpd.py#L33) |
-| **Total** | **85** | | |
-
-### Q6. Qiling Mach-O and macOS Integration
-
-**Owner:** Qiling. **Count:** 3 cases. **Purpose:** exercise the Mach-O loader
-and the selected emulated macOS user/kernel-extension environments. These are
-platform integration tests, not CPU-only tests or a claim to emulate all macOS.
-
-| Qiling suite | Cases | Features checked and purpose | Example |
-| --- | ---: | --- | --- |
-| MACHOTest in user module | 2 | Load and run selected x64 macOS executables with their guest dependencies | [test_macho_macos_x8664](../Qiling/tests/test_macho.py#L21) |
-| MACHOTest in kext module | 1 | Exercise a supplied kernel-extension loading/execution path | [test_macho_macos_superrootkit](../Qiling/tests/test_macho_kext.py#L23) |
-
-**Execution:** the separate [macOS test script](../Qiling/tests/test_macho.sh#L1)
-selects these modules; macOS libraries and kext fixtures are prerequisites, not
-automatically supplied by the local ARM64 Linux smoke task.
-
-### Q7. Qiling Firmware, UEFI and Raw-Code Integration
-
-**Owner:** Qiling. **Count:** 28 cases. **Purpose:** validate execution
-environments that do not follow an ordinary desktop executable path. Here
-Qiling's firmware mapping, peripherals or service hooks are the main subject;
-Unicorn still executes the underlying instructions.
-
-| Qiling suite | Cases | Purpose | Features checked and linked example |
-| --- | ---: | --- | --- |
-| MCUTest | 18 | Verify firmware interactions with modeled hardware | GPIO/LED, UART, DMA, I2C, SPI, interrupts, timers, RTOS, snapshots and patching on selected MCUs; [test_mcu_dma_stm32f411](../Qiling/tests/test_mcu.py#L114) |
-| Test_UEFI | 2 | Exercise the supplied UEFI execution environment | Selected x64 UEFI applications and their service interactions; [test_x8664_uefi_santizier](../Qiling/tests/test_uefi.py#L24) |
-| BlobTest | 2 | Test loading/execution of raw images | Supplied raw-code/bootloader workflows; [test_uboot_arm](../Qiling/tests/test_blob.py#L17) |
-| TestShellcode | 6 | Exercise OS/architecture setup without a full executable | Selected raw shellcode workflows, including Linux x86; [test_linux_x86](../Qiling/tests/test_shellcode.py#L91) |
-| **Total** | **28** | | |
-
-**Execution and limits:** tests use their firmware or shellcode fixtures. A
-passing peripheral example does not establish cycle-accurate hardware timing,
-every device register, or all firmware on that MCU family.
-
-### Q8. Qiling Other Guest Platforms
-
-**Owner:** Qiling. **Count:** 8 cases. **Purpose:** protect distinct platform
-loaders and execution environments that are not interchangeable with Linux or
-Windows. Each uses its own guest sample and platform assumptions.
-
-| Qiling suite | Cases | Features checked and purpose | Example |
-| --- | ---: | --- | --- |
-| Android / TestAndroid | 2 | Selected Android ARM64 guest execution; both cases were marked skipped in the inspected environment | [test_android_arm64](../Qiling/tests/test_android.py#L49) |
-| EDL / TestAndroid | 1 | Selected ARM64 EDL workload, not general Android application coverage | [test_edl_arm64](../Qiling/tests/test_edl.py#L51) |
-| QNX / QNXTest | 3 | QNX-specific program loading and execution, including a static ARM sample | [test_arm_qnx_static](../Qiling/tests/test_qnx.py#L19) |
-| DOS / DOSTest | 1 | Selected 8086 DOS program and environment | [test_dos_8086_hello](../Qiling/tests/test_dos.py#L19) |
-| DOS EXE / DOSTest | 1 | The separate DOS EXE loading path | [test_dos_8086_hello](../Qiling/tests/test_dos_exe.py#L13) |
-| **Total** | **8** | | |
-
-**Limit:** these small platform selections are smoke/integration coverage, not
-comprehensive platform compatibility. Required guest assets and skip markers
-must be checked before treating an inventory count as executable coverage.
-
-### Q9. Qiling Debugger and Analysis Integration
-
-**Owner:** Qiling. **Count:** 15 cases, excluding the separate Windows
-debugger case already counted in Q4. **Purpose:** check that external or
-interactive analysis tools see and control the emulated program correctly,
-not merely that the program can execute without a debugger.
-
-| Qiling suite | Cases | Features checked and purpose | Example |
-| --- | ---: | --- | --- |
-| DebuggerTest in debugger module | 7 | GDB/debugger interaction with guest execution and control | [test_gdbdebug_file_server](../Qiling/tests/test_debugger.py#L103) |
-| DebuggerTest in QDB module | 6 | Qiling debugger operation on selected guest architectures/workflows | [test_qdb_mips32el_hello](../Qiling/tests/test_qdb.py#L28) |
-| R2Test | 2 | radare2 address/analysis integration | [test_addr_flag](../Qiling/tests/test_r2.py#L22) |
-
-**Execution and limits:** these can require optional debugger/analysis tools;
-both radare2 cases were marked skipped in the inspected environment. Test
-discovery is therefore not evidence that all debugger integrations were run.
+The snapshot also counted non-Windows guest and analysis suites. They are
+retired from normal Windows-only collection and are not current workflows.
 
 ### Q10. Qiling Structures, Paths, History and CPU-Model Contracts
 
@@ -498,10 +585,10 @@ memory. They are not a replacement for guest-program acceptance.
 
 | Qiling suite / class | Cases | Purpose | Features checked and linked example |
 | --- | ---: | --- | --- |
-| StructTestLinux and StructTestWindows | 18 | Keep Python representations consistent with guest memory | Structure load/save, references, nested fields, volatile reads/writes and wchar layout; [shared test_load_from](../Qiling/tests/test_struct.py#L77) |
-| TestPathUtils | 3 | Translate guest paths independently of host conventions | NT/POSIX path conversion; [test_convert_nt_to_posix](../Qiling/tests/test_pathutils.py#L32) |
-| HistoryTest | 4 | Make execution-history queries reliable | Selection of executed mappings, including regex filtering; [test_get_regex_matching_exec_maps](../Qiling/tests/test_history.py#L49) |
-| CpuModelsTest | 7 | Keep Qiling model enums synchronized with Unicorn's API constants | Name/value correspondence across CPU-model enums; [test_arm64_cpu_models](../Qiling/tests/test_cpu_models.py#L50) |
+| StructTestLinux and StructTestWindows | 18 | Keep Python representations consistent with guest memory | Structure load/save, references, nested fields, volatile reads/writes and wchar layout; [shared test_load_from](../Qiling/tests/test_struct.py#L115) |
+| TestPathUtils | 3 | Translate guest paths independently of host conventions | NT/POSIX path conversion; [test_convert_nt_to_posix](../Qiling/tests/test_pathutils.py#L37) |
+| HistoryTest | 4 | Make execution-history queries reliable | Selection of executed mappings, including regex filtering; [test_get_regex_matching_exec_maps](../Qiling/tests/test_history.py#L54) |
+| CpuModelsTest | 7 | Keep Qiling model enums synchronized with Unicorn's API constants | Name/value correspondence across CPU-model enums; [test_arm64_cpu_models](../Qiling/tests/test_cpu_models.py#L39) |
 | **Total** | **32** | | |
 
 **Counting and limits:** the two structure classes each inherit seven common
@@ -519,59 +606,25 @@ that a direct `Qiling(...)` test can miss.
 
 | Qiling test class | Cases | Features checked and purpose | Example |
 | --- | ---: | --- | --- |
-| Qltool_Test | 5 | CLI invocation and execution arguments | [test_qltool_exec_args](../Qiling/tests/test_qltool.py#L26) |
-| InstalledQltool_Test | 3 | Installed command/version and example integration | [test_qltool_version_and_examples](../Qiling/tests/test_qltool.py#L74) |
+| Qltool_Test | 5 | CLI invocation and execution arguments | [test_qltool_exec_args](../Qiling/tests/test_qltool.py#L126) |
+| InstalledQltool_Test | 3 | Installed command/version and example integration | [test_qltool_version_and_examples](../Qiling/tests/test_qltool.py#L192) |
 
-**Execution:** these run through the CLI test module and are also selected by
-Qiling's POSIX aggregator. They are distinct from Q3's two tests of this
-workspace's C++ task graph and selected C++ CLI commands.
+**Historical scope:** these CLI cases were distinct from Q3's two tests of the
+C++ task graph and selected C++ CLI commands.
 
 **Limit:** these cases cover selected commands and arguments, not every option
 combination or guest format. Installed-command tests also require the package
 to be installed in the environment used by the runner.
 
-### Q12. Qiling Kernel Proxy
+### Q13. Qiling Profiling and Demonstration Scripts
 
-**Owner:** Qiling. **Count:** 21 cases in `KernelProxyTest`; all were marked
-skipped on the inspected Windows host. **Purpose:** verify the optional path
-that forwards selected system calls to a proxy, rather than implement every
-call using Qiling's normal OS emulation.
-
-**Features checked:** proxy startup/lifetime, IPC, syscall name/number
-translation, return errors, file-descriptor translation/duplication, guest
-input/output buffers and user-hook precedence. The linked
-[test_ptr_out_writes_back_to_guest_memory](../Qiling/tests/test_kernel_proxy.py#L419)
-checks output-buffer handling across that boundary.
-
-**Execution and limits:** this is optional integration coverage dependent on a
-usable proxy environment. Its inventory must not be described as 21 local
-passes or general host-kernel compatibility.
-
-### Q13. Qiling Aggregation, Profiling and Demonstration Scripts
-
-**Owner:** Qiling. **Additional unique unittest cases:** zero. **Purpose:**
-assemble existing suites, measure performance or demonstrate a workflow. These
-files explain why counting test-named modules or discovered entries can inflate
-the apparent functional inventory.
-
-| Qiling script | Count unit | Purpose and features | Example / limit |
-| --- | --- | --- | --- |
-| POSIX aggregator | 65 re-imported cases | Select existing ELF, RISC-V and CLI test classes as one suite | [test_posix module](../Qiling/tests/test_posix.py#L1); not 65 new cases |
-| Performance runner | 61 reused methods | Profile ELF, Mach-O and shellcode workloads with cProfile and write timing data | [ql_profile](../Qiling/tests/test_perf.py#L34); catches exceptions while profiling, so not an independent correctness gate |
-| Windows stdio demonstration | 0 discovered unittest cases | Drive guest I/O and inspect instruction counts in a standalone workflow | [solve](../Qiling/tests/test_windows_stdio.py#L37); not a unittest class |
-
-**Package CI selection:** the checked-in
-[Linux test script](../Qiling/tests/test_onlinux.sh#L1) selects 140 discovered
-cases in this inventory. The [Windows script](../Qiling/tests/test_pe.bat#L1)
-selects 42 unittest cases plus the standalone stdio demonstration. The
-[Qiling CI workflow](../Qiling/.github/workflows/build-ci.yml#L1) chooses these
-platform scripts; it does not simply run every one of the 482 unique cases.
-These counts describe selection, not a claim that every CI platform passed.
-
-**Qiling inventory reconciliation:** Q1-Q12 contain
-106 + 50 + 78 + 49 + 85 + 3 + 28 + 8 + 15 + 32 + 8 + 21 = **483 unique cases**.
-Adding Q13's re-imported 65 and 61 gives **609 discovery entries**, not new
-coverage.
+These are not additional correctness tests. The
+[profiler](../Qiling/tests/tools/profile_qiling_tests.py) profiles one explicit
+pytest node and returns its pytest exit status; the
+[viewer](../Qiling/tests/tools/view_perf_results.py) opens its `.perf` output.
+The [Windows stdio example](../Qiling/examples/crackme_x86_windows_instruction_count.py)
+is a standalone demonstration. Current node counts are determined by
+collection, not the historical inventory above.
 
 ## Workspace Test Selections and Results
 
@@ -581,32 +634,23 @@ which package contains those tests even when a task name omits the package.
 
 The task definitions are in [../.vscode/tasks.json](../.vscode/tasks.json).
 
-| Local task or selection | Test owner | Count per backend | Selected category and purpose |
-| --- | --- | --- | --- |
-| `Test/Unicorn/Native/Release` or `Debug` | **Unicorn** | 12 executables / 170 C cases | U1: native CPU/engine checks |
-| `Test/Unicorn/Python/Release` or `Debug` | **Unicorn** | 7 unittest cases | Strict shared-memory and callback-exception binding regressions |
-| `Test/Qiling/Linux ARM64/Release` or `Debug` | **Qiling** | 9 unittest cases | Q10's seven CPU-enum checks and Q5's two dynamic/static ARM64 Linux ELF runs |
-| `Test/Qiling/Windows ARM64 C MT/Release` or `Debug` | **Qiling** | 115 unittest cases | Q1 plus nine shared Q4 methods: validate the Windows foundation and real static-C path |
-| `Test/Qiling/Windows ARM64 C MD/Release` or `Debug` | **Qiling** | 50 unittest cases | Q2: validate native dynamic C runtime integration |
-| `Test/Qiling/Windows ARM64 C++/Release` or `Debug` | **Qiling** | 78 unittest cases | Q3: validate selected C++ semantics, native evidence, build/workflow and cache contracts |
-| `Test/Qiling/Windows ARM64EC Foundation/Release` or `Debug` | **Qiling** | Foundation modules | Validate no-CRT ARM64EC/x64 mixed execution and workflows |
-| `Test/Qiling/Windows ARM64EC Runtime/Release` or `Debug` | **Qiling** | Foundation plus runtime modules | Validate normal runtime and uncached/cold/warm ARM64EC matrices |
-| `Test/All/Release` or `Debug` | **Both packages**, selected by the workspace | All preceding configured suites | Comprehensive orchestration for one backend; the ARM64EC Runtime task intentionally overlaps Foundation coverage |
-| Original x64 parity selection | **Qiling** | 28 unittest cases | Subset of Q4 and Q10 protecting existing Windows behavior; [local runner](../build/x64-parity/run_suite.py#L1) |
+| Local task or selection | Owner | Purpose |
+| --- | --- | --- |
+| `Test/Unicorn/Native/{Release,Debug}` | Unicorn | Native CPU/engine CTest suites |
+| `Test/Unicorn/Python/{Release,Debug}` | Unicorn | Binding memory and callback regressions |
+| `Test/Qiling/{Smoke,Deep,Certification}/{Release,Debug}` | Qiling | Local tier on the selected backend; all three tiers passed at controller level on both backends (see [Final Local Acceptance](#final-local-acceptance)) |
+| `Test/Qiling/Windows ARM64 {C MT,C MD,C++}/{Release,Debug}` | Qiling | Focused Deep domain; its nodes passed in the accepted Deep runs, but the focused task was not run separately |
+| `Test/Qiling/Windows ARM64EC {Exceptions,Foundation,Runtime}/{Release,Debug}` | Qiling | Hybrid Deep domain; its nodes passed in the accepted Deep runs, but the focused task was not run separately |
+| `Test/All/{Smoke,Deep,Certification}/{Release,Debug}` | Both packages | Unicorn tasks plus the selected Qiling tier; Smoke/Release is the default. A passing editor run of `Test/All/Smoke/Release/AllowUnisolated` requires a non-packaged PowerShell 7 on VS Code's `PATH` |
 
-The task selections overlap portions of the repository inventory. For example,
-the static-C task includes PE helper and acceptance methods that also appear
-in the general PE module; task totals are not a partition of the 482 cases.
-
-For a focused Qiling check, run
-`python -m unittest -v test_windows_arm64_cpp.CppEvidenceTests` from its test
-directory with the workspace environment configured. `PYTHONPATH` selects the
-local Unicorn Python binding; `LIBUNICORN_PATH` selects the Release or Debug
-native engine DLL. Qiling tests remain Qiling-owned in either configuration.
+The [controller](../.vscode/run-qiling-tests.ps1) supports exact `-Node` and
+`-Domain` selection and disables live execution by default. Explicit
+unisolated execution retains the limitations described above.
 
 ### Retained Verified Results and Their Limits
 
-The retained local acceptance run records the following on **each** backend:
+An earlier, pre-pytest-migration local acceptance run recorded the following on
+**each** backend. These historical results do not certify the current source:
 
 | Test owner / selection | Release | Debug |
 | --- | --- | --- |
@@ -617,7 +661,7 @@ The retained local acceptance run records the following on **each** backend:
 
 All **48 official C++ workload records** and **3,283 protected C/x64 file
 hashes** were verified. The evidence is in
-[../build/windows-arm64-cpp-acceptance/20260911T2302026275470Z/summary.json](../build/windows-arm64-cpp-acceptance/20260911T2302026275470Z/summary.json).
+`build/windows-arm64-cpp-acceptance/20260911T2302026275470Z/summary.json`.
 This is a local ignored artifact and may not exist in another clone.
 
 These are Qiling acceptance results using Unicorn as the engine. This table

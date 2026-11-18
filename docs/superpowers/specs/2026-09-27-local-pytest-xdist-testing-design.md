@@ -1,5 +1,12 @@
 # Local Qiling Testing Pyramid: Pytest And Xdist Redesign
 
+> **Scope superseded:** The user subsequently restricted this workspace to
+> Windows hosts and Windows guests. WSL and non-Windows guest requirements
+> below are historical. The user subsequently accepted partial descendant
+> accounting and sampled resident-memory thresholds for local development;
+> they are not hard containment guarantees. Test-data isolation remains
+> unavailable without explicit unisolated opt-in.
+
 Date: 2026-09-27
 
 Status: Approved design. This specification covers local developer test
@@ -62,7 +69,8 @@ about 7.1 hours. These workloads cannot share one inner-loop meaning.
 
 ### In Scope
 
-- Every Qiling Python correctness test collected from `Qiling/tests`.
+- Qiling Python correctness tests collected from `Qiling/tests`, except
+  workloads that load ELF binaries.
 - Native pytest fixtures, parametrization, markers, collection hooks, and
   pytest-xdist scheduling.
 - Local Windows and WSL execution from VS Code tasks or equivalent local
@@ -77,6 +85,9 @@ about 7.1 hours. These workloads cannot share one inner-loop meaning.
 
 ### Out Of Scope
 
+- ELF-loaded workloads in the local test tiers. The ELF implementation and
+  its tests remain available for direct expert execution; raw-code Linux and
+  all other non-ELF workloads remain in scope.
 - CI configuration, remote workers, hosted runners, or CI sharding policy.
 - Change-aware test selection.
 - Converting Unicorn's native C tests away from CTest.
@@ -218,13 +229,21 @@ correctness or silently rewrite markers.
 
 ### Purpose Tier
 
-- `smoke`: representative host-tool or guest nodes admitted to the inner loop.
+- `smoke`: an optional marker for reviewed non-fast nodes admitted to the inner
+  loop; the runtime fixture collector verification remains in Smoke as
+  `host_tool` after its cost reclassification.
 - ordinary deep coverage: all non-certification nodes; no marker is needed.
 - `certification`: exhaustive combinatorial or evidence-publication work that
   runs only when explicitly selected.
 
-`smoke` and `certification` are mutually exclusive. Fast contracts are all
-included in Smoke unless a measured and reviewed exception is documented.
+`smoke` and `certification` are mutually exclusive. All supported fast contracts
+are included in Smoke unless a measured and reviewed exception is documented.
+
+The `requires_elf` marker identifies actual ELF-loading workloads, not a Linux
+guest OS or an ELF-named test module. The local Smoke, Deep, and Certification
+tiers exclude those nodes. Collection manifests record a boolean `requires_elf`
+for every node; the controller rejects missing or conflicting scope metadata,
+reports excluded nodes in its plan, and rejects an explicitly selected ELF node.
 
 ### Host And Capability
 
@@ -275,23 +294,23 @@ WSL setup is a prerequisite error when a selected tier contains Linux-host
 nodes; it is not converted into a broad skip.
 
 Before general WSL routing is accepted, a focused pilot must pass on both Linux
-Unicorn configurations. The pilot verifies source/backend identity, Unix
-`socketpair` and inherited-descriptor behavior, one raw proxy syscall/FD case,
-one real `x8664_linux` kernel-proxy node, both Android guest identities, the
-POSIX path node, child cleanup, and unchanged cached rootfs inputs. Failure
-blocks WSL routing and remains visible; it does not move those nodes back to the
-Windows lane or waive them from their natural tier.
+Unicorn configurations. The supported pilot verifies source/backend identity,
+Unix `socketpair` and inherited-descriptor behavior, one raw proxy syscall/FD
+case, the POSIX path node, child cleanup, and unchanged cached rootfs inputs.
+Failure blocks WSL routing and remains visible; it does not move those nodes
+back to the Windows lane or waive them from their natural tier.
 
 Current host guards require finer classification during conversion:
 
-- Both tests in [test_android.py](../../../Qiling/tests/test_android.py) are
-  `guest + host_linux` and require `arm64_android6.0`.
+- Real Android guest nodes in [test_android.py](../../../Qiling/tests/test_android.py)
+  require ELF and are outside the local tiers; the non-ELF contracts remain.
 - [test_kernel_proxy.py](../../../Qiling/tests/test_kernel_proxy.py) currently
   skips its whole class outside Linux. Pure IPC serialization and pointer-size
   contracts become cross-platform `fast` nodes. The no-proxy baseline is merged
   with its existing Linux guest owner when equivalence is proven. Genuine proxy
   lifecycle, host-syscall, FD, and pointer-marshalling nodes remain
-  `guest + host_linux` and require `x8664_linux`.
+  `guest + host_linux`, require `x8664_linux`, and are outside the local tiers
+  when they load ELF.
 - The POSIX-only direction in
   [test_pathutils.py](../../../Qiling/tests/test_pathutils.py) is
   `fast + host_linux`; its NT-host direction remains `fast + host_windows`.
@@ -299,10 +318,9 @@ Current host guards require finer classification during conversion:
   `requires_r2`, not inherently WSL-routed. It runs on a host where the pinned
   optional dependency is installed and its fixture is available.
 
-Kernel proxy tests are expected to work under WSL 2 because the implementation
-uses an ordinary Unix socket pair, inherited file descriptors, libc `syscall`,
-and an explicitly supported x86-64 host syscall table. This remains a claim to
-verify during migration, not a passing result.
+Kernel proxy implementation uses an ordinary Unix socket pair, inherited file
+descriptors, libc `syscall`, and an x86-64 host syscall table. Excluding its
+ELF-loaded guest tests is not a claim that those tests pass.
 
 ## Collection And Deduplication
 
@@ -341,10 +359,10 @@ plan and that no node was dropped or assigned to both hosts.
 
 Deduplication follows these rules:
 
-1. Remove duplicate discovery. [test_posix.py](../../../Qiling/tests/test_posix.py)
+1. Remove duplicate discovery. `Qiling/tests/test_posix.py`
    no longer wildcard-imports correctness suites; marker expressions replace
    that aggregate.
-2. Move [test_perf.py](../../../Qiling/tests/test_perf.py) outside test
+2. Move `Qiling/tests/test_perf.py` outside test
    discovery as an explicit profiling tool. Its exception-suppressing loop is
    not correctness evidence.
 3. Convert loops and `subTest` matrices to pytest parametrization so rows become
@@ -369,10 +387,12 @@ one reviewed disposition:
 - `preserved` with its new node ID;
 - `parametrized` with its new parameterized node IDs;
 - `merged` with the owning replacement node and equivalence evidence; or
-- `declassified` with the profiling/demo/tool destination and rationale.
+- `declassified` with the profiling/demo/tool destination and rationale; or
+- `removed` with a reason and no replacement when the user explicitly removes
+  the case from the supported test scope.
 
-The disposition map, not a lower total count, proves that the migration did not
-silently discard coverage.
+The disposition map, not a lower total count, records any explicitly removed
+coverage and proves that the migration did not silently discard coverage.
 
 For a preserved or parametrized case that can run locally, the old selector and
 new node run against the same immutable fixture/backend before cutover and must
@@ -464,28 +484,58 @@ inputs. The controller writes the normalized union to
 `build/test-runs/<run-id>/receipts.json` and references its hash from
 `summary.json`.
 
+Tests that explicitly exercise a failing child process declare its asserted
+nonzero exit codes with `@pytest.mark.expected_child_exit_codes(...)`. Their
+node receipts retain every observed child exit and include the validated codes;
+the controller rejects undeclared or malformed nonzero exits. Old receipts
+without this optional field retain the original fail-closed behavior.
+
 ## Parallel Scheduling
 
-Each local tier runs in two ordered phases per participating host lane:
+Each participating host lane uses two phase types:
 
 1. `fast` uses xdist work stealing and a high adaptive worker count.
 2. `host_tool` and `guest` use xdist load grouping and a conservative adaptive
    worker count.
 
-If a fast phase fails, no expensive phase starts. Windows and WSL lanes share
-one controller-level CPU and memory budget; each lane may not independently
-consume the machine-wide maximum.
+For Smoke, fast and heavy phases may run concurrently after selection and
+prerequisite validation if a reviewed non-fast node is selected. Overlapping
+heavy workers (at most one per selected heavy node) keep their measured heavy
+estimates; the fast wave gets the remaining logical processors and the fast
+estimates that fit in the remaining available memory. A later fast wave may
+reclaim the heavy share after the heavy phase has completed.
 
-The heavy-worker cap is the minimum of:
+For the Windows Smoke fast-wave schedule, keep the two selected domains with
+the largest node counts as separate waves and combine all remaining domains
+into one deterministic wave. Break equal counts by first-seen domain order,
+preserve node order within each wave, and order waves by their first selected
+node. This bounds the current eight-domain Smoke run to three fast-phase
+launches while retaining separate process pools for its two largest domains;
+it does not change selection, worker allocation, or resource limits.
 
-- capacity derived from available physical CPU resources;
-- available memory divided by the measured high-water mark per heavy worker;
-- the current host lane's compatible worker limit; and
-- an explicit local override.
+If either overlapping phase fails, cancel the other phase, stop launching
+subsequent waves, retain failure evidence, and fail the lane. Already-started
+heavy work is not represented as prevented. The lane supervises the combined
+process tree against the existing per-process and aggregate memory limits and
+waits for its owned children before publishing the failed result. Deep and
+Certification retain ordered phases: a fast failure prevents the heavy phase
+from starting.
 
-Until reliable receipts exist, the heavy default is two workers. A measured
-resource model may raise or lower it. Fast concurrency is computed separately
-and may be substantially higher. Neither pool uses unbounded `-n auto`.
+Windows and WSL lanes share one controller-level CPU and memory budget; each
+lane may not independently consume the machine-wide maximum.
+
+Every pool, and every other parallel test runner, uses the lower of the logical
+processor count (including SMT) and the number of measured per-worker memory
+estimates that fit in the available physical memory measured at plan/launch
+time, after the 512-MiB coordinator reserve. The heavy, fast and native CTest
+estimates are derived from passing receipts and checked in with their
+provenance (source receipts, percentile, per-backend distribution); the 3.5-GiB
+per-process threshold remains the hard sampled guard. There is no fixed cap; an
+explicit local override can only narrow the result. The sampled process-tree
+limit is the measured available physical memory, passed from the controller to
+the lane. Deep and Certification heavy waves hold 50 nodes per heavy worker, at
+least 100, schedule measured heavy nodes longest first and deal known
+large-memory nodes into different waves. Neither pool uses unbounded `-n auto`.
 
 Use xdist's maintained scheduling hooks and `--dist worksteal` or
 `--dist loadgroup`; do not introduce a project-specific scheduler unless the two
@@ -546,15 +596,17 @@ Every command selects one backend explicitly.
 
 ### Qiling Tiers
 
-- `Test/Qiling/Smoke/<Release|Debug>` runs every locally applicable `fast` node,
-  then representative `host_tool` and `guest` nodes marked `smoke`. The complete
-  command, including any naturally selected WSL nodes, must remain below five
-  minutes on the current development machine with prepared fixtures.
-- `Test/Qiling/Deep/<Release|Debug>` runs every locally applicable node except
-  `certification`. It is intended for significant checkpoints rather than every
-  edit.
-- `Test/Qiling/Certification/<Release|Debug>` runs every locally applicable
-  Qiling node, including exhaustive matrices and evidence publication. It is
+- `Test/Qiling/Smoke/<Release|Debug>` runs every supported locally applicable `fast` node
+  and any reviewed `host_tool` or `guest` nodes marked `smoke`. The runtime
+  fixture collector verification is retained as a `host_tool` Smoke node. The
+  complete command, including any
+  naturally selected WSL nodes, must remain below five minutes on the current
+  development machine with prepared fixtures.
+- `Test/Qiling/Deep/<Release|Debug>` runs every supported locally applicable node
+  except `certification`. It is intended for significant checkpoints rather than
+  every edit.
+- `Test/Qiling/Certification/<Release|Debug>` runs every supported locally
+  applicable Qiling node, including exhaustive matrices and evidence publication. It is
   explicitly allowed to take hours.
 
 Focused domain commands remain available as marker or path selections. They use
@@ -565,7 +617,8 @@ The supported controller interface is tier/backend plus optional `--domain`,
 `--node`, or `--last-failed`; it translates those inputs into registered pytest
 marker expressions for each host lane. Raw `pytest -m` and exact node IDs remain
 available for expert debugging, but workspace tasks do not encode ad hoc `-k`
-expressions. `--last-failed` selects node IDs from the previous combined receipt;
+expressions. Expert pytest commands can still select ELF tests directly.
+`--last-failed` selects node IDs from the previous combined receipt;
 the new receipt links those IDs to newly retained evidence paths.
 
 ### Workspace Aggregates
@@ -578,8 +631,8 @@ the new receipt links those IDs to newly retained evidence paths.
   all configured Unicorn checks.
 
 Independent package commands may overlap only when the controller's global
-resource budget permits it. Aggregate selection must execute each Qiling node
-exactly once.
+resource budget permits it. Aggregate selection must execute each supported
+Qiling node exactly once.
 
 `--last-failed` and explicit node-ID selection are supported local conveniences.
 Change-aware selection is not part of this feature. No command automatically
@@ -587,10 +640,9 @@ pairs Release and Debug.
 
 ## Smoke Coverage Contract
 
-Smoke includes all fast contracts plus a deterministic representative vertical
-slice from every locally supported guest family:
+Smoke includes all supported fast contracts. The six previously selected real guest
+representatives now belong to Deep:
 
-- ARM64 Linux;
 - Windows ARM64 C `/MT`;
 - Windows ARM64 C `/MD`;
 - Windows ARM64 C++;
@@ -598,25 +650,30 @@ slice from every locally supported guest family:
 - ARM64EC Runtime; and
 - one compound ARM64EC exception topology.
 
-Linux-host and optional-capability nodes join Smoke only when their actual
-coverage role earns `smoke`; they are not included or excluded merely because
-of WSL. A coverage-contract test verifies the required family set and exact
-representative identities. Cache modes and alternate matrix axes stay out of
-Smoke unless they are the unique owner of a regression.
+These nodes retain their existing guest execution, fixtures, and assertions in
+Deep. Their exclusion means Smoke no longer establishes a
+real-guest vertical slice for those families; such integration failures are
+detected by Deep or Certification. The compound node keeps its historical
+`smoke` name, not a Smoke tier marker. ELF-loaded workloads are excluded from
+all local tiers; raw-code Linux tests remain eligible.
+
+Linux-host and optional-capability nodes are routed according to their host and
+capability, not included or excluded merely because of WSL. Non-fast nodes may
+be admitted to Smoke only by a reviewed selection change. A coverage-contract
+test verifies the exact selection and that the six moved nodes remain in Deep.
 
 `Qiling/tests/manifests/local-smoke.json` contains a schema version,
 five-minute budget, required family names, and the exact semantic node IDs with
 their host, cost class, fixture prerequisites, and coverage rationale. The
-`smoke` markers and this manifest must agree exactly at collection. Migration
-fills the concrete node IDs only after the disposition inventory exists; the
-written design intentionally does not guess names before conversion.
+required family list includes the runtime collector. The selected markers and this manifest
+must agree exactly at collection.
 
 The disposition inventory must close before the Smoke manifest is finalized.
 The coverage-contract test and exact-node execution must pass before timing is
 measured. If WSL nodes are selected, both WSL pilot configurations must also
 pass first.
 
-The representative set may change only through review with measured timing and
+The Smoke selection may change only through review with measured timing and
 coverage rationale. Incidental file order or newly collected parameters cannot
 silently expand the inner loop.
 
@@ -630,7 +687,8 @@ silently expand the inner loop.
   processes, canonical-input changes, shared-output collisions, or failed
   cleanup fail the run.
 - No test is automatically retried.
-- A failed fast phase prevents expensive execution.
+- A failed Smoke phase cancels its overlapping peer and prevents later waves;
+  for ordered tiers, a failed fast phase prevents expensive execution.
 - Existing explicit known limitations retain precise dispositions; they are not
   generalized into platform-wide skips.
 
@@ -686,8 +744,8 @@ Cutover requires all of the following:
 - Full Windows and WSL `pytest --collect-only` passes with deterministic,
   duplicate-free node IDs.
 - Every collected node has exactly one cost class and valid tier/host markers.
-- All locally available converted tests pass on both explicitly selected host
-  backend configurations at least once.
+- All supported, locally available converted tests pass on both explicitly
+  selected host backend configurations at least once.
 - The full 72-row ARM64EC compound exception certification passes on Release and
   Debug after conversion.
 - Three consecutive prepared-fixture Smoke runs per backend, including any
@@ -695,7 +753,7 @@ Cutover requires all of the following:
 - Canonical inputs remain byte-for-byte unchanged through every acceptance run.
 - Worker crash, timeout, leak, collision, and mutation negative controls are
   observed to fail the owning gate.
-- The new aggregate task graph selects each Qiling node exactly once.
+- The new aggregate task graph selects each supported Qiling node exactly once.
 - [test-writing-practices.md](../../test-writing-practices.md) describes native
   pytest fixtures, parametrization, markers, isolation, xdist safety, WSL
   routing, and evidence expectations.

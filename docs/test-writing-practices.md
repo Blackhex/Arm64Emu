@@ -6,9 +6,14 @@ the inventory describes what exists; this guide describes how to add useful,
 maintainable evidence. Recommendations are grounded in the inspected test
 harnesses, not a claim that every legacy test already meets this standard.
 
-Source baseline: **2026-09-14**, using the packages and suites described in the
-inventory. Test counts and recorded pass results belong in that inventory,
-not in assertions that require an unchanged repository-wide count.
+The inventory contains a historical source snapshot; use the current code and
+task definitions for selection. Test counts and recorded pass results do not
+belong in assertions that require an unchanged repository-wide count.
+
+Qiling's supported scope is Windows PE and Windows shellcode on x86, x64 and
+ARM64, with a bounded explicit ARM64EC hybrid PE path. Windows ARM32 is not
+supported. Real ARM64X evidence uses an ARM64-header hybrid image; it does not
+prove execution of marker-machine ARM64EC or ARM64X images.
 
 ## 1. Choose the Owner and Test Location
 
@@ -18,12 +23,12 @@ layer that can reproduce the behavior without unrelated dependencies.
 
 | Behavior being changed | Owner and preferred location | What the test should establish |
 | --- | --- | --- |
-| Instructions, architectural registers, CPU execution limits | **Unicorn**, existing architecture C suite; [ARM64 example](../Unicorn/tests/unit/test_arm64.c#L20) | Exact architectural results or engine errors without a guest OS |
-| Shared memory, snapshots, hooks, engine controls | **Unicorn**, appropriate shared C suite; [memory snapshot example](../Unicorn/tests/unit/test_mem.c#L278) | Public engine API semantics, including observable state after the operation |
+| Instructions, architectural registers, CPU execution limits | **Unicorn**, existing architecture C suite; [ARM64 example](../Unicorn/tests/unit/test_arm64.c#L19) | Exact architectural results or engine errors without a guest OS |
+| Shared memory, snapshots, hooks, engine controls | **Unicorn**, appropriate shared C suite; [memory snapshot example](../Unicorn/tests/unit/test_mem.c#L376) | Public engine API semantics, including observable state after the operation |
 | Python callback exceptions, buffer conversion, binding lifetime | **Unicorn**, binding or regression suite; [callback exception regression](../Unicorn/tests/regress/hook_raises_exception.py#L22) | The language boundary behaves correctly, not only the underlying C API |
-| PE/ELF loading, imports, ABI, emulated OS state | **Qiling**, existing loader/platform test class; [loader relocation example](../Qiling/tests/test_windows_arm64.py#L946) | Correct guest environment, memory layout, calls and failure behavior |
-| Fixture collection, build commands, task selection, child-process handling | **Qiling** for the existing Windows harness tests; [process helper example](../Qiling/tests/test_pe.py#L263) | Infrastructure cannot stage the wrong inputs or misreport failed execution as success |
-| Real guest startup, runtime libraries, exceptions and normal exit | **Qiling**, relevant acceptance class; [C++ exception example](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L687) | The selected application works through the real loader, engine and runtime |
+| Windows PE loading, imports, ABI, emulated OS state | **Qiling**, existing loader/platform test class; [loader relocation example](../Qiling/tests/test_windows_arm64.py#L856) | Correct guest environment, memory layout, calls and failure behavior |
+| Fixture collection, build commands, task selection, child-process handling | **Qiling** for the existing Windows harness tests; [process helper example](../Qiling/tests/test_pe.py#L555) | Infrastructure cannot stage the wrong inputs or misreport failed execution as success |
+| Real guest startup, runtime libraries, exceptions and normal exit | **Qiling**, relevant acceptance class; [C++ exception example](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L820) | The selected application works through the real loader, engine and runtime |
 
 Extend a nearby test file/class before creating another one. Add a new module
 only when it represents a distinct responsibility or fixture boundary. Do not
@@ -75,7 +80,7 @@ that was never observed.
 The [Unicorn callback regression](../Unicorn/tests/regress/hook_raises_exception.py#L24)
 is a compact example: it expects `ValueError` and exactly two hook calls. A
 test that merely caught and printed the exception would miss the callback-order
-contract. Qiling's [process-helper tests](../Qiling/tests/test_pe.py#L263) likewise
+contract. Qiling's [process-helper tests](../Qiling/tests/test_pe.py#L555) likewise
 check the error and the required terminate/join behavior.
 
 ### Fixtures, Mocks and Determinism
@@ -89,6 +94,13 @@ Use mocks to control a dependency or inject a specific failure, not to replace
 the behavior the test claims to prove. Qiling's fake-process tests legitimately
 test timeout policy without launching a hung process. Native CRT acceptance
 cannot replace a CRT function with Python and still claim native execution.
+Synthetic runtime-oracle and fake-child orchestration controls use the explicit
+`synthetic_runtime_builds` fixture for private build metadata, not installed
+compiler/archive receipts. Their real-file staging and immutability checks remain
+active. Never apply this fixture to guest acceptance or relax real provenance
+validation when a host toolchain no longer matches an immutable build receipt.
+The fixture must be declared on the concrete control class or method; inherited
+test methods and indirect fixture requests are rejected as well as guest tests.
 Scope patches with context managers and restore changed environment variables,
 working directories and streams. Keep test-only helpers out of production APIs.
 
@@ -97,7 +109,7 @@ working directories and streams. Keep test-only helpers out of production APIs.
 ### Native C Engine Tests
 
 Follow the local Acutest conventions rather than adding a new framework.
-The [ARM64 until test](../Unicorn/tests/unit/test_arm64.c#L20) shows the complete
+The [ARM64 until test](../Unicorn/tests/unit/test_arm64.c#L19) shows the complete
 pattern: setup, initialized registers, bounded emulation, state assertions,
 then engine closure.
 
@@ -123,18 +135,18 @@ then engine closure.
 7. Close engines and free contexts/other owned resources. Leave each case
    independent of the next one.
 8. Register the function in the file's `TEST_LIST`. A compiled but unregistered
-   function is not a test case. The [ARM64 registration list](../Unicorn/tests/unit/test_arm64.c#L668)
+   function is not a test case. The [ARM64 registration list](../Unicorn/tests/unit/test_arm64.c#L667)
    is the immediate model; only a genuinely new executable needs corresponding
-   [CMake registration](../Unicorn/CMakeLists.txt#L1488).
+   [CMake registration](../Unicorn/CMakeLists.txt#L1503).
 
 For code-patching regressions, distinguish rewriting bytes from invalidating
-their cached translations. The [count-limited patch test](../Unicorn/tests/unit/test_arm64.c#L90)
+their cached translations. The [count-limited patch test](../Unicorn/tests/unit/test_arm64.c#L89)
 checks results before and after patching and explicitly removes the affected
 translation. Do not flush unrelated caches in a test whose purpose is to check
 automatic invalidation.
 
 **CPU-model rule:** test the intended model, not whichever model passes. The
-existing [test_arm64_v8_pac](../Unicorn/tests/unit/test_arm64.c#L121) actually
+existing [test_arm64_v8_pac](../Unicorn/tests/unit/test_arm64.c#L120) actually
 executes CASAL on MAX. Its name is not evidence of pointer-authentication
 coverage, and a MAX pass does not establish A72 compatibility.
 
@@ -166,15 +178,14 @@ configuration and workload. Repeat measurements and report variation rather
 than turning one elapsed-time sample into a correctness assertion. Keep
 correctness checks outside the measured region unless their overhead is part
 of the measurement. The [copy-on-write benchmark](../Unicorn/tests/benchmarks/cow/benchmark.c#L137)
-uses randomized memory writes, POSIX APIs and GSL: record or control the random
-seed for comparisons and check platform dependencies before assuming it runs
-in the Windows CTest environment.
+uses randomized memory writes and platform-specific dependencies; it is not
+part of the Windows CTest selection.
 
 ## 4. Writing Qiling Tests
 
 ### Focused Contracts and Synthetic Inputs
 
-Use `unittest.TestCase`, `test_*` methods and the existing class helpers. For
+Use native pytest functions or plain classes and the existing helpers. For
 loader/ABI policy, prefer a small synthetic image, metadata record or emulator
 probe when it can reproduce the defect without a complete Windows installation.
 Pair it with real-binary acceptance when startup or native runtime behavior is
@@ -184,22 +195,24 @@ Reuse appropriate helpers in the owning module instead of copying a second
 PE builder, fixture collector or ABI setup. Negative tests should exercise the
 real parser/selector and assert a specific exception or message. Failure
 injection should happen at the dependency boundary; follow the
-[failed-load cleanup test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L664)
+[failed-load cleanup test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L709)
 when checking that a failed operation leaves no temporary native admission.
 
-Use `self.subTest(...)` for the same contract over configurations and put the
-identity in its arguments. Give different behaviors separate methods. Remember
-that a parameter loop is one unittest method with several executions, not
-several new discovered cases. Avoid importing `TestCase` classes into another
-discovered module unless it is intentionally an aggregator: Qiling's POSIX
-and profiling modules already demonstrate how discovery can duplicate IDs.
+Parameterize distinct cases with stable IDs so each has its own receipt. Give
+different behaviors separate tests and avoid importing test classes into
+another discovered module. Assign exactly one cost (`fast`, `host_tool`, or
+`guest`) and domain marker; add host, Smoke, certification and fixture
+requirements as needed. Follow the nearest existing test and
+[marker support](../Qiling/tests/support/markers.py). Legacy `unittest.TestCase`
+collection is rejected.
 
 ### Real Guest and Windows Runtime Acceptance
 
 For resource-heavy Windows guest execution, use the existing
-[QLWinSingleTest](../Qiling/tests/test_pe.py#L185) child-process wrapper and an
+[QLWinSingleTest](../Qiling/tests/support/windows_pe.py#L197) child-process wrapper and an
 explicit timeout. It propagates child exceptions, rejects abnormal exit and
-terminates timed-out children. Lightweight pure contract tests do not need
+terminates timed-out direct children, but does not establish ownership of all
+descendants. Lightweight pure contract tests do not need
 one process per assertion. Do not silently replace its `multiprocess` backend
 with a different multiprocessing API; current callers rely on its callable
 serialization behavior.
@@ -215,9 +228,9 @@ Build success from independent observations:
 | Normal completion | Observed termination with the expected status, not just a default zero exit field or a timeout return |
 | Exception/lifetime semantics | Ordered catch/destructor events, payload and rethrow identity, and cleanup of partially constructed objects |
 
-The [static-C success predicate](../Qiling/tests/test_pe.py#L58) requires output,
+The [static-C success predicate](../Qiling/tests/support/windows_pe.py#L57) requires output,
 visited native symbols, observed termination and the exit code. The
-[C++ exception acceptance test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L687)
+[C++ exception acceptance test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L820)
 adds exact events and native throw/handler/dispatch/unwind evidence.
 
 For the native Windows ARM64 suites, retain the existing full Python CRT-hook
@@ -235,8 +248,8 @@ A72; raising the CPU model changes the requirement rather than proving it.
 ### Private Fixtures and Qiling's DLL Cache
 
 Stage writable guest state in a temporary directory using existing helpers,
-such as [the Windows staging helper](../Qiling/tests/test_pe.py#L128) and the
-C++ per-identity staging used by [the cache matrix](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L706).
+such as [the Windows staging helper](../Qiling/tests/support/windows_pe.py#L145) and the
+C++ per-identity staging used by [the cache matrix](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L838).
 Select only the required dependency closure; do not make a static workload
 pass by preloading dynamic-runtime DLLs from another sample.
 
@@ -245,6 +258,14 @@ binaries, personal registry data, generated caches and machine-local acceptance
 logs out of source control. Collector/setup changes need tests for destination
 overlap, aliases, hashes and source-independent verification; preserve the
 existing guards against overwriting another fixture.
+Declare writable private output roots explicitly. Successful teardown validates
+declared paths and immutable copies before publishing success or deleting the
+sandbox; integrity failures retain the private evidence.
+Each single-owner worker seed is copied in place and sealed by writing complete
+metadata last, not by renaming a populated directory under readers. Canonical
+and completed-seed verification precede final read-only hardening and directory
+guards. Interrupted publication retains unsealed evidence and cannot return a
+usable seed; only its owning worker may rebuild that verified partial/stale copy.
 
 When changing **Qiling's PE/DLL loading cache**, test three distinct states:
 
@@ -281,17 +302,21 @@ when changing its runtime, fixtures or cache contract.
 
 Use explicit, justified skips for unavailable platform capabilities, not for
 unexpected failures in supported scenarios. Preserve known skip reasons and
-report new ones. Existing tolerated DLL-initialization bailouts are a coverage
+report new ones. Optional directory-symlink/junction skips must use their
+declared central capability fixtures and record stable receipt reasons. Missing
+selected r2 or required runtime prerequisites remain errors, not permitted skips.
+Existing tolerated DLL-initialization bailouts are a coverage
 qualification, not a pattern for weakening new acceptance tests.
 
 ### Profiling Existing Qiling Workloads
 
-Reuse functional workloads for profiling, but run them through their assertion
-runner separately. Qiling's [profiling helper](../Qiling/tests/test_perf.py#L34)
-collects cProfile data; its surrounding batch loop suppresses exceptions, so
-batch completion is not evidence that every profiled test passed. Record the
-workload, backend and fixture/cache state with measurements, keep generated
-profiles out of source control, and do not count reused methods as new tests.
+Reuse functional workloads for profiling, but run them through their controlled
+assertion runner separately. Qiling's
+[profiling helper](../Qiling/tests/tools/profile_qiling_tests.py) collects
+cProfile data for one explicit pytest node and propagates its exit status.
+Record the workload, backend and fixture/cache state with measurements, keep
+generated profiles out of source control, and do not count reused nodes as
+new tests.
 
 ## 5. Register, Run and Report the Tests
 
@@ -315,41 +340,114 @@ not run every legacy reproducer.
 
 ### Qiling: Select a Method or Class Explicitly
 
-This example runs the existing process-helper contract class. It assumes the
-workspace virtual environment is prepared and the selected Unicorn DLL built.
-Run from the workspace root in a test terminal:
+The [live controller](../.vscode/run-qiling-tests.ps1) fails closed by default
+because test-data isolation is not yet available. Explicit `-AllowUnisolated`
+permits opted-in development runs; Windows Job supervision remains required
+for Python lanes. Named-Job invocations add a repository-owned startup hook
+directory to `PYTHONPATH`; ordinary Python startup installs the same idempotent
+native child hook as pytest configuration, and startup failures terminate before
+user code. Standard `-I`/`-S` startup semantics are not overridden. Known current
+Python-family launches use the actual runtime with CPython's native venv
+initialization, preserving requested argv and interpreter identity without the
+venv redirector's extra Job. Use a prepared non-packaged PowerShell 7 first on
+`PATH`, including the `PATH` VS Code uses: a Microsoft Store PowerShell process
+cannot be assigned to the test Job, so tests that launch nested `pwsh` fail
+with `AssignProcessToJobObject` access denied.
+Handles for children created through Python's
+`_winapi.CreateProcess` hook are captured before resume, but native process
+creation, including direct `ctypes` calls, is not exhaustively audited.
+Partial-native supervisors use verified non-killing Jobs: membership and CIM
+ancestry are observations, not native termination authority. Only captured task
+roots/children and matching captured Python creators may be explicitly stopped.
+Before cleanup, retain PID/creation, image/argv, state, available resources,
+authority and disposition; an unobserved/live exit is null.
+A still-present member that cannot be opened or identified (Windows denies this
+during a process's final exit) gets a bounded 2-second settle within the
+whole-run deadline: absence records an unobserved exit; a WMI creation time
+that differs from the member's records a replaced identity; a still-unopenable
+observation-only member is retained untouched as `unknown` for retained-member
+classification, while a captured member still fails closed. Members already in
+a terminal state (exited, unobserved exit, replaced identity) are never reopened.
+Inventory publication uses immutable, hash-bound generation snapshots under a
+declared run/Job stream. Readers validate the contiguous chain and use only the
+latest snapshot per stream; final process status names the actual final file.
+An open old reader must not block publication or cause an overwrite/retry.
+Resident sampling continues in memory between lifecycle publications, with
+current resources and peaks durably captured before cleanup.
+Known-task error cleanup must not repeat failed inventory reads or depend on a
+failed publication succeeding: stop the known root first, then only captured
+children whose identity still matches. Record primary and cleanup errors separately.
+Bound redirected log draining by the remaining whole-run deadline; cancellation
+closes only controller-owned IO, records truncation and settles its copy tasks
+without killing an uncertain inherited-pipe holder. Continue visible-member
+resource accounting while draining.
+Finalize matching held process handles even when another PID cannot be opened;
+that PID still fails the observation closed after the held exits are recorded.
+A terminating member can briefly refuse identity reads or handle opens. Settle it
+for a bounded two seconds by its held handle signal or departure from the Job
+list; an identity still unreadable while live after that bound fails closed.
+Record signaled exit codes after authorized stops and before closing handles.
+An unobserved PID that vanishes or leaves the Job list becomes a null-exit absence
+with its original error. Pre-resume declarations read after Job enumeration are
+history, not termination authority until the identity is opened and matched.
+Future creation-epoch floats use UTC; FILETIME ticks remain the authority guard.
+An unreadable live image remains unknown/incomplete; only a matching held
+creation identity, real signaled exit and captured metadata can reconcile exit.
+A late installed
+MSVC compiler helper may qualify partial cleanup only through its actual
+run-local identity and a matching private compiler build/receipt, while left
+untouched. Every repository cl.exe builder manifest schema counts; a
+fixture-owned build tree deleted before phase end counts only through the
+snapshot its creating worker verified and recorded before node teardown; the
+controller re-verifies such a proof by the retained snapshot's digest, its
+location in this scope's authority root and its manifest/tool binding.
+A basename or apparent ancestry alone cannot qualify it. Unclassified
+survivors, known child failures, startup errors and bounds remain failures.
+Keep node/phase/temp evidence while observed members may use it, and include
+visible retained members in subsequent phase and controller resource samples.
+Phase basetemps and per-phase `TEMP`/`TMP` live under the git-ignored
+`build/qlp/qlp-*`, not `%TEMP%`; write test scratch data through `tmp_path` or
+existing helpers rather than a hard-coded temp location. See
+[phase temp directories](testing-overview.md#phase-temp-directories) for
+retention and cleanup.
+Generic explicitly-owned Jobs retain their kill-on-close behavior.
+Last-failed replay validates the saved node/lane capability declarations; a
+failed/nonzero supervision result with no attributable failed node requires
+whole-lane replay, including legitimately skipped optional nodes.
+Resident thresholds of 3.5 GiB per process and the measured available physical
+memory per process tree are sampled, not hard caps. Native Unicorn CTest tasks do not independently
+account for all descendant exits; instrumented test cases request a 3-GiB
+hard working-set cap, while sampled resident thresholds are reported after
+CTest exits. Their build dependencies run outside the sampler. Never use this
+opt-in to run untrusted workloads.
+Every suite's worker or parallel-test count is the lower of the logical
+processors (including SMT) and the measured per-worker memory estimates that
+fit in the available physical memory measured at plan/launch time, after the
+512-MiB coordinator reserve. The heavy, fast and native CTest estimates live
+with their provenance in `Qiling/tests/manifests/measurements.json`; regenerate
+it with `python -m tests.tools.measurements` from passing Deep receipts on both
+backends and passing CTest receipts rather than hand-editing values. Unmeasured
+fixture preflight checks still reserve 3.5 GiB. The estimates size workers only:
+keep the 3.5-GiB per-process and available-memory tree thresholds as the
+fail-closed guards. Do not add a fixed worker cap or hard-code a tree limit in a
+runner or task; pass narrower explicit counts only for focused runs and tests,
+and inject the measured inputs and estimates through the runners' test seams
+rather than depending on the host. Deep/Certification heavy waves hold 50 nodes
+per heavy worker (at least 100), run measured heavy nodes longest first and deal
+known large-memory nodes into different waves; renaming or removing a measured
+heavy node requires regenerating the manifest, whose stale-ID check runs in Deep.
+Preserve the 300-second whole-Smoke bound, sampled
+thresholds and no automatic retries. Keep Windows
+fixture inputs immutable.
+When validating after the blocker is resolved, verify actual Python imports
+and the loaded native DLL, not only environment-variable text.
 
-```powershell
-$workspace = (Get-Location).Path
-$python = Join-Path $workspace '.venv/Scripts/python.exe'
-$env:PYTHONPATH = Join-Path $workspace 'Unicorn/bindings/python'
-$env:LIBUNICORN_PATH = Join-Path $workspace 'build/Release'
-Push-Location (Join-Path $workspace 'Qiling/tests')
-try {
-    & $python -m unittest -v test_pe.QLWinSingleTestHelperTests
-    if ($LASTEXITCODE -ne 0) { throw 'Qiling tests failed' }
-}
-finally {
-    Pop-Location
-}
-```
-
-Replace the class selector with a method's fully qualified name for a smaller
-check. Windows acceptance additionally needs its fixture/profile environment;
-use the matching tasks in [the task definitions](../.vscode/tasks.json) rather
-than assuming the helper example configures those inputs. Verify the actual
-Python imports and loaded native DLL when backend identity matters, not only
-the environment-variable text. The example changes the test terminal's runtime
-environment; restore it before unrelated installation or backend work.
-
-Adding a test method to an explicitly selected class includes it; adding a
-module does not automatically update all tasks or CI. Inspect the relevant
-[Qiling Linux script](../Qiling/tests/test_onlinux.sh#L1),
-[Windows script](../Qiling/tests/test_pe.bat#L1),
-[Unicorn CMake registration](../Unicorn/CMakeLists.txt#L1488), or binding runner.
-Update only the selections intended to own the new coverage. The default
-workspace `Test/All/Release` and `Test/All/Debug` include every configured
-suite; use the narrower owner-first tasks while developing a focused change.
+Adding a test does not automatically place it in every domain or tier.
+Inspect [marker support](../Qiling/tests/support/markers.py), the
+[task definitions](../.vscode/tasks.json),
+[Unicorn CMake registration](../Unicorn/CMakeLists.txt#L1503), or binding runner.
+Update only the selections intended to own the new coverage. The default test
+task is `Test/All/Smoke/Release`; its Qiling tier does not opt out of isolation.
 
 Report executable/case counts, subtests, guest executions and assertions using
 their actual units. List skips and failures separately. For expensive acceptance,

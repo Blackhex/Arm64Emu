@@ -2,10 +2,22 @@
 
 Windows x64 development workspace for Qiling and its local Unicorn backend.
 The `Qiling/` and `Unicorn/` Git submodules record independent upstream revisions.
+Qiling's nested rootfs submodule uses the `Blackhex/qiling-rootfs` fork;
+Unicorn also declares an optional upstream documentation submodule.
+Qiling supports Windows PE and Windows shellcode on x86, x64 and ARM64, and
+the bounded explicit ARM64EC hybrid PE path. Windows ARM32 is not supported.
+Native ARM64 uses the ARM64 view of supported ARM64X dependencies; real ARM64X
+evidence uses an ARM64-header hybrid image, not marker-machine ARM64EC/ARM64X
+images. Execution of those marker-machine images is not established.
 
 ## Prerequisites
 
 - Git, PowerShell 7 (`pwsh`), and x64 Python 3.13 with the `py` launcher.
+- For Qiling test tasks, a **non-packaged PowerShell 7** (MSI or ZIP install,
+  not the Microsoft Store app) must be the first `pwsh` on the `PATH` that VS
+  Code uses. A Store PowerShell process cannot be assigned to the test Job, so
+  tests that launch nested `pwsh` fail with `AssignProcessToJobObject` access
+  denied.
 - Visual Studio 2022 Community with C++ build tools, a Windows SDK, and its
   bundled CMake. Adjust the executable paths in [.vscode/tasks.json](.vscode/tasks.json)
   for other Visual Studio installations.
@@ -21,6 +33,13 @@ Open this root folder in VS Code. Build output goes into `build/`, and the
 shared Python environment goes into `.venv/`; neither is tracked by Git.
 
 ## Tasks
+
+Qiling test tasks invoke the live controller without opting out of test-data
+isolation, so they stop at its default guard. The exceptions are
+`Test/Qiling/Smoke/Release/AllowUnisolated` and the
+`Test/All/Smoke/Release/AllowUnisolated` aggregate, which pass
+`-AllowUnisolated` explicitly. Focused task dependencies can build or verify
+fixtures before reaching that guard.
 
 | Task | Result |
 | --- | --- |
@@ -39,19 +58,22 @@ shared Python environment goes into `.venv/`; neither is tracked by Git.
 | `Run/Windows ARM64EC runtime/Release` / `Run/Windows ARM64EC runtime/Debug` | Choose a runtime identity and run explicit hybrid mode with its dedicated profile; defaults to uncached execution. |
 | `Test/Unicorn/Native/Release` / `Test/Unicorn/Native/Debug` | Run Unicorn's native CTest engine and CPU suites. |
 | `Test/Unicorn/Python/Release` / `Test/Unicorn/Python/Debug` | Run the strict Python binding memory-map and callback-exception regressions. |
-| `Test/Qiling/Linux ARM64/Release` / `Test/Qiling/Linux ARM64/Debug` | Run Qiling's CPU-model checks and dynamic/static ARM64 Linux ELF tests. |
-| `Test/Qiling/Windows ARM64 C MT/Release` / `Test/Qiling/Windows ARM64 C MT/Debug` | Run the focused Windows ARM64 loader, ABI, state, and real `/MT` C acceptance selection. |
-| `Test/Qiling/Windows ARM64 C MD/Release` / `Test/Qiling/Windows ARM64 C MD/Debug` | Run native dynamic CRT unit, integration, workflow, and cache checks for the `/MD` ARM64 sample. |
-| `Test/Qiling/Windows ARM64 C++/Release` / `Test/Qiling/Windows ARM64 C++/Debug` | Run both-linkage ARM64 C++ runtime, exception, native unwind, and cache workflow tests. |
-| `Test/Qiling/Windows ARM64EC Foundation/Release` / `Test/Qiling/Windows ARM64EC Foundation/Debug` | Run the ARM64EC foundation tests and integration matrix. |
-| `Test/Qiling/Windows ARM64EC Runtime/Release` / `Test/Qiling/Windows ARM64EC Runtime/Debug` | Run the foundation/runtime contracts and uncached/cold/warm matrices. |
-| `Test/All/Release` / `Test/All/Debug` | Run every configured Unicorn and Qiling test task for the selected backend. Release is the default test. |
-| `Run/Release` / `Run/Debug` | Build and run the native Unicorn ARM64 sample, then Qiling's ARM64 Linux Hello World using the same backend configuration. |
+| `Test/Qiling/Windows ARM64 C MT/Release` / `Test/Qiling/Windows ARM64 C MT/Debug` | Select the Windows ARM64 loader, ABI, state, and static-C domain. |
+| `Test/Qiling/Windows ARM64 C MD/Release` / `Test/Qiling/Windows ARM64 C MD/Debug` | Select the native dynamic C runtime domain. |
+| `Test/Qiling/Windows ARM64 C++/Release` / `Test/Qiling/Windows ARM64 C++/Debug` | Select the ARM64 C++ runtime domain. |
+| `Test/Qiling/Windows ARM64EC Exceptions/Release` / `Test/Qiling/Windows ARM64EC Exceptions/Debug` | Select the ARM64EC exception domain. |
+| `Test/Qiling/Windows ARM64EC Foundation/Release` / `Test/Qiling/Windows ARM64EC Foundation/Debug` | Select the ARM64EC foundation domain. |
+| `Test/Qiling/Windows ARM64EC Runtime/Release` / `Test/Qiling/Windows ARM64EC Runtime/Debug` | Select the ARM64EC runtime domain. |
+| `Test/Qiling/Smoke/Release` / `Test/Qiling/Smoke/Debug` | Select the local Qiling Smoke tier; the complete run is limited to 300 seconds. Accepted at controller level on both backends with explicit unisolated opt-in. |
+| `Test/Qiling/Deep/Release` / `Test/Qiling/Deep/Debug` | Select Smoke plus broader, slower local Qiling tests. Accepted at controller level on both backends with explicit unisolated opt-in. |
+| `Test/Qiling/Certification/Release` / `Test/Qiling/Certification/Debug` | Select Deep plus exclusive certification workloads, including the 36 ARM64EC compound exception rows. Accepted at controller level on both backends with explicit unisolated opt-in. |
+| `Test/All/{Smoke,Deep,Certification}/{Release,Debug}` | Combine the corresponding Qiling tier with configured Unicorn native and Python tests. `Test/All/Smoke/Release` is the default test. A passing editor run of `Test/All/Smoke/Release/AllowUnisolated` still requires a non-packaged PowerShell 7 on VS Code's `PATH`. |
+| `Run/Release` / `Run/Debug` | Build and run the native Unicorn ARM64 sample and Qiling's Windows ARM64 sample using the same backend configuration. |
 | `Run/Windows ARM64/Release` / `Run/Windows ARM64/Debug` | Run the guest `/MT` ARM64 PE sample through Qiling with the selected local Unicorn backend after rootfs verification. |
 | `Run/Windows ARM64 MD/Release` / `Run/Windows ARM64 MD/Debug` | Run the guest `/MD` ARM64 PE sample through Qiling with the selected local Unicorn backend after dynamic-rootfs verification. |
 | `Run/Windows ARM64 C++/Release` / `Run/Windows ARM64 C++/Debug` | Run the selected ARM64 C++ `/MT` or `/MD` workload through Qiling with the shared C++ profile and selected backend. |
 | `Run/Windows ARM64EC/Release` / `Run/Windows ARM64EC/Debug` | Choose one ARM64EC foundation sample and run it through `qltool run --windows-arm64ec` with the selected backend. |
-| `Setup/Qiling rootfs` | Initialize Qiling's nested rootfs submodule at its recorded revision; test and Qiling run tasks invoke this automatically. The initial download can be large. |
+| `Setup/Qiling rootfs` | Initialize Qiling's nested rootfs submodule at its recorded revision. The initial download can be large. |
 | `Setup/Windows ARM64 rootfs` | Prepare the Release workspace environment, then prompt for an ARM64 `System32` source directory and a prepared registry-hive directory, and collect the exact DLLs and hives into `Qiling/examples/rootfs/arm64_windows`. This task does not download files or request elevation. |
 | `Verify/Windows ARM64 rootfs` | Prepare the Release workspace environment, then re-validate `Qiling/examples/rootfs/arm64_windows` with the strict manifest, DLL hashes, registry hashes, and the current `/MT` sample-derived preload set. |
 | `Setup/Windows ARM64 MD rootfs` | Collect the pinned Windows 11 ARM64 UCRT and the `/MD` sample's actual dynamic dependencies into the isolated `Qiling/examples/rootfs/arm64_windows_md` fixture. |
@@ -62,16 +84,136 @@ shared Python environment goes into `.venv/`; neither is tracked by Git.
 | `Verify/Windows ARM64EC rootfs` | Re-validate the installed ARM64EC fixture, sample identities, and dependency closure without requiring original acquisition directories. |
 | `Clean/Release` / `Clean/Debug` | Remove native outputs for that configuration, retaining sources and the Python environment. |
 
-Separate `Test/Unicorn/*`, `Test/Qiling/*`, and `Run/Unicorn/*` /
-`Run/Qiling/*` tasks are also available. Test and run tasks use `Build/Host/*`
-plus only their required guest builder, so focused workflows stay narrow. The
-original native x86-64 sample and sample-picker tasks remain available.
-`Build/All/*` and `Test/All/*` are intentionally comprehensive aggregates;
-select an owning host, guest-build, or test task for a narrower operation.
+Focused Windows domain tasks retain their build and fixture-verification
+dependencies. Tier tasks do not build or acquire fixtures. Test aggregates
+select one Qiling tier plus the configured Unicorn tasks. The live controller
+fails closed by default because test-data isolation is not yet available.
+For explicitly accepted non-isolated development runs, invoke
+`pwsh -NoProfile -File .vscode\run-qiling-tests.ps1 -Backend Release -Tier smoke -Live -AllowUnisolated -FastWorkers logical`
+(the worker budget defaults to `auto`; an explicit positive `-WorkerBudget` only narrows it).
+The Python lane/discovery equivalent is `--allow-unisolated`. Windows Job
+supervision remains required for Python lanes. Child handles created through
+Python's `_winapi.CreateProcess` hook are captured before resume; native
+process creation, including direct `ctypes` calls, is not exhaustively audited.
+Resident memory is sampled, not capped by a hard limit; short-lived peaks can
+be missed. Live combined receipts record these limitations. Native Unicorn
+CTest tasks request a 3-GiB hard working-set cap in instrumented native test
+cases and sample the process tree, reporting observed threshold breaches only
+after CTest exits. Other descendants may not have that cap, and descendant
+exit accounting remains incomplete. Build dependencies run before this
+sampler starts. These options do not make untrusted workloads safe. Use a
+non-packaged PowerShell 7: a Microsoft Store PowerShell process cannot be
+assigned to the test Job, so nested `pwsh` launches fail.
 
-The combined tests are focused integration checks, not Qiling's complete
-multi-platform suite. Qiling's sample should print `Hello, World!`; no ARM64
-hardware or Linux VM is needed.
+`Test/All/Smoke/Release/AllowUnisolated` is the explicitly opted-in editor
+aggregate for trusted local workloads. The default aggregate remains guarded.
+Native tasks retain per-run CTest logs and `native.json` receipts under
+`build/test-runs/unicorn`. Qiling lane phases keep their pytest temp
+directories and per-phase `TEMP`/`TMP` under the ignored `build/qlp`; see the
+[testing overview](docs/testing-overview.md#phase-temp-directories).
+
+Every test suite sizes its workers as the lower of the logical processor count
+(including SMT) and the number of measured per-worker memory estimates that fit
+in the available physical memory measured at plan/launch time, after a 512-MiB
+coordinator reserve. The heavy-worker, fast-worker and native CTest estimates
+are derived from passing receipts and checked in with their provenance in
+`Qiling/tests/manifests/measurements.json`. There is no fixed worker cap. The
+sampled process-tree limit is the measured available physical memory, and the
+3.5-GiB per-process limit remains a hard sampled guard. Smoke's overlapping
+heavy workers keep their estimates; fast work gets the remaining CPUs and
+memory. Sampled limits still detect actual usage exceeding those estimates.
+
+### Local Acceptance Results
+
+The final local acceptance root, `build/test-runs/acceptance/20261118-main-27`
+(a local ignored artifact), passed every gate against an unchanged, frozen
+source fence. It used explicit unisolated opt-in and automatic resource-fitted
+workers on a 32-logical-CPU, 64-GB host, with pytest 8.4.2, pytest-xdist 3.8.0
+and psutil 7.2.2.
+
+| Gate | Release | Debug |
+| --- | --- | --- |
+| Collection, two runs per backend | 4,773 identical unique nodes | 4,773 identical unique nodes |
+| Smoke, three consecutive runs of 3,119 nodes | 162.72, 159.31, 158.33 s | 161.39, 162.46, 158.79 s |
+| Deep, 4,743 nodes | 2,671.43 s, 20 heavy workers | 2,676.33 s, 21 heavy workers |
+| Certification, 4,773 nodes and 36 compound rows | 4,433.40 s, 21 heavy workers | 4,516.05 s, 21 heavy workers |
+
+Every run passed all selected nodes except the two expected
+`tests/test_struct.py` `test_wchar[windows]` and `test_wchar_array[windows]`
+xfails, which receipts record as skipped. Receipt audits found every selected
+node exactly once, with no retries, failures or undeclared child exits.
+Smoke allocated 32 fast workers and overlapped one heavy with 31 fast workers.
+Sampled peak process-tree memory was about 9.6–9.9 GB in Smoke's overlapped
+phases, 34.8/35.1 GB for Deep and 36.9/34.3 GB for Certification
+(Release/Debug). Every Smoke run stayed
+within its 300-second bound; Deep and Certification have a 21,600-second bound.
+With the former two heavy workers, Deep took about 11,100 seconds (Release) and
+11,736 seconds (Debug). Strict build-provenance validation still requires the
+recorded SDK inputs.
+
+Through the editor aggregate, Unicorn native CTest passed all 12 Release tests
+in 8.59 seconds with a resource-fitted allocation recorded in `native.json`.
+The same `Test/All/Smoke/Release/AllowUnisolated` editor run passed the Unicorn
+Python task but failed Qiling Smoke: VS Code's only `pwsh` was the Store app
+alias, so 88 `tests/test_pytest_workspace.py` nodes that launch nested `pwsh`
+failed with `AssignProcessToJobObject` access denied. A passing editor run
+still requires a non-packaged PowerShell 7 on VS Code's `PATH`.
+
+See the [testing overview](docs/testing-overview.md). Qiling's Windows sample
+should print `Hello, World!`; no ARM64 hardware is needed.
+
+## Qiling Core Test Fixtures
+
+Use private Windows fixtures and preserve their source binaries and hives.
+The default live gate and explicit non-isolated opt-in described above apply
+even when fixtures are ready.
+
+### Windows x86 and x86-64 PE fixtures
+
+The PE Deep tests need pinned Qiling sample files and separately supplied
+Windows DLLs and registry hives. Prepare a private fixture outside the Qiling
+source tree, using appropriately licensed x86 and x86-64 Windows sources with
+the DLLs required by the collector and six prepared hives for each architecture.
+The source directories must be separate from the destination. Replace the
+placeholder paths below:
+
+```powershell
+$python = (Resolve-Path .\.venv\Scripts\python.exe).Path
+$env:QL_WINDOWS_ROOTFS_ROOT = Join-Path (Get-Location).Path 'build\qiling-pe-fixtures'
+$x86System32 = 'C:\path\to\x86\System32'
+$x86Registry = 'C:\path\to\x86\registry'
+$x64System32 = 'C:\path\to\x64\System32'
+$x64Registry = 'C:\path\to\x64\registry'
+
+Push-Location .\Qiling
+try {
+  & $python -m tests.tools.core_fixtures prepare-windows-pe
+  if ($LASTEXITCODE -ne 0) { throw 'PE fixture preparation failed' }
+  & $python examples\scripts\dllscollector.py --arch x86 --system32 $x86System32 `
+    --registry $x86Registry --rootfs (Join-Path $env:QL_WINDOWS_ROOTFS_ROOT 'x86_windows')
+  if ($LASTEXITCODE -ne 0) { throw 'x86 runtime collection failed' }
+  & $python examples\scripts\dllscollector.py --arch x8664 --system32 $x64System32 `
+    --registry $x64Registry --rootfs (Join-Path $env:QL_WINDOWS_ROOTFS_ROOT 'x8664_windows')
+  if ($LASTEXITCODE -ne 0) { throw 'x86-64 runtime collection failed' }
+  foreach ($fixture in @('x86_windows_runtime', 'x8664_windows_runtime')) {
+    & $python -m tests.tools.core_fixtures verify --fixture $fixture
+    if ($LASTEXITCODE -ne 0) { throw "PE fixture verification failed: $fixture" }
+  }
+} finally {
+  Pop-Location
+}
+```
+
+The preparation command copies files from the pinned rootfs Git objects; it
+does not extract the encrypted PE archives. The collector records hashes for
+the supplied DLLs and hives, and verification checks both those hashes and the
+pinned files. Keep runtime files and hives private and do not commit them.
+The fixture location is selected by `QL_WINDOWS_ROOTFS_ROOT`.
+
+The rootfs fork still contains archived malware samples. Their tests and
+the test-only archive extractor have been removed; the archives can still be
+copied during fixture preparation. Do not extract or execute them on a shared
+machine. The remaining tests do not establish that the rootfs is malware-free.
 
 ## Local Backend
 
@@ -161,10 +303,11 @@ $env:LIBUNICORN_PATH = "$PWD/build/Release"
 & ./.venv/Scripts/python.exe ./Qiling/qltool run -f ./build/guests/arm64_windows/hello.exe --rootfs ./Qiling/examples/rootfs/arm64_windows --verbose off
 ```
 
-From `Qiling/tests`, the exact acceptance selectors are `test_pe.PETest.test_pe_win_arm64_hello_static`
-and `test_pe.PETest.test_pe_win_arm64_hello_static_cached`. From `Qiling/`,
-the equivalent names are `tests.test_pe.PETest.test_pe_win_arm64_hello_static`
-and `tests.test_pe.PETest.test_pe_win_arm64_hello_static_cached`.
+The current pytest acceptance nodes are
+`tests/test_pe.py::TestPe::test_pe_win_arm64_hello_static[uncached]` and
+`tests/test_pe.py::TestPe::test_pe_win_arm64_hello_static[cold-warm-cache]`.
+Both are Deep nodes and passed in the final Deep and Certification runs on
+both backends.
 
 ## Windows ARM64 Dynamic CRT
 
@@ -189,11 +332,10 @@ hives; nothing is collected into the static fixture. The setup script's
 explicit sources, while `-VerifyOnly` checks the installed fixture without
 requiring those source directories.
 
-Use `Run/Windows ARM64 MD/Release` or `Run/Windows ARM64 MD/Debug` to run it,
-and the matching `Test/Qiling/Windows ARM64 C MD/*` tasks for native initialization,
-formatting, normal exit, and uncached/cold/warm acceptance. Run and test use
-the same native CRT profile. Existing static and default Linux/native tasks are
-unchanged.
+Use `Run/Windows ARM64 MD/Release` or `Run/Windows ARM64 MD/Debug` to run it.
+The matching `Test/Qiling/Windows ARM64 C MD/*` tasks target native initialization,
+formatting, normal exit, and uncached/cold/warm acceptance using the same
+native CRT profile; those test tasks remain blocked as noted above.
 
 Dynamic outputs live under `build/guests/arm64_windows_md`; runtime files live
 under `Qiling/examples/rootfs/arm64_windows_md`. Both are private, ignored
@@ -220,8 +362,7 @@ both linkages, native context probes, and per-build cold/warm checks.
 C++ outputs are isolated below `build/guests/arm64_windows_cpp/MT` and `MD`.
 The private fixture is `Qiling/examples/rootfs/arm64_windows_cpp`; setup records
 each sample's dependencies and their union. `/MT` does not force-load DLLs
-needed only by `/MD`. Existing C and default native/Linux workflows are
-unchanged.
+needed only by `/MD`.
 
 The build task calls [.vscode/build-windows-arm64.ps1](.vscode/build-windows-arm64.ps1)
 with `-SampleSet Cpp`. The setup and verify tasks call
@@ -242,8 +383,8 @@ unhandled-exception parity, GUI applications, or an entire Windows system.
 
 ## Windows ARM64EC Foundation
 
-The ARM64EC workflows are opt-in and leave the ordinary x64, ARM64, dynamic CRT,
-C++, and default native/Linux tasks unchanged. Build the generated fixtures with
+The ARM64EC workflows are opt-in and separate from the ordinary x64, ARM64,
+dynamic CRT and C++ paths. Build the generated fixtures with
 `Build/Qiling/Test/Windows ARM64EC Foundation`, then run `Setup/Windows ARM64EC rootfs` once.
 The setup uses the same private Windows ARM64 acquisition inputs as the existing
 Windows workflows plus the guest-built peer DLLs, and `Verify/Windows ARM64EC
@@ -341,7 +482,7 @@ $env:LIBUNICORN_PATH = (Resolve-Path 'build/Release')
   --verbose off
 ```
 
-Validated scope in this workspace:
+Historical validated scope in this workspace (not a current controller receipt):
 
 - The compound exception matrix covers all 12 combinations of `/MT` or `/MD`,
   `/Od` or `/O2`, and `mixed-image`, `ec-exe-x64-dll`, or
@@ -382,7 +523,7 @@ Validated scope in this workspace:
   the existing native `*.cache2` format is unchanged. Warm loads reconstruct
   current-process state, rebind command-line and heap values, and rerun required
   initializers. Source bytes and modification times remain unchanged.
-- Final compatibility verification passed 831 Stage 1/2 tests, 115 native ARM64
+- Before the Windows-only cutover, compatibility verification passed 831 Stage 1/2 tests, 115 native ARM64
   `/MT` tests, 50 native ARM64 `/MD` tests, 78 native ARM64 C++ tests, 9
   CPU/Linux tests, 28 ordinary x64 tests, 7 binding regressions and 12 native
   CTest executables per backend. The x64 runs retained only the two existing

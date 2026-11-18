@@ -1,12 +1,34 @@
 # Local Pytest/Xdist Testing Pyramid Implementation Plan
 
+> **Scope superseded:** The user subsequently restricted this workspace to
+> Windows hosts and Windows guests. References below to WSL, Linux, ELF and
+> other non-Windows execution are historical, not current requirements.
+> The user subsequently accepted partial descendant accounting and sampled
+> resident-memory thresholds for local development; they are not hard
+> containment guarantees. Running without test-data isolation still requires
+> explicit opt-in.
+> The user subsequently replaced the fixed heavy-worker cap: every test suite
+> (Qiling Smoke, Deep and Certification fast/heavy phases, and native Unicorn
+> CTest) uses min(available logical processors including SMT, measured,
+> checked-in per-worker memory estimates that fit the measured available
+> physical memory). The process-tree resident threshold equals that measured
+> available memory; the 3.5 GiB per-process threshold is unchanged and remains
+> the hard guard. References below to "two heavy
+> workers" or a 10 GiB tree budget are historical.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Replace Qiling's duplicated serial unittest workflow with a native pytest/xdist local testing pyramid that routes Linux-host tests through WSL, isolates mutable state, preserves all reviewed coverage, and keeps the prepared-fixture Smoke tier below five minutes.
 
-**Architecture:** Keep builds and canonical fixture provisioning outside pytest. A Windows controller performs prerequisite validation and routes deterministic node sets to separate Windows and WSL pytest lanes; each lane runs a fast xdist phase followed by a conservatively capped host-tool/guest phase, writing worker-private evidence and structured receipts. Migrate all 1,564 unique Qiling unittest IDs behind the existing task interface, then perform one user-visible task cutover after equivalence, WSL, isolation, Smoke, Deep, and Certification gates pass.
+**Architecture:** Keep builds and canonical fixture provisioning outside pytest. A Windows controller performs prerequisite validation and routes deterministic node sets to separate Windows and WSL pytest lanes; Smoke can overlap fast and conservatively capped host-tool/guest phases within the existing shared worker and memory budgets, while Deep and Certification run ordered phases. The runtime collector verification remains in Smoke as a host-tool node; the six former guest representatives run in Deep. Each lane writes worker-private evidence and structured receipts. Migrate all 1,564 unique Qiling unittest IDs behind the existing task interface, then perform one user-visible task cutover after equivalence, WSL, isolation, Smoke, Deep, and Certification gates pass.
 
 **Tech Stack:** Python 3.10+, pytest 8, pytest-xdist 3, psutil, Poetry metadata, PowerShell 7, WSL 2 Ubuntu 24.04, CMake/Ninja, VS Code tasks, existing Qiling `QLWinSingleTest`, local Unicorn Release/Debug libraries.
+
+**Current scope revision:** ELF-loaded workloads are outside the local tiers
+and their acceptance gates. Keep their implementation and inventory entries,
+exclude them via `requires_elf`, and retain raw-code Linux and all other
+non-ELF coverage. Earlier ELF-specific steps below are historical and do not
+require ELF execution for cutover.
 
 ## Global Constraints
 
@@ -22,7 +44,7 @@
 - Use exactly one cost marker per node: `fast`, `host_tool`, or `guest`.
 - Route by host/capability independently of tier; WSL tests remain in their natural Smoke, Deep, or Certification groups.
 - Use `--max-worker-restart=0`; worker crashes are failures, never hidden retries.
-- Start with a global heavy-worker cap of two until measured receipts justify a different value.
+- Size every test suite's workers as min(logical processors including SMT, measured per-worker estimates fitting the measured available physical memory after the coordinator reserve). The estimates are measured and checked in (`Qiling/tests/manifests/measurements.json`, with source receipts, percentile and backend provenance): a heavy-worker estimate, a fast-worker estimate, and a native CTest largest-process reserve plus per-slot estimate (CTest parallelism = min(logical processors, tests, 1 + slots fitting beside that reserve)). The 3.5 GiB per-process threshold and the available-memory process-tree threshold remain the hard sampled guards. Overlapped Smoke phases share one budget. Record the measured inputs, estimates and decision in each plan/receipt; an explicit smaller budget remains a valid override. (Historically started with a heavy-worker cap of two.)
 - Require every one of three consecutive prepared-fixture Smoke runs per backend to finish in less than 300 seconds of controller wall-clock time.
 - Preserve failed sandboxes and receipts; clean successful sandboxes only after durable receipt publication.
 - Do not rewrite historical plans, completion reports, or evidence with new runner names or counts.
@@ -696,7 +718,7 @@ git -C Qiling commit -m "test: isolate pytest worker fixture state"
 
 **Interfaces:**
 - Produces `NodeReceipt`, `LaneReceipt`, `ProcessTreeSampler`, `write_node_receipt`, `merge_node_receipts`, and `load_last_failed`.
-- Node fields exactly follow the design: schema, run ID, node ID, outcome, host lane, backend, cost, tier, worker, UTC times, wall seconds, peak resident bytes, child exits, sandbox, input-manifest hash, and artifact paths.
+- Node fields follow the design: schema, run ID, node ID, outcome, host lane, backend, cost, tier, worker, UTC times, wall seconds, peak resident bytes, child exits, sandbox, input-manifest hash, artifact paths, and optional explicitly declared expected nonzero child exit codes.
 
 - [ ] **Step 1: Write failing schema and merge tests**
 
@@ -1853,7 +1875,7 @@ git -C Qiling commit -m "test: migrate compound exception proof contracts to pyt
 - Converts `ExceptionMatrixAcceptanceTests`.
 - Produces 12 identity parameters times two execution groups per backend: `uncached` emits one row and `cache-pair` emits ordered cold and warm rows, yielding 36 rows per backend and 72 total.
 - Marks every acceptance node `guest + certification + domain_arm64ec_exceptions`.
-- Adds one separate `guest + smoke + domain_arm64ec_exceptions` node for the
+- Adds one separate `guest + domain_arm64ec_exceptions` Deep node for the
     measured `/MD`, `/Od`, `x64-exe-ec-dll`, uncached vertical slice; it is not
     counted among the 72 certification rows.
 
@@ -1885,11 +1907,11 @@ Repeat from a separate fresh run root with Debug. Verify another 36 accepted row
 
 Read both lane receipts independently; require exact identity/cache/backend Cartesian coverage, no duplicate row UUID, all exits zero, all audits empty, all initializers complete, and all immutable-input fences clean.
 
-- [ ] **Step 7: Admit the separate Smoke topology candidate**
+- [ ] **Step 7: Retain the separate Deep topology candidate**
 
-Add only `test_compound_exception_smoke` to `local-smoke.json`, with rationale
-and measured single-node duration. Final Smoke admission occurs in Task 35 after
-whole-tier timing; no certification node receives the `smoke` marker.
+Keep `test_compound_exception_smoke` as a non-certification Deep node despite
+its historical name. It is not in `local-smoke.json`, and no certification node
+receives the `smoke` marker.
 
 - [ ] **Step 8: Commit**
 
@@ -1909,7 +1931,7 @@ git -C Qiling commit -m "test: migrate compound exception certification to pytes
 
 **Interfaces:**
 - Produces a reviewed disposition for all 1,564 baseline IDs.
-- Produces an exact Smoke manifest whose collected nodes equal all `fast` nodes plus explicitly marked representative `host_tool`/`guest` nodes.
+- Produces an exact Smoke manifest whose current collected nodes equal all supported `fast` nodes. The six former guest representatives remain in Deep.
 
 - [ ] **Step 1: Write failing closure contracts**
 
@@ -1927,19 +1949,34 @@ Reconcile the current pytest collection against the 1,564 unique old IDs. Execut
 
 - [ ] **Step 4: Build the candidate Smoke manifest**
 
-Include every fast node and one measured representative for each required guest family. Include WSL nodes only when their contract naturally earns Smoke. Record exact node ID, host, cost, fixtures, family, rationale, and measured standalone duration.
+Include every supported fast node, including naturally selected WSL nodes. Remove the six
+previously selected guest representatives from the manifest and Smoke markers;
+retain their exact node IDs, fixtures, and assertions in Deep. Record exact node
+ID, host, cost, fixtures, family, rationale, and measured duration when applicable.
 
 - [ ] **Step 5: Run the candidate Smoke tier and tune only by contract**
 
-Run through the real controller on Release and Debug. If a run exceeds 300 seconds, first split avoidable bundled work or choose an equivalent lower-cost representative with recorded sensitivity; do not raise the budget, remove a required family, or weaken an oracle.
+Implement the approved Smoke fast/heavy overlap with a shared worker budget,
+combined process-tree supervision, phase-private collection paths, peer
+cancellation on failure, and exact receipt reconciliation. Verify these
+contracts and preserve ordered execution for Deep and Certification.
+
+Run through the real controller on Release and Debug. If a run exceeds 300
+seconds, optimize the selected fast work or runner without raising the budget,
+removing fast coverage, or weakening an oracle. The six moved guest tests remain
+in Deep rather than being replaced in Smoke.
 
 - [ ] **Step 6: Verify exact selection and deterministic collection**
 
-The Smoke coverage contract requires manifest IDs to equal collected Smoke IDs, every required family exactly represented as declared, no certification node, no duplicate, and no stale ID. Run twice on Windows and WSL lanes.
+The Smoke coverage contract requires manifest IDs to equal collected Smoke IDs,
+the six moved guest nodes to be absent from Smoke and selected in Deep, no
+certification node, no duplicate, and no stale ID. Run twice on Windows and WSL lanes.
 
 - [ ] **Step 7: Run the native gate excluding only approved declassified files**
 
-Expected: all correctness modules pass; the three approved non-correctness files are reported only as pending physical relocation for Task 36.
+Expected: all supported correctness nodes pass; ELF-loaded nodes are reported as
+outside the local tiers, and the three approved non-correctness files are
+reported only as pending physical relocation for Task 36.
 
 - [ ] **Step 8: Commit**
 
@@ -2026,6 +2063,33 @@ git add .vscode/run-qiling-tests.ps1 .vscode/tasks.json Qiling
 git commit -m "build: expose local pytest testing tiers"
 ```
 
+### Task 36.1: Reduce Smoke Fast-Wave Startup Overhead
+
+The user authorized scheduling option 1 after the controller exceeded its
+unchanged 300-second Smoke limit. This task is a prerequisite to Task 37 Step 3.
+
+**Files:**
+- Modify: `Qiling/tests/tools/run_pytest_lane.py`
+- Modify: `Qiling/tests/test_pytest_lane.py`
+- Modify: `docs/superpowers/specs/2026-09-27-local-pytest-xdist-testing-design.md`
+
+**Requirements:**
+- For a fast-wave selection with more than two domains, keep the two domains
+  with the most selected nodes in separate waves and combine all remaining
+  domains into one wave. Break size ties by first-seen domain order.
+- Preserve selected-node order within each wave and order waves by the first
+  selected node they contain. For zero, one, or two domains, retain the current
+  per-domain behavior.
+- Prove exact node coverage without duplicates and a maximum of three fast
+  phase launches for the current eight-domain Smoke selection.
+- Preserve worker counts, `--max-worker-restart=0`, selection, fixtures,
+  failure-stop behavior, receipt validation, process/tree limits, and the
+  strict 300-second controller deadline. Do not add retries or skips.
+- Add focused grouping and lane-command regression tests. Run
+  `pytest -q tests/test_pytest_lane.py` before attempting a real controller
+  candidate; the candidate must meet the existing deadline and resource gates
+  before Task 37's three-pass acceptance begins.
+
 ### Task 37: Run Final Local Acceptance And Publish Measured Documentation
 
 **Files:**
@@ -2039,31 +2103,66 @@ git commit -m "build: expose local pytest testing tiers"
 - Consumes the final committed Qiling and parent task cutover.
 - Produces authoritative collected-node counts, tier/domain ownership, prerequisite instructions, measured durations/memory, WSL identities, and completion checkboxes.
 
-- [ ] **Step 1: Freeze final source and immutable-input fingerprints**
+- [x] **Step 1: Freeze final source and immutable-input fingerprints**
 
 Record parent/Qiling/Unicorn revisions, pytest/xdist/psutil versions, Windows and WSL Python/backend identities, rootfs setup receipts, task graph, and canonical fixture hashes before acceptance. Do not edit source during a long gate.
 
-- [ ] **Step 2: Prove deterministic full collection**
+- [x] **Step 2: Prove deterministic full collection**
 
 Run two clean full collections per host lane and backend. Require stable ordered IDs within each lane, Release/Debug ID equality, disjoint Windows/WSL sets, exact global union, zero duplicates, and all 1,564 old IDs reconciled by the disposition map.
 
-- [ ] **Step 3: Run three measured Smoke passes per backend**
+- [x] **Step 3: Run three measured Smoke passes per backend**
 
 Run Release three consecutive times, then Debug three consecutive times, through `Test/Qiling/Smoke/*`. Each controller receipt must report less than 300 seconds wall clock from verify-only preflight through combined summary. Require identical node sets and no source/input changes.
 
-- [ ] **Step 4: Run Deep on both backends**
+- [x] **Step 4: Run Deep on both backends**
 
-Run `Test/Qiling/Deep/Release` and Debug. Require every non-certification node exactly once, allowed capability skips only, no retries, clean child teardown, and valid receipts.
+Run `Test/Qiling/Deep/Release` and Debug. Require every supported non-certification node exactly once, allowed capability skips only, no retries, clean child teardown, and valid receipts.
 
-- [ ] **Step 5: Run Certification on both backends**
+Run Deep and Certification heavy phases with resource-fitted heavy workers
+(see Global Constraints), in ordered fresh-worker waves of heavy workers × 50
+nodes (at least 100) that stop at the first failing wave, longest measured
+nodes first from the checked-in measurement manifest, with known large-memory
+nodes (measured at 3 GiB or more) dealt round-robin into different waves. Their
+whole-run wall bound is 21,600 seconds; Smoke keeps 300 seconds.
+
+- [x] **Step 5: Run Certification on both backends**
 
 Run `Test/Qiling/Certification/Release` and Debug from fresh run roots. Verify the 72 ARM64EC compound rows plus every other certification node, exact workload row sets, normal exits, native evidence, audits, and immutable inputs.
 
+Evidence for Steps 1-5: final acceptance root
+`build/test-runs/acceptance/20261118-main-27`, all gates passed against an
+unchanged frozen source fence (10,140 files, 0 differences). Two collections
+per backend matched at 4,773 unique nodes. Three Smoke runs per backend passed
+3,119 nodes each in 158.33-162.72 s; Deep passed 4,743 nodes per backend
+(Release 2,671.43 s, Debug 2,676.33 s); Certification passed 4,773 nodes and
+all 36 compound rows per backend (Release 4,433.40 s, Debug 4,516.05 s). Each
+run's only non-passing nodes were the two expected `test_struct.py` wchar
+xfails. Runs invoked the live controller directly with explicit unisolated
+opt-in and the automatic worker budget; WSL items are historical per the scope
+note.
+
 - [ ] **Step 6: Run Unicorn and workspace aggregates**
 
-Run Unicorn native CTest and Python regressions on both backends. Run one `Test/All/Smoke/Release` through the VS Code task API and verify terminal exit/output attribution. Validate the Deep and Certification aggregate dependency graphs without redundantly rerunning already accepted Qiling evidence.
+Run Unicorn native CTest and Python regressions on both backends. Native CTest
+uses the same resource-fitted parallelism and records it in its receipt. Run one `Test/All/Smoke/Release` through the VS Code task API and verify terminal exit/output attribution. Validate the Deep and Certification aggregate dependency graphs without redundantly rerunning already accepted Qiling evidence.
 
-- [ ] **Step 7: Update maintained documentation from receipts**
+Under the approved local-supervision fallback, use the explicitly opted-in
+`Test/All/Smoke/Release/AllowUnisolated` aggregate for the passing editor run.
+The default aggregate retains its test-data-isolation guard.
+
+Status: blocked on a non-packaged PowerShell 7 in the VS Code environment.
+Through the editor aggregate, Unicorn native CTest passed 12 tests in 8.59 s
+with a resource-fitted allocation recorded in `native.json`
+(`build/test-runs/unicorn/Release-4bb78fccd5d64e03b46c943ace079a2a`), and the
+Unicorn Python task passed. Qiling Smoke failed in 97.65 s
+(`build/test-runs/qiling/Release-ead6b839985a4c9ca9ba59bbdd2eb2ea`): VS Code's
+only `pwsh` was the Microsoft Store app alias, which cannot be assigned to the
+test Job, so 88 `tests/test_pytest_workspace.py` nodes that launch nested
+`pwsh` failed with `PermissionError: [WinError 5]` from
+`AssignProcessToJobObject`, and the controller rejected the lane receipts.
+
+- [x] **Step 7: Update maintained documentation from receipts**
 
 Replace unittest guidance with native pytest fixtures, semantic parametrization, marker rules, isolation, WSL routing, focused/tier commands, and evidence requirements. Record actual unique node, skip, workload-row, and certification counts and measured wall/memory values. Keep historical documents unchanged.
 
@@ -2098,7 +2197,7 @@ Require clean parent, Qiling, and Unicorn worktrees; parent Qiling gitlink equal
 | Native pytest dependencies, strict markers, deterministic collection | 1-4 |
 | Remove cross-test imports and establish support ownership | 4-7 |
 | Worker-private fixtures, immutable inputs, failed evidence | 8-9 |
-| Two-phase xdist scheduling and adaptive shared budget | 9-10, 12 |
+| Two-phase xdist scheduling and adaptive shared budget (resource-fitted: min of logical CPUs and memory fit) | 9-10, 12, 37 |
 | Windows/WSL host routing and Linux-native Unicorn/rootfs setup | 11-12, 16 |
 | Convert all Qiling correctness modules | 13-34 |
 | Remove duplicate aggregators and declassify profiling/demos | 35-36 |
