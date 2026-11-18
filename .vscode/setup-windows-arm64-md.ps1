@@ -84,14 +84,20 @@ function Read-CppSampleSet {
 function Read-Arm64ECSampleSet {
     param(
         [Parameter(Mandatory = $true)][string]$IndexPath,
-        [switch]$Runtime
+        [switch]$Runtime,
+        [switch]$FixtureOnly
     )
+
+    if ($FixtureOnly -and -not $Runtime) { throw 'FixtureOnly applies only to runtime sample sets.' }
 
     $workspace = Split-Path -Parent $PSScriptRoot
     $python = Join-Path $workspace '.venv/Scripts/python.exe'
     $validator = Join-Path $workspace 'Qiling/examples/scripts/arm64ec_build_contract.py'
     $contractArguments = @($validator, '--index', $IndexPath)
-    if ($Runtime) { $contractArguments += '--runtime' }
+    if ($Runtime) {
+        $contractArguments += '--runtime'
+        if ($FixtureOnly) { $contractArguments += '--fixture-only' }
+    }
     $output = @(& $python @contractArguments --json 2>&1)
     if ($LASTEXITCODE -ne 0) {
         $contract = if ($Runtime) { 'runtime' } else { 'foundation' }
@@ -187,7 +193,11 @@ if ($SampleSet -eq 'Cpp') {
 } elseif ($SampleSet -eq 'Arm64ECRuntime') {
     if (-not $Rootfs) { $Rootfs = $runtimeRoot }
     if (-not $SampleManifest) { $SampleManifest = Join-Path $workspace 'build/guests/arm64ec_windows_runtime/samples.json' }
-    $runtimeBuilds = Read-Arm64ECSampleSet -IndexPath $SampleManifest -Runtime
+    if ($VerifyOnly) {
+        $runtimeBuilds = Read-Arm64ECSampleSet -IndexPath $SampleManifest -Runtime -FixtureOnly
+    } else {
+        $runtimeBuilds = Read-Arm64ECSampleSet -IndexPath $SampleManifest -Runtime
+    }
     $runtimeSamples = @($runtimeBuilds.Samples)
     # A runtime workload never grants guest-built provenance to a CRT DLL.
     if (@($runtimeBuilds.Peers | Where-Object { $null -ne $_ }).Count -ne 0) {

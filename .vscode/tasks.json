@@ -33,31 +33,6 @@
       "problemMatcher": []
     },
     {
-      "label": "Setup/Qiling/Test/WSL",
-      "detail": "Prepare the isolated WSL-native pytest environment without elevating unless the script is run explicitly with -InstallSystemPackages.",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-File",
-        "${workspaceFolder}/.vscode/setup-qiling-wsl-tests.ps1"
-      ],
-      "problemMatcher": []
-    },
-    {
-      "label": "Verify/Qiling/Test/WSL",
-      "detail": "Validate the recorded WSL pytest receipt and both Linux Unicorn builds without mutating the distro.",
-      "type": "process",
-      "command": "pwsh",
-      "args": [
-        "-NoProfile",
-        "-File",
-        "${workspaceFolder}/.vscode/setup-qiling-wsl-tests.ps1",
-        "-VerifyOnly"
-      ],
-      "problemMatcher": []
-    },
-    {
       "label": "Clean/Qiling/Test Evidence",
       "detail": "Show age and size for retained Qiling pytest evidence under build/test-runs/qiling, then delete only that dedicated root.",
       "type": "process",
@@ -216,7 +191,7 @@
     },
     {
       "label": "Setup/Qiling rootfs",
-      "detail": "Initialize Qiling's recorded rootfs submodule for the ARM64 Linux tests and sample.",
+      "detail": "Initialize Qiling's recorded rootfs submodule for Windows PE fixtures.",
       "type": "process",
       "command": "git",
       "args": [
@@ -274,36 +249,30 @@
     },
     {
       "label": "Test/Unicorn/Native/Release",
+      "detail": "Run native CTest with sampled resident-memory thresholds; descendant exit accounting is incomplete.",
       "type": "process",
-      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/ctest.exe",
+      "command": "pwsh",
       "args": [
-        "--test-dir",
-        "${workspaceFolder}/build",
-        "-C",
-        "Release",
-        "--output-on-failure",
-        "--parallel",
-        "4",
-        "--timeout",
-        "120"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-unicorn-ctest.ps1",
+        "-Backend",
+        "Release"
       ],
       "dependsOn": "Build/Unicorn/Host/Release",
       "problemMatcher": []
     },
     {
       "label": "Test/Unicorn/Native/Debug",
+      "detail": "Run native CTest with sampled resident-memory thresholds; descendant exit accounting is incomplete.",
       "type": "process",
-      "command": "${env:ProgramFiles}/Microsoft Visual Studio/2022/Community/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/ctest.exe",
+      "command": "pwsh",
       "args": [
-        "--test-dir",
-        "${workspaceFolder}/build",
-        "-C",
-        "Debug",
-        "--output-on-failure",
-        "--parallel",
-        "4",
-        "--timeout",
-        "120"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-unicorn-ctest.ps1",
+        "-Backend",
+        "Debug"
       ],
       "dependsOn": "Build/Unicorn/Host/Debug",
       "problemMatcher": []
@@ -353,119 +322,113 @@
       "problemMatcher": []
     },
     {
-      "label": "Test/Qiling/Linux ARM64/Release",
-      "detail": "Run CPU-model checks and dynamic/static ARM64 Linux ELF integration tests.",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_cpu_models",
-        "test_elf.ELFTest.test_elf_linux_arm64",
-        "test_elf.ELFTest.test_elf_linux_arm64_static"
-      ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
-        }
-      },
-      "dependsOn": ["Build/Host/Release", "Setup/Qiling rootfs"],
-      "dependsOrder": "sequence",
-      "problemMatcher": []
-    },
-    {
       "label": "Test/Qiling/Windows ARM64 C MT/Release",
-      "detail": "Run focused Windows ARM64 helper, module, and real /MT static-CRT acceptance tests against the Release backend.",
+      "detail": "Run the supported Windows ARM64 C MT Deep domain on the Release backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "command": "pwsh",
       "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_pe.QLWinSingleTestHelperTests",
-        "test_windows_arm64",
-        "test_pe.PETest.test_pe_win_arm64_hello_static",
-        "test_pe.PETest.test_pe_win_arm64_hello_static_cached"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "windows_arm64_c_mt"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows"
-        }
-      },
-      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows ARM64 C MT", "Verify/Windows ARM64 rootfs"],
-      "dependsOrder": "sequence",
-      "problemMatcher": []
-    },
-    {
-      "label": "Test/Qiling/Linux ARM64/Debug",
-      "detail": "Run CPU-model checks and dynamic/static ARM64 Linux ELF integration tests.",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_cpu_models",
-        "test_elf.ELFTest.test_elf_linux_arm64",
-        "test_elf.ELFTest.test_elf_linux_arm64_static"
+      "dependsOn": [
+        "Build/Host/Release",
+        "Build/Qiling/Test/Windows ARM64 C MT",
+        "Verify/Windows ARM64 rootfs"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
-        }
-      },
-      "dependsOn": ["Build/Host/Debug", "Setup/Qiling rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
       "label": "Test/Qiling/Windows ARM64 C MT/Debug",
-      "detail": "Run focused Windows ARM64 helper, module, and real /MT static-CRT acceptance tests against the Debug backend.",
+      "detail": "Run the supported Windows ARM64 C MT Deep domain on the Debug backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "command": "pwsh",
       "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_pe.QLWinSingleTestHelperTests",
-        "test_windows_arm64",
-        "test_pe.PETest.test_pe_win_arm64_hello_static",
-        "test_pe.PETest.test_pe_win_arm64_hello_static_cached"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "windows_arm64_c_mt"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows"
-        }
-      },
-      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows ARM64 C MT", "Verify/Windows ARM64 rootfs"],
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Build/Qiling/Test/Windows ARM64 C MT",
+        "Verify/Windows ARM64 rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
-      "label": "Test/All/Release",
-      "detail": "Run all configured Unicorn and Qiling test suites against the Release backend.",
+      "label": "Test/Qiling/Windows ARM64EC Exceptions/Release",
+      "detail": "Run the supported Windows ARM64EC Exceptions Deep domain on the Release backend.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "arm64ec_exceptions"
+      ],
+      "dependsOn": [
+        "Build/Host/Release",
+        "Verify/Windows ARM64 rootfs",
+        "Verify/Windows ARM64EC rootfs",
+        "Verify/Windows ARM64EC runtime rootfs"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Smoke/Release",
+      "detail": "Run the supported Qiling Smoke tier on the Release backend with prepared fixtures.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "smoke",
+        "-Live",
+        "-FastWorkers",
+        "logical"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/All/Smoke/Release",
+      "detail": "Run the Unicorn checks and Qiling Smoke tier on the Release backend.",
       "dependsOn": [
         "Test/Unicorn/Native/Release",
         "Test/Unicorn/Python/Release",
-        "Test/Qiling/Linux ARM64/Release",
-        "Test/Qiling/Windows ARM64 C MT/Release",
-        "Test/Qiling/Windows ARM64 C MD/Release",
-        "Test/Qiling/Windows ARM64 C++/Release",
-        "Test/Qiling/Windows ARM64EC Foundation/Release",
-        "Test/Qiling/Windows ARM64EC Runtime/Release"
+        "Test/Qiling/Smoke/Release"
       ],
       "dependsOrder": "sequence",
       "group": {
@@ -475,17 +438,215 @@
       "problemMatcher": []
     },
     {
-      "label": "Test/All/Debug",
-      "detail": "Run all configured Unicorn and Qiling test suites against the Debug backend.",
+      "label": "Test/Qiling/Smoke/Release/AllowUnisolated",
+      "detail": "Explicitly run trusted local Smoke tests without test-data isolation; supervision remains partial.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "smoke",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-AllowUnisolated"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/All/Smoke/Release/AllowUnisolated",
+      "detail": "Explicitly run the Unicorn checks and trusted local Qiling Smoke without test-data isolation.",
+      "dependsOn": [
+        "Test/Unicorn/Native/Release",
+        "Test/Unicorn/Python/Release",
+        "Test/Qiling/Smoke/Release/AllowUnisolated"
+      ],
+      "dependsOrder": "sequence",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Deep/Release",
+      "detail": "Run the supported Qiling Deep tier on the Release backend with prepared fixtures.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/All/Deep/Release",
+      "detail": "Run the Unicorn checks and Qiling Deep tier on the Release backend.",
+      "dependsOn": [
+        "Test/Unicorn/Native/Release",
+        "Test/Unicorn/Python/Release",
+        "Test/Qiling/Deep/Release"
+      ],
+      "dependsOrder": "sequence",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Certification/Release",
+      "detail": "Run the supported Qiling Certification tier on the Release backend with prepared fixtures.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "certification",
+        "-Live",
+        "-FastWorkers",
+        "logical"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/All/Certification/Release",
+      "detail": "Run the Unicorn checks and Qiling Certification tier on the Release backend.",
+      "dependsOn": [
+        "Test/Unicorn/Native/Release",
+        "Test/Unicorn/Python/Release",
+        "Test/Qiling/Certification/Release"
+      ],
+      "dependsOrder": "sequence",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows ARM64EC Exceptions/Debug",
+      "detail": "Run the supported Windows ARM64EC Exceptions Deep domain on the Debug backend.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "arm64ec_exceptions"
+      ],
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Verify/Windows ARM64 rootfs",
+        "Verify/Windows ARM64EC rootfs",
+        "Verify/Windows ARM64EC runtime rootfs"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Smoke/Debug",
+      "detail": "Run the supported Qiling Smoke tier on the Debug backend with prepared fixtures.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "smoke",
+        "-Live",
+        "-FastWorkers",
+        "logical"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/All/Smoke/Debug",
+      "detail": "Run the Unicorn checks and Qiling Smoke tier on the Debug backend.",
       "dependsOn": [
         "Test/Unicorn/Native/Debug",
         "Test/Unicorn/Python/Debug",
-        "Test/Qiling/Linux ARM64/Debug",
-        "Test/Qiling/Windows ARM64 C MT/Debug",
-        "Test/Qiling/Windows ARM64 C MD/Debug",
-        "Test/Qiling/Windows ARM64 C++/Debug",
-        "Test/Qiling/Windows ARM64EC Foundation/Debug",
-        "Test/Qiling/Windows ARM64EC Runtime/Debug"
+        "Test/Qiling/Smoke/Debug"
+      ],
+      "dependsOrder": "sequence",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Deep/Debug",
+      "detail": "Run the supported Qiling Deep tier on the Debug backend with prepared fixtures.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/All/Deep/Debug",
+      "detail": "Run the Unicorn checks and Qiling Deep tier on the Debug backend.",
+      "dependsOn": [
+        "Test/Unicorn/Native/Debug",
+        "Test/Unicorn/Python/Debug",
+        "Test/Qiling/Deep/Debug"
+      ],
+      "dependsOrder": "sequence",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Certification/Debug",
+      "detail": "Run the supported Qiling Certification tier on the Debug backend with prepared fixtures.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "certification",
+        "-Live",
+        "-FastWorkers",
+        "logical"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/All/Certification/Debug",
+      "detail": "Run the Unicorn checks and Qiling Certification tier on the Debug backend.",
+      "dependsOn": [
+        "Test/Unicorn/Native/Debug",
+        "Test/Unicorn/Python/Debug",
+        "Test/Qiling/Certification/Debug"
       ],
       "dependsOrder": "sequence",
       "group": "test",
@@ -515,27 +676,8 @@
     },
     {
       "label": "Run/Qiling/Release",
-      "detail": "Run ARM64 Linux Hello World through Qiling and the local Release backend.",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": [
-        "${workspaceFolder}/Qiling/qltool",
-        "run",
-        "-f",
-        "${workspaceFolder}/Qiling/examples/rootfs/arm64_linux/bin/arm64_hello",
-        "--rootfs",
-        "${workspaceFolder}/Qiling/examples/rootfs/arm64_linux",
-        "--verbose",
-        "off"
-      ],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
-        }
-      },
-      "dependsOn": ["Build/Host/Release", "Setup/Qiling rootfs"],
-      "dependsOrder": "sequence",
+      "detail": "Run the Windows ARM64 sample through Qiling and the local Release backend.",
+      "dependsOn": "Run/Windows ARM64/Release",
       "problemMatcher": []
     },
     {
@@ -565,27 +707,8 @@
     },
     {
       "label": "Run/Qiling/Debug",
-      "detail": "Run ARM64 Linux Hello World through Qiling and the local Debug backend.",
-      "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": [
-        "${workspaceFolder}/Qiling/qltool",
-        "run",
-        "-f",
-        "${workspaceFolder}/Qiling/examples/rootfs/arm64_linux/bin/arm64_hello",
-        "--rootfs",
-        "${workspaceFolder}/Qiling/examples/rootfs/arm64_linux",
-        "--verbose",
-        "off"
-      ],
-      "options": {
-        "env": {
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
-        }
-      },
-      "dependsOn": ["Build/Host/Debug", "Setup/Qiling rootfs"],
-      "dependsOrder": "sequence",
+      "detail": "Run the Windows ARM64 sample through Qiling and the local Debug backend.",
+      "dependsOn": "Run/Windows ARM64/Debug",
       "problemMatcher": []
     },
     {
@@ -615,14 +738,14 @@
     },
     {
       "label": "Run/Release",
-      "detail": "Build and run both the Unicorn ARM64 sample and Qiling ARM64 Linux Hello World.",
+      "detail": "Build and run the Unicorn ARM64 sample and Qiling Windows ARM64 sample.",
       "dependsOn": ["Run/Unicorn/Release", "Run/Qiling/Release"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
       "label": "Run/Debug",
-      "detail": "Build and run both the Unicorn ARM64 sample and Qiling ARM64 Linux Hello World.",
+      "detail": "Build and run the Unicorn ARM64 sample and Qiling Windows ARM64 sample.",
       "dependsOn": ["Run/Unicorn/Debug", "Run/Qiling/Debug"],
       "dependsOrder": "sequence",
       "problemMatcher": []
@@ -799,57 +922,55 @@
     },
     {
       "label": "Test/Qiling/Windows ARM64 C MD/Release",
-      "detail": "Run native dynamic CRT unit, integration, workflow, and cache checks against Release.",
+      "detail": "Run the supported Windows ARM64 C MD Deep domain on the Release backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "command": "pwsh",
       "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_windows_arm64_dynamic_crt"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "windows_arm64_c_md"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
-          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
-          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
-          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll"
-        }
-      },
-      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows ARM64 C MD", "Verify/Windows ARM64 MD rootfs"],
+      "dependsOn": [
+        "Build/Host/Release",
+        "Build/Qiling/Test/Windows ARM64 C MD",
+        "Verify/Windows ARM64 MD rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
       "label": "Test/Qiling/Windows ARM64 C MD/Debug",
-      "detail": "Run the same native dynamic CRT checks against the Debug backend.",
+      "detail": "Run the supported Windows ARM64 C MD Deep domain on the Debug backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "command": "pwsh",
       "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_windows_arm64_dynamic_crt"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "windows_arm64_c_md"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
-          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
-          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
-          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll"
-        }
-      },
-      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows ARM64 C MD", "Verify/Windows ARM64 MD rootfs"],
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Build/Qiling/Test/Windows ARM64 C MD",
+        "Verify/Windows ARM64 MD rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
@@ -1051,55 +1172,55 @@
     },
     {
       "label": "Test/Qiling/Windows ARM64EC Foundation/Release",
-      "detail": "Run ARM64EC foundation unit, integration, workflow, and acceptance tests against Release.",
+      "detail": "Run the supported Windows ARM64EC Foundation Deep domain on the Release backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": ["-m", "unittest", "-v", "test_windows_arm64ec", "test_windows_arm64ec_integration"],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
-          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
-          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
-          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
-          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
-          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
-          "QL_WINDOWS_ARM64EC_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows/samples.json",
-          "QL_WINDOWS_ARM64EC_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows"
-        }
-      },
-      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows ARM64EC Foundation", "Verify/Windows ARM64EC rootfs"],
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "arm64ec_foundation"
+      ],
+      "dependsOn": [
+        "Build/Host/Release",
+        "Build/Qiling/Test/Windows ARM64EC Foundation",
+        "Verify/Windows ARM64EC rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
       "label": "Test/Qiling/Windows ARM64EC Foundation/Debug",
-      "detail": "Run the same ARM64EC foundation checks against the Debug backend.",
+      "detail": "Run the supported Windows ARM64EC Foundation Deep domain on the Debug backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": ["-m", "unittest", "-v", "test_windows_arm64ec", "test_windows_arm64ec_integration"],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
-          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
-          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
-          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
-          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
-          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
-          "QL_WINDOWS_ARM64EC_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows/samples.json",
-          "QL_WINDOWS_ARM64EC_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows"
-        }
-      },
-      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows ARM64EC Foundation", "Verify/Windows ARM64EC rootfs"],
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "arm64ec_foundation"
+      ],
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Build/Qiling/Test/Windows ARM64EC Foundation",
+        "Verify/Windows ARM64EC rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
@@ -1249,73 +1370,57 @@
     },
     {
       "label": "Test/Qiling/Windows ARM64EC Runtime/Release",
-      "detail": "Run the complete ARM64EC runtime workflow, parser-forwarding, and matrix checks against Release.",
+      "detail": "Run the supported Windows ARM64EC Runtime Deep domain on the Release backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "command": "pwsh",
       "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_windows_arm64ec",
-        "test_windows_arm64ec_integration",
-        "test_windows_arm64ec_runtime"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "arm64ec_runtime"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
-          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
-          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
-          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
-          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
-          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
-          "QL_WINDOWS_ARM64EC_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows/samples.json",
-          "QL_WINDOWS_ARM64EC_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows",
-          "QL_WINDOWS_ARM64EC_RUNTIME_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows_runtime/samples.json",
-          "QL_WINDOWS_ARM64EC_RUNTIME_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_runtime"
-        }
-      },
-      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows ARM64EC Runtime", "Verify/Windows ARM64EC runtime rootfs", "Verify/Windows ARM64EC rootfs"],
+      "dependsOn": [
+        "Build/Host/Release",
+        "Build/Qiling/Test/Windows ARM64EC Runtime",
+        "Verify/Windows ARM64EC runtime rootfs",
+        "Verify/Windows ARM64EC rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
       "label": "Test/Qiling/Windows ARM64EC Runtime/Debug",
-      "detail": "Run the complete ARM64EC runtime workflow, parser-forwarding, and matrix checks against Debug.",
+      "detail": "Run the supported Windows ARM64EC Runtime Deep domain on the Debug backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "command": "pwsh",
       "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_windows_arm64ec",
-        "test_windows_arm64ec_integration",
-        "test_windows_arm64ec_runtime"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "arm64ec_runtime"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
-          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
-          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
-          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
-          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
-          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp",
-          "QL_WINDOWS_ARM64EC_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows/samples.json",
-          "QL_WINDOWS_ARM64EC_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows",
-          "QL_WINDOWS_ARM64EC_RUNTIME_SAMPLES": "${workspaceFolder}/build/guests/arm64ec_windows_runtime/samples.json",
-          "QL_WINDOWS_ARM64EC_RUNTIME_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_runtime"
-        }
-      },
-      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows ARM64EC Runtime", "Verify/Windows ARM64EC runtime rootfs", "Verify/Windows ARM64EC rootfs"],
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Build/Qiling/Test/Windows ARM64EC Runtime",
+        "Verify/Windows ARM64EC runtime rootfs",
+        "Verify/Windows ARM64EC rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
@@ -1375,63 +1480,55 @@
     },
     {
       "label": "Test/Qiling/Windows ARM64 C++/Release",
-      "detail": "Run both-linkage C++ runtime, native unwind, exception, and cache tests on Release.",
+      "detail": "Run the supported Windows ARM64 C++ Deep domain on the Release backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "command": "pwsh",
       "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_windows_arm64_cpp",
-        "test_windows_arm64_cpp_exceptions"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "windows_arm64_cpp"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
-          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
-          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
-          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
-          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
-          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp"
-        }
-      },
-      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows ARM64 C++", "Verify/Windows ARM64 C++ rootfs"],
+      "dependsOn": [
+        "Build/Host/Release",
+        "Build/Qiling/Test/Windows ARM64 C++",
+        "Verify/Windows ARM64 C++ rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
       "label": "Test/Qiling/Windows ARM64 C++/Debug",
-      "detail": "Run the same C++ acceptance matrix on the Debug backend.",
+      "detail": "Run the supported Windows ARM64 C++ Deep domain on the Debug backend.",
       "type": "process",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "command": "pwsh",
       "args": [
-        "-m",
-        "unittest",
-        "-v",
-        "test_windows_arm64_cpp",
-        "test_windows_arm64_cpp_exceptions"
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "windows_arm64_cpp"
       ],
-      "options": {
-        "cwd": "${workspaceFolder}/Qiling/tests",
-        "env": {
-          "ARM64EMU_WORKSPACE": "${workspaceFolder}",
-          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
-          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug",
-          "QL_WINDOWS_ARM64_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows/hello.exe",
-          "QL_WINDOWS_ARM64_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows",
-          "QL_WINDOWS_ARM64_MD_SAMPLE": "${workspaceFolder}/build/guests/arm64_windows_md/hello.exe",
-          "QL_WINDOWS_ARM64_MD_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_md",
-          "QL_WINDOWS_ARM64_MD_UCRT": "${workspaceFolder}/build/windows11-arm64-23h2-ucrt/ucrtbase.dll",
-          "QL_WINDOWS_ARM64_CPP_SAMPLES": "${workspaceFolder}/build/guests/arm64_windows_cpp/samples.json",
-          "QL_WINDOWS_ARM64_CPP_ROOTFS": "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_cpp"
-        }
-      },
-      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows ARM64 C++", "Verify/Windows ARM64 C++ rootfs"],
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Build/Qiling/Test/Windows ARM64 C++",
+        "Verify/Windows ARM64 C++ rootfs"
+      ],
       "dependsOrder": "sequence",
       "problemMatcher": []
     }
