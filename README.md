@@ -17,7 +17,8 @@ images. Execution of those marker-machine images is not established.
   not the Microsoft Store app) must be the first `pwsh` on the `PATH` that VS
   Code uses. A Store PowerShell process cannot be assigned to the test Job, so
   tests that launch nested `pwsh` fail with `AssignProcessToJobObject` access
-  denied.
+  denied. The winget `Microsoft.PowerShell` 7.7 package installs the packaged
+  MSIX build, so use the release MSI or the `win-x64.zip` instead.
 - Visual Studio 2022 Community with C++ build tools, a Windows SDK, and its
   bundled CMake. Adjust the executable paths in [.vscode/tasks.json](.vscode/tasks.json)
   for other Visual Studio installations.
