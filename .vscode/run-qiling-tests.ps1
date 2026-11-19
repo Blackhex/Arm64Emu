@@ -36,6 +36,12 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Fatal errors reach stderr as the bare message; Write-Error wraps it at the console width and adds ANSI decoration.
+trap {
+    [Console]::Error.Write($_.Exception.Message + "`n")
+    exit 1
+}
+
 $evidenceRoot = Join-Path $WorkspaceRoot 'build/test-runs/qiling'
 # Hard sampled guard; worker counts reserve the measured estimates from Get-Measurements instead.
 $script:ProcessResidentLimitBytes = [int64]3.5GB
@@ -2232,23 +2238,18 @@ if ($Live) {
 $windowsItems = @(Get-ManifestItems -Document (Read-JsonObject -Path $WindowsManifestPath) -Label 'windows')
 $windowsCapabilities = Get-Capabilities -Document (Read-JsonObject -Path $WindowsCapabilitiesPath)
 
-try {
-    if ($PreviousRunRoot -and -not $LastFailed) { throw 'PreviousRunRoot requires LastFailed.' }
-    if ($LastFailed) {
-        $previousFailure = Get-PreviousFailure
-        $script:PreviousReceiptPath = $previousFailure.previous_receipt
-        $script:Node = [string[]]$previousFailure.node_ids
+if ($PreviousRunRoot -and -not $LastFailed) { throw 'PreviousRunRoot requires LastFailed.' }
+if ($LastFailed) {
+    $previousFailure = Get-PreviousFailure
+    $script:PreviousReceiptPath = $previousFailure.previous_receipt
+    $script:Node = [string[]]$previousFailure.node_ids
+}
+$plan = Get-SelectedPlan -WindowsItems $windowsItems -WindowsCapabilities $windowsCapabilities
+if ($LastFailed) {
+    $plannedIds = @($plan.selected | ForEach-Object { $_.node_id })
+    if ($plannedIds.Count -ne $Node.Count -or @(Compare-Object $plannedIds $Node -CaseSensitive).Count -ne 0) {
+        throw 'Previous failed nodes are missing from the current supported selection.'
     }
-    $plan = Get-SelectedPlan -WindowsItems $windowsItems -WindowsCapabilities $windowsCapabilities
-    if ($LastFailed) {
-        $plannedIds = @($plan.selected | ForEach-Object { $_.node_id })
-        if ($plannedIds.Count -ne $Node.Count -or @(Compare-Object $plannedIds $Node -CaseSensitive).Count -ne 0) {
-            throw 'Previous failed nodes are missing from the current supported selection.'
-        }
-    }
-} catch {
-    Write-Error $_.Exception.Message
-    exit 1
 }
 
 if ($PlanOnly -and $Live) { throw 'PlanOnly and Live cannot be combined.' }
