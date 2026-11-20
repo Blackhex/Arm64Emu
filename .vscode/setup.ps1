@@ -37,12 +37,22 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The Python environment is not x64.' }
 
     if (-not $VerifyOnly) {
-        & $python -m pip install --editable "$qilingRoot[test]"
+        & $python -m pip install --editable "$qilingRoot[test,RE]"
         if ($LASTEXITCODE -ne 0) { throw 'Installing Qiling and its declared dependencies failed.' }
     }
 
     & $python -m pip check
     if ($LASTEXITCODE -ne 0) { throw 'Python dependency validation failed.' }
+
+    # Test supervision starts the base interpreter outside the venv, and its startup hook imports psutil.
+    $basePython = & $python -c 'import sys; print(sys._base_executable)'
+    if ($LASTEXITCODE -ne 0) { throw 'Could not locate the base Python interpreter of the environment.' }
+    if (-not $VerifyOnly) {
+        & $basePython -m pip install psutil
+        if ($LASTEXITCODE -ne 0) { throw "Installing psutil into the base Python interpreter $basePython failed." }
+    }
+    & $basePython -c 'import psutil; print("Base interpreter psutil: " + psutil.__version__)'
+    if ($LASTEXITCODE -ne 0) { throw "psutil is missing from the base Python interpreter $basePython." }
 
     $env:PYTHONPATH = $bindingsDirectory
     $verification = @'
@@ -71,6 +81,7 @@ print(f"Qiling: {importlib.metadata.version('qiling')}")
 print(f"pytest: {importlib.metadata.version('pytest')}")
 print(f"pytest-xdist: {importlib.metadata.version('pytest-xdist')}")
 print(f"psutil: {importlib.metadata.version('psutil')}")
+print(f"r2libr: {importlib.metadata.version('r2libr')}")
 print(f"Unicorn source bindings: {unicorn.__version__}")
 print(f"Unicorn DLL: {actual_library}")
 print("Local Qiling, Unicorn source bindings, ARM64 backend, and test dependencies verified.")

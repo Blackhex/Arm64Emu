@@ -17,6 +17,10 @@ images. Execution of those marker-machine images is not established.
   and `python-fx` is not installed because its pinned Pillow 10 dependency has
   no 3.15 build. Windows PE emulation uses neither. Only the interactive report
   viewer of `qltool qltui` is unavailable.
+- `.vscode/setup.ps1` installs Qiling with its `test` and `RE` extras into
+  `.venv`. It also installs `psutil` into the base Python 3.15 interpreter,
+  because test supervision starts that interpreter outside the virtual
+  environment.
 - For Qiling test tasks, a **non-packaged PowerShell 7** (MSI or ZIP install,
   not the Microsoft Store app) must be the first `pwsh` on the `PATH` that VS
   Code uses. A Store PowerShell process cannot be assigned to the test Job, so
