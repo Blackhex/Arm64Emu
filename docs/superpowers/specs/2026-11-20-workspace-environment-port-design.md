@@ -284,5 +284,6 @@ The user ruled on each of them.
      installed r2libr version.
 
 The plan's step for finding empty domains also needed a collected manifest. The
-gate now proves an empty domain with a live run, which collects for real and
-then reports `No supported nodes selected`.
+gate now proves an empty domain with a live run, which collects for real: pytest
+finds no items and exits with 5, so the controller stops with `windows
+collection failed`, and the run's discovery receipts show `items: []` and exit 5.

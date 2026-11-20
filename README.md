@@ -56,6 +56,24 @@ isolation, so they stop at its default guard. The exceptions are
 `-AllowUnisolated` explicitly. Focused task dependencies can build or verify
 fixtures before reaching that guard.
 
+The canonical guest fixtures in `build/guests/` and the Windows ARM64 rootfs
+closures under `Qiling/examples/rootfs/` were built with MSVC 14.44, which is
+no longer installed. The guest builders now find Visual Studio 2026, so any
+task that depends on a `Build/Qiling/Test/Windows ...` or `Setup/Windows ...`
+task would replace them with MSVC 14.52 builds that have not been validated.
+These tasks are `Build/All/*`, `Build/Qiling/Test/*`, `Run/Release`,
+`Run/Debug`, `Run/Qiling/*`, the `Run/Windows ...` tasks, the guest
+`Setup/Windows ...` and `Verify/Windows ...` tasks and the
+`Test/Qiling/Windows ARM64 ...` tasks. Until the fixtures are rebuilt and
+revalidated on MSVC 14.52, use `Build/Host/*` and the Smoke, Deep and
+Certification test tasks instead. A copy of the MSVC 14.44 fixtures, with a
+`SHA256SUMS.txt` manifest, is in `build/fixture-archive-msvc14.44/`.
+
+A `build/` tree that an older Visual Studio generator configured must be
+reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
+`build/CMakeFiles/`:
+`pwsh -NoProfile -File .vscode/run-cmake.ps1 --fresh -S Unicorn -B build -G "Visual Studio 18 2026" -A x64 -DUNICORN_BUILD_TESTS=ON -DBUILD_SHARED_LIBS=ON`.
+
 | Task | Result |
 | --- | --- |
 | `Build/Unicorn/Host/Release` / `Build/Unicorn/Host/Debug` | Build only the native Unicorn host backend. |

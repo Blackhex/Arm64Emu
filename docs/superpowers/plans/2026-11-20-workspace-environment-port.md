@@ -2762,7 +2762,9 @@ nodes: Task 6's 791 and the Task 9 guard. Deep `windows_pe` selects 183.
 
 - [ ] **Step 4: Prove that `linux_arm64` and `linux_host` are empty**
 
-A live run collects for real, then throws when it selects nothing.
+A live run collects for real. pytest exits with 5 on the empty collection, so
+the controller stops with `windows collection failed` before it selects
+anything.
 
 ```powershell
 foreach ($backend in 'Release', 'Debug') {
@@ -2779,9 +2781,11 @@ foreach ($backend in 'Release', 'Debug') {
 }
 ```
 
-Expected: eight lines. Each line contains
-`No supported nodes selected for <tier> / <domain>`. A domain with no selected
-nodes cannot fail. Record the eight lines in the task report.
+Expected: eight runs that stop with `windows collection failed`. In each run's
+evidence directory, `discovery\windows-collection.json` has `items: []` and
+`discovery\windows-collection.status.json` has `exit: 5`. A domain with no
+collected nodes cannot fail. Record the eight evidence directories in the task
+report.
 
 **When a run in Step 2 or Step 3 fails**, follow the failure handling of Task 6
 Steps 3 and 4 unchanged: classify, fix with a RED test, rerun the node, then

@@ -219,8 +219,8 @@ arguments, as in `QLWinSingleTest(run_case, sample, rootfs, libcache=True)`,
 never a lambda or a nested function. The arguments and the result must be
 picklable.
 A fast `domain_core` test in
-[test_pytest_support.py](../Qiling/tests/test_pytest_support.py) rejects lambda
-and nested-function workloads.
+[test_pytest_support.py](../Qiling/tests/test_pytest_support.py) rejects lambdas
+and nested functions in any argument.
 
 Build success from independent observations:
 
