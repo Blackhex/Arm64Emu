@@ -143,8 +143,14 @@ imports python-fx's viewer lazily.
 | `.vscode/run-cmake.ps1` (new) | CMake wrapper | Find CMake with vswhere, forward the arguments, return CMake's exit code. |
 | `.vscode/tasks.json` | VS Code tasks | Five CMake tasks call the wrapper. Configure uses `Visual Studio 18 2026`. |
 | `.vscode/run-unicorn-ctest.ps1` | Native CTest runner | Find CTest with vswhere. |
-| `.vscode/setup.ps1` | Python environment | `py -3.15` (carried over). |
-| `README.md` | Workspace guide | Python 3.15 and Visual Studio 2026 prerequisites. |
+| `.vscode/setup.ps1` | Python environment | `py -3.15` (carried over). Installs `[test,RE]`, and psutil into the base interpreter (Task 7). |
+| `README.md` | Workspace guide | Python 3.15 and Visual Studio 2026 prerequisites. The setup dependencies (Task 7). |
+| `Qiling/tests/support/windows_pe.py` | Shared PE test support | `QLWinSingleTest(test, /, *args, **kwargs)` on stdlib `multiprocessing` (Task 8). |
+| `Qiling/tests/test_pe.py` | Windows PE tests | Module-level guest workloads (Task 8). |
+| `Qiling/tests/test_pytest_lane.py` | Lane tests | The spawn-launcher test uses stdlib `multiprocessing` (Task 8). |
+| `docs/test-writing-practices.md` | Test guidance | The `QLWinSingleTest` workload contract (Tasks 8 and 9). |
+| `Qiling/tests/test_pytest_support.py` | Support contracts | The workload guard test (Task 9). |
+| Later-domain tests and support modules | ARM64, C++ and ARM64EC tests | `QLWinSingleTest` callers and fakes converted (Task 9). |
 
 ---
 
@@ -1217,6 +1223,12 @@ Expected: no Qiling status output.
 
 ### Task 6: Domain gate and parent integration
 
+> **Superseded after Step 4 (2026-11-20).** Steps 1 to 4 ran; Step 5 did not.
+> They found the three problems recorded in the spec's Amendments section, and
+> Step 2's `-PlanOnly` loop selected nothing, because only a live run collects
+> a manifest. Tasks 7 to 10 replace the rest of this task. Task 10 repeats the
+> gate runs and commits the gitlinks.
+
 **Files:**
 - Modify: whatever files the Python 3.15 fixes require, in their owning package.
 - Modify: the parent `Qiling` gitlink, and the `Unicorn` gitlink if Unicorn
@@ -1348,6 +1360,1442 @@ Expected:
 
 ---
 
+> **Tasks 7 to 10** implement the spec's Amendments section. Their line numbers
+> refer to parent `21392b0` and Qiling `95e20cf3`. Find each insertion point by
+> its quoted anchor text.
+
+### Task 7: Setup installs the RE extra and base-interpreter psutil
+
+**Files:**
+- Modify: `.vscode/setup.ps1`
+- Modify: `README.md`, the Prerequisites list
+- Modify: `Qiling/tests/test_pytest_workspace.py:4891-4899`, the setup test
+- Modify: `Qiling/tests/manifests/local-smoke.json`, that test's node ID
+
+**Interfaces:**
+- Consumes: Tasks 1 to 5.
+- Produces:
+  - `setup.ps1` installs `"$qilingRoot[test,RE]"` into `.venv`.
+  - It installs psutil into the venv's base interpreter, `sys._base_executable`,
+    and verifies the import there.
+  - Its verification prints `r2libr: <version>` and
+    `Base interpreter psutil: <version>`.
+
+- [ ] **Step 1: Write the failing test**
+
+In `Qiling/tests/test_pytest_workspace.py`, replace the whole function
+`test_windows_setup_installs_and_verifies_the_qiling_test_extra`, with its
+`@pytest.mark.fast` decorator, by:
+
+```python
+@pytest.mark.fast
+def test_windows_setup_installs_the_qiling_extras_and_base_interpreter_psutil():
+    source = (_workspace_root() / ".vscode/setup.ps1").read_text(encoding="utf-8-sig")
+
+    assert '"$qilingRoot[test,RE]"' in source
+    assert "import pytest, xdist, psutil" in source
+    assert "importlib.metadata.version('r2libr')" in source
+    # Test supervision starts the base interpreter outside the venv; its startup hook imports psutil.
+    assert "$basePython = & $python -c 'import sys; print(sys._base_executable)'" in source
+    assert "& $basePython -m pip install psutil" in source
+    assert "& $basePython -c 'import psutil" in source
+    assert "Build/Unicorn/Host/$Configuration" in source
+    assert "Build/Qiling/Host/$Configuration" in source
+    assert "Build/All/$Configuration" in source
+```
+
+- [ ] **Step 2: Rename the node in the Smoke manifest**
+
+```powershell
+@'
+import json
+from pathlib import Path
+
+path = Path("Qiling/tests/manifests/local-smoke.json")
+manifest = json.loads(path.read_text(encoding="utf-8"))
+old = "tests/test_pytest_workspace.py::test_windows_setup_installs_and_verifies_the_qiling_test_extra"
+new = "tests/test_pytest_workspace.py::test_windows_setup_installs_the_qiling_extras_and_base_interpreter_psutil"
+entries = [node for node in manifest["nodes"] if node["node_id"] == old]
+assert len(entries) == 1, entries
+entries[0]["node_id"] = new
+path.write_bytes((json.dumps(manifest, indent=4) + "\n").encode("utf-8"))
+'@ | .\.venv\Scripts\python.exe -
+"manifest exit $LASTEXITCODE"
+```
+
+Expected: `manifest exit 0`. `git -C Qiling diff --stat -- tests/manifests/local-smoke.json`
+shows 1 insertion and 1 deletion.
+
+- [ ] **Step 3: Run the tests to verify they fail**
+
+Do not install psutil into the base interpreter by hand before this step. The
+controller stops after a failure in the fast phase, so the fast setup test and
+the controller tests run separately.
+
+```powershell
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node @('tests/test_pytest_workspace.py::test_windows_setup_installs_the_qiling_extras_and_base_interpreter_psutil') -Live -AllowUnisolated -FastWorkers logical
+```
+
+Expected: `outcome: failed`, with an `AssertionError` on
+`'"$qilingRoot[test,RE]"' in source`.
+
+```powershell
+$controllerNodes = @(
+    'tests/test_pytest_workspace.py::test_controller_does_not_stop_a_reused_process_id',
+    'tests/test_pytest_workspace.py::test_controller_fails_closed_when_an_authorized_member_cannot_be_opened',
+    'tests/test_pytest_workspace.py::test_controller_keeps_an_exited_descendant_exit_code_across_later_polls',
+    'tests/test_pytest_workspace.py::test_controller_never_kills_observation_only_native_member[normal-exit]',
+    'tests/test_pytest_workspace.py::test_controller_never_kills_observation_only_native_member[wall-bound]',
+    'tests/test_pytest_workspace.py::test_controller_orders_descendant_exits_only_against_a_signaled_root',
+    'tests/test_pytest_workspace.py::test_controller_retains_a_live_unopenable_observation_only_member_untouched',
+    'tests/test_pytest_workspace.py::test_controller_settles_an_observation_only_member_that_exits_while_unopenable',
+    'tests/test_pytest_workspace.py::test_controller_supervises_a_previously_observed_orphan[deadline]',
+    'tests/test_pytest_workspace.py::test_controller_supervises_a_previously_observed_orphan[tree-memory]',
+    'tests/test_pytest_workspace.py::test_controller_supervises_a_previously_observed_orphan[parent-exit]',
+    'tests/test_pytest_workspace.py::test_controller_supervises_a_previously_observed_orphan[parent-exit-late-image]',
+    'tests/test_pytest_workspace.py::test_controller_treats_an_unopenable_reused_pid_as_a_replaced_identity[observation-only]',
+    'tests/test_pytest_workspace.py::test_controller_treats_an_unopenable_reused_pid_as_a_replaced_identity[captured-before-resume]'
+)
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node $controllerNodes -Live -AllowUnisolated -FastWorkers logical
+```
+
+Expected: `outcome: failed`, with 14 failures. The controlled children's
+`*.stderr.log` files under the node logs show
+`Windows lane startup hook failed: ModuleNotFoundError: No module named 'psutil'`.
+
+- [ ] **Step 4: Install the RE extra and base-interpreter psutil**
+
+In `.vscode/setup.ps1`, replace
+
+```powershell
+        & $python -m pip install --editable "$qilingRoot[test]"
+```
+
+with
+
+```powershell
+        & $python -m pip install --editable "$qilingRoot[test,RE]"
+```
+
+Replace
+
+```powershell
+    & $python -m pip check
+    if ($LASTEXITCODE -ne 0) { throw 'Python dependency validation failed.' }
+```
+
+with
+
+```powershell
+    & $python -m pip check
+    if ($LASTEXITCODE -ne 0) { throw 'Python dependency validation failed.' }
+
+    # Test supervision starts the base interpreter outside the venv, and its startup hook imports psutil.
+    $basePython = & $python -c 'import sys; print(sys._base_executable)'
+    if ($LASTEXITCODE -ne 0) { throw 'Could not locate the base Python interpreter of the environment.' }
+    if (-not $VerifyOnly) {
+        & $basePython -m pip install psutil
+        if ($LASTEXITCODE -ne 0) { throw "Installing psutil into the base Python interpreter $basePython failed." }
+    }
+    & $basePython -c 'import psutil; print("Base interpreter psutil: " + psutil.__version__)'
+    if ($LASTEXITCODE -ne 0) { throw "psutil is missing from the base Python interpreter $basePython." }
+```
+
+`$env:PYTHONPATH` is still empty at this point, so the base interpreter sees
+only its own packages.
+
+In the `$verification` here-string, after the line
+`print(f"psutil: {importlib.metadata.version('psutil')}")`, add:
+
+```python
+print(f"r2libr: {importlib.metadata.version('r2libr')}")
+```
+
+- [ ] **Step 5: Document the setup dependencies**
+
+In `README.md`, insert this bullet after the Python 3.15 bullet, whose last
+line is ``  viewer of `qltool qltui` is unavailable.``:
+
+```markdown
+- `.vscode/setup.ps1` installs Qiling with its `test` and `RE` extras into
+  `.venv`. It also installs `psutil` into the base Python 3.15 interpreter,
+  because test supervision starts that interpreter outside the virtual
+  environment.
+```
+
+- [ ] **Step 6: Run setup for both configurations**
+
+```powershell
+foreach ($configuration in 'Release', 'Debug') {
+    pwsh -NoProfile -File .vscode\setup.ps1 -Configuration $configuration
+    "setup $configuration exit $LASTEXITCODE"
+}
+```
+
+Expected: both lines end with `exit 0`. Each run prints
+`Base interpreter psutil: <version>`, `r2libr: 5.7.4` and the
+`... test dependencies verified.` line.
+
+- [ ] **Step 7: Run the tests to verify they pass**
+
+`$controllerNodes` is the list from Step 3; define it again in a new session.
+
+```powershell
+$nodes = @(
+    'tests/test_pytest_workspace.py::test_windows_setup_installs_the_qiling_extras_and_base_interpreter_psutil',
+    'tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection'
+) + $controllerNodes
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node $nodes -Live -AllowUnisolated -FastWorkers logical
+```
+
+Expected: `Combined Release/deep outcome: passed`, with 16 selected nodes.
+
+- [ ] **Step 8: Commit**
+
+```powershell
+git -C Qiling add tests/test_pytest_workspace.py tests/manifests/local-smoke.json
+git -C Qiling commit -m "test: require the RE extra and base-interpreter psutil from setup"
+git add .vscode/setup.ps1 README.md
+git commit -m "build: install the RE extra and base-interpreter psutil in setup"
+git -C Qiling status --short
+git status --short
+```
+
+Expected: no Qiling status output. The parent status shows only ` M Qiling`.
+
+---
+
+### Task 8: QLWinSingleTest on stdlib multiprocessing, with the windows_pe callers
+
+**Files:**
+- Modify: `Qiling/tests/support/windows_pe.py`, line 11 and class `QLWinSingleTest` at `:197-218`
+- Modify: `Qiling/tests/test_pe.py`:
+  - the imports at `:6-30`;
+  - `TestQLWinSingleTestHelper.test_run_without_timeout_preserves_existing_success_path`;
+  - new module-level workloads before `class TestPe`;
+  - the 19 `QLWinSingleTest` calls in `TestPe`.
+- Modify: `Qiling/tests/test_pytest_lane.py:2522-2530`, the spawn-launcher test
+- Modify: `docs/test-writing-practices.md:211-218`
+
+**Interfaces:**
+- Consumes: Task 7's environment.
+- Produces: `QLWinSingleTest(test, /, *args, **kwargs)`.
+  - `run(timeout=None)` starts a stdlib `multiprocessing.Process`.
+  - The child calls `test(*args, **kwargs)`. `run` returns its result or raises
+    `RuntimeError` with the child's traceback, as before.
+  - `test` must be a module-level callable. The arguments and the result must
+    be picklable.
+  - Task 9 converts the remaining callers to this form.
+
+- [ ] **Step 1: Write the failing test**
+
+In `Qiling/tests/test_pe.py`, delete these three lines:
+
+```python
+# This is intended.
+# See https://stackoverflow.com/questions/8804830/python-multiprocessing-picklingerror-cant-pickle-type-function
+import multiprocess as mb
+```
+
+and after `import json` add:
+
+```python
+import multiprocessing
+```
+
+In `TestQLWinSingleTestHelper.test_run_without_timeout_preserves_existing_success_path`,
+replace
+
+```python
+        with patch.object(mb, 'Manager', return_value=self._FakeManager(results)), \
+             patch.object(mb, 'Process', side_effect=make_process):
+            assert QLWinSingleTest(lambda: 'ok').run() == 'ok'
+```
+
+with
+
+```python
+        with patch.object(multiprocessing, 'Manager', return_value=self._FakeManager(results)), \
+             patch.object(multiprocessing, 'Process', side_effect=make_process):
+            assert QLWinSingleTest(int, '17', base=8).run() == 15
+```
+
+The new call passes a picklable callable with a positional and a keyword
+argument.
+
+- [ ] **Step 2: Run the test to verify it fails**
+
+```powershell
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node @('tests/test_pe.py::TestQLWinSingleTestHelper::test_run_without_timeout_preserves_existing_success_path') -Live -AllowUnisolated -FastWorkers logical
+```
+
+Expected: `outcome: failed`, with a `TypeError` raised by
+`QLWinSingleTest.__init__()`, which still accepts only the workload.
+
+The guest callers' RED is already recorded. Task 6's receipts
+`build\test-runs\qiling\Release-b69e35e26f0b48248c6fd524ceb66220` and
+`build\test-runs\qiling\Debug-dc8a282e3f274388b9b72cc7ef9942bf` show the 23
+`TestPe` failures from dill.
+
+- [ ] **Step 3: Run the workloads in stdlib multiprocessing children**
+
+In `Qiling/tests/support/windows_pe.py`, delete line 11,
+`import multiprocess as mb`, and add `import multiprocessing` after
+`import json` on line 1. The line count stays the same, so the docs' links to
+`windows_pe.py#L197` still point at the class.
+
+Replace
+
+```python
+class QLWinSingleTest:
+
+    def __init__(self, test):
+        self._test = test
+
+    def _run_test(self, results):
+        try:
+            results['result'] = self._test()
+```
+
+with
+
+```python
+class QLWinSingleTest:
+    """Runs test(*args, **kwargs) in a spawned stdlib multiprocessing child.
+
+    The child unpickles the workload, so test must be a module-level callable, and its
+    arguments and result must be picklable. Lambdas and nested functions cannot be pickled."""
+
+    def __init__(self, test, /, *args, **kwargs):
+        self._test = test
+        self._args = args
+        self._kwargs = kwargs
+
+    def _run_test(self, results):
+        try:
+            results['result'] = self._test(*self._args, **self._kwargs)
+```
+
+In `run`, replace `mb.Manager()` with `multiprocessing.Manager()` and
+`mb.Process(` with `multiprocessing.Process(`. The rest of the class is
+unchanged.
+
+- [ ] **Step 4: Run the helper test to verify it passes**
+
+Run the Step 2 command again.
+
+Expected: `outcome: passed`.
+
+- [ ] **Step 5: Move the TestPe workloads to module level**
+
+In `Qiling/tests/test_pe.py`, insert these functions directly before the lines
+
+```python
+@pytest.mark.guest
+@pytest.mark.host_windows
+@pytest.mark.domain_windows_pe
+class TestPe:
+```
+
+Their bodies are the former nested `_t` functions. `self._guest(...)` becomes
+the `argv` and `rootfs` parameters. `TestPe._RefreshCache` and
+`TestPe._TestCache` are looked up when the child runs, after the class exists.
+
+```python
+def _run_pe_to_completion(argv, rootfs, **options):
+    ql = Qiling(argv, rootfs, **options)
+    ql.run()
+    del ql
+    return True
+
+
+def _run_arm64_hello_uncached_case():
+    sample = Path(os.environ['QL_WINDOWS_ARM64_SAMPLE'])
+    rootfs = Path(os.environ['QL_WINDOWS_ARM64_ROOTFS'])
+    observations = run_windows_arm64_hello_static_case(sample, rootfs, libcache=False)
+
+    assert observations['output'] in WINDOWS_ARM64_HELLO_OUTPUTS, repr(observations['output'])
+    assert set(observations['visited']) == WINDOWS_ARM64_HELLO_VISITS, observations['visited']
+    assert observations['termination'] == [0], observations['termination']
+    assert observations['exit_code'] == 0, observations['exit_code']
+    return observations['success']
+
+
+def _run_x86_multithread(argv, rootfs):
+    thread_id = -1
+
+    def ThreadId_onEnter(ql: Qiling, address: int, params):
+        nonlocal thread_id
+
+        thread_id = ql.os.thread_manager.cur_thread.id
+
+    ql = Qiling(argv, rootfs)
+    ql.os.set_api("GetCurrentThreadId", ThreadId_onEnter, QL_INTERCEPT.ENTER)
+    ql.run()
+
+    del ql
+
+    return (1 <= thread_id < 255)
+
+
+def _run_x8664_customapi(argv, rootfs):
+    set_api = None
+    set_api_onenter = None
+    set_api_onexit = None
+
+    @winsdkapi(cc=CDECL, params={
+        "str" : STRING
+    })
+    def my_puts64(ql: Qiling, address: int, params):
+        nonlocal set_api
+        print(f'[oncall] my_puts64: params = {params}')
+
+        params["str"] = "Hello Hello Hello"
+        ret = len(params["str"])
+        set_api = ret
+
+        return ret
+
+    def my_onenter(ql: Qiling, address: int, params):
+        nonlocal set_api_onenter
+        print(f'[onenter] my_onenter: params = {params}')
+
+        set_api_onenter = len(params["str"])
+
+    def my_onexit(ql: Qiling, address: int, params, retval: int):
+        nonlocal set_api_onexit
+        print(f'[onexit] my_onexit: params = {params}')
+
+        set_api_onexit = len(params["str"])
+
+    def my_sandbox(path, rootfs):
+        nonlocal set_api, set_api_onenter, set_api_onexit
+        ql = Qiling(path, rootfs, verbose=QL_VERBOSE.DEBUG)
+        ql.os.set_api("puts", my_onenter, QL_INTERCEPT.ENTER)
+        ql.os.set_api("puts", my_puts64, QL_INTERCEPT.CALL)
+        ql.os.set_api("puts", my_onexit, QL_INTERCEPT.EXIT)
+        ql.run()
+
+        if 12 != set_api_onenter:
+            return False
+        if 17 != set_api:
+            return False
+        if 17 != set_api_onexit:
+            return False
+
+        del ql
+        return True
+
+    return my_sandbox(argv, rootfs)
+
+
+def _run_x86_argv(argv, rootfs):
+    target_txt = None
+
+    def check_print(ql: Qiling, address: int, params):
+        nonlocal target_txt
+        ql.os.fcall = ql.os.fcall_select(CDECL)
+
+        params = ql.os.resolve_fcall_params({
+            '_Options' : PARAM_INT64,
+            '_Stream'  : POINTER,
+            '_Format'  : STRING,
+            '_Locale'  : DWORD,
+            '_ArgList' : POINTER
+        })
+
+        format = params['_Format']
+        arglist = params['_ArgList']
+
+        count = format.count("%")
+        fargs = [ql.mem.read_ptr(arglist + i * ql.arch.pointersize) for i in range(count)]
+
+        try:
+            target_txt = ql.mem.string(fargs[1])
+        except:
+            target_txt = ""
+
+        return address, params
+
+    ql = Qiling(argv, rootfs)
+    ql.os.set_api('__stdio_common_vfprintf', check_print, QL_INTERCEPT.ENTER)
+    ql.run()
+
+    if target_txt.find("argv.exe"):
+        target_txt = "argv.exe"
+
+    if "argv.exe" != target_txt:
+        return False
+
+    del ql
+    return True
+
+
+def _run_x86_crackme(argv, rootfs):
+    def force_call_dialog_func(ql):
+        # get DialogFunc address
+        lpDialogFunc = ql.unpack32(ql.mem.read(ql.arch.regs.esp - 0x8, 4))
+        # setup stack for DialogFunc
+        ql.stack_push(0)
+        ql.stack_push(1001)
+        ql.stack_push(273)
+        ql.stack_push(0)
+        ql.stack_push(0x0401018)
+        # force EIP to DialogFunc
+        ql.arch.regs.eip = lpDialogFunc
+
+    def our_sandbox(path, rootfs):
+        ql = Qiling(path, rootfs)
+        ql.patch(0x004010B5, b'\x90\x90')
+        ql.patch(0x004010CD, b'\x90\x90')
+        ql.patch(0x0040110B, b'\x90\x90')
+        ql.patch(0x00401112, b'\x90\x90')
+
+        ql.os.stdin = pipe.SimpleStringBuffer()
+        ql.os.stdin.write(b"Ea5yR3versing\n")
+
+        ql.hook_address(force_call_dialog_func, 0x00401016)
+        ql.run()
+        del ql
+
+    our_sandbox(argv, rootfs)
+    return True
+
+
+def _run_x86_cmdln(argv, rootfs):
+    ql = Qiling(argv + ['arg1', 'arg2 with spaces'], rootfs)
+    ql.os.stdout = TestOut()
+    ql.run()
+    expected_string = b'<C:\\Users\\Qiling\\Desktop\\cmdln32.exe arg1 "arg2 with spaces">\n'
+    expected_keys = [b'_acmdln', b'_wcmdln', b'__p__acmdln', b'__p__wcmdln', b'GetCommandLineA', b'GetCommandLineW']
+    for key in expected_keys:
+        if not (key in ql.os.stdout.output):
+            return False
+        if expected_string != ql.os.stdout.output[key]:
+            return False
+    del ql
+    return True
+
+
+def _run_x8664_cmdln(argv, rootfs):
+    ql = Qiling(argv + ['arg1', 'arg2 with spaces'], rootfs)
+    ql.os.stdout = TestOut()
+    ql.run()
+    expected_string = b'<C:\\Users\\Qiling\\Desktop\\cmdln64.exe arg1 "arg2 with spaces">\n'
+    expected_keys = [b'_acmdln', b'_wcmdln', b'GetCommandLineA', b'GetCommandLineW']
+    for key in expected_keys:
+        if not (key in ql.os.stdout.output):
+            return False
+        if expected_string != ql.os.stdout.output[key]:
+            return False
+    del ql
+    return True
+
+
+def _run_x8664_libcache(argv, rootfs):
+    executable = argv[0]
+    output_keys = (b'_acmdln', b'_wcmdln', b'GetCommandLineA', b'GetCommandLineW')
+    cold_expected = b'<C:\\Users\\Qiling\\Desktop\\cmdln64.exe arg1 "arg2 with spaces">\n'
+    warm_expected = b'<C:\\Users\\Qiling\\Desktop\\cmdln64.exe fresh "different text">\n'
+
+    cold = Qiling(
+        [executable, 'arg1', 'arg2 with spaces'], rootfs,
+        libcache=TestPe._RefreshCache(), verbose=QL_VERBOSE.DEFAULT,
+    )
+    cold.os.stdout = TestOut()
+    cold.run()
+    for key in output_keys:
+        assert cold.os.stdout.output[key] == cold_expected
+    del cold
+
+    cache = TestPe._TestCache()
+    with patch.object(cache, 'restore', wraps=cache.restore) as restore:
+        warm = Qiling(
+            [executable, 'fresh', 'different text'], rootfs,
+            libcache=cache, verbose=QL_VERBOSE.DEFAULT,
+        )
+        assert warm.loader.libcache is cache
+        warm.os.stdout = TestOut()
+        warm.run()
+        for key in output_keys:
+            assert warm.os.stdout.output[key] == warm_expected
+        restored_names = {Path(call.args[0]).name.casefold() for call in restore.call_args_list}
+        assert 'msvcrt.dll' in restored_names
+        del warm
+    return True
+```
+
+Then, in each of these `TestPe` methods, replace the nested `def _t():` and its
+`assert QLWinSingleTest(_t).run()` line with the single line shown. Decorators,
+signatures and parametrizations are unchanged.
+
+| Method | New body |
+| --- | --- |
+| `test_pe_win_hello` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest(rootfs_name, f"bin/{executable}")).run()` |
+| `test_pe_win_file_upx` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest(rootfs_name, f"bin/{executable}")).run()` |
+| `test_pe_win_x86_multithread` | `assert QLWinSingleTest(_run_x86_multithread, *self._guest("x86_windows", "bin/MultiThread.exe")).run()` |
+| `test_pe_win_x8664_clipboard` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest("x8664_windows", "bin/x8664_clipboard_test.exe")).run()` |
+| `test_pe_win_x8664_tls` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest("x8664_windows", "bin/x8664_tls.exe")).run()` |
+| `test_pe_win_x86_getlasterror` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest("x86_windows", "bin/GetLastError.exe")).run()` |
+| `test_pe_win_x86_regdemo` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest("x86_windows", "bin/RegDemo.exe")).run()` |
+| `test_pe_win_x8664_fls` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest("x8664_windows", "bin/Fls.exe"), verbose=QL_VERBOSE.DEFAULT).run()` |
+| `test_pe_win_return_from_main` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest(rootfs_name, f"bin/{executable}"), stop=stop_mode, libcache=True).run()` |
+| `test_pe_win_x86_NtQueryInformationSystem` | `assert QLWinSingleTest(_run_pe_to_completion, *self._guest("x86_windows", "bin/NtQuerySystemInformation.exe")).run()` |
+| `test_pe_win_x8664_customapi` | `assert QLWinSingleTest(_run_x8664_customapi, *self._guest("x8664_windows", "bin/x8664_hello.exe")).run()` |
+| `test_pe_win_x86_argv` | `assert QLWinSingleTest(_run_x86_argv, *self._guest("x86_windows", "bin/argv.exe")).run()` |
+| `test_pe_win_x86_crackme` | `assert QLWinSingleTest(_run_x86_crackme, *self._guest("x86_windows", "bin/Easy_CrackMe.exe")).run()` |
+| `test_pe_win_x86_cmdln` | `assert QLWinSingleTest(_run_x86_cmdln, *self._guest("x86_windows", "bin/cmdln32.exe")).run()` |
+| `test_pe_win_x8664_cmdln` | `assert QLWinSingleTest(_run_x8664_cmdln, *self._guest("x8664_windows", "bin/cmdln64.exe")).run()` |
+| `test_pe_win_x8664_libcache` | `assert QLWinSingleTest(_run_x8664_libcache, *self._guest("x8664_windows", "bin/cmdln64.exe")).run()` |
+
+In the static method `_run_arm64_hello_uncached`, replace its whole body with:
+
+```python
+        assert QLWinSingleTest(_run_arm64_hello_uncached_case).run(timeout=60)
+```
+
+`TestQLWinSingleTestHelper.test_uncached_arm64_helper_binds_literal_output_and_visit_oracles`
+still works unchanged. Its `InlineContractWorker` calls the workload without
+arguments, and `_run_arm64_hello_uncached_case` reads the patched
+`run_windows_arm64_hello_static_case` from the module globals.
+
+In the static method `_run_arm64_hello_cached`, replace both
+
+```python
+            cold = QLWinSingleTest(
+                lambda: run_windows_arm64_hello_static_case(staged_sample, staged_rootfs, libcache=True)
+            ).run(timeout=60)
+```
+
+and the identical `warm = QLWinSingleTest(...)` call with the same form, one
+assigning `cold` and the other `warm`:
+
+```python
+            cold = QLWinSingleTest(
+                run_windows_arm64_hello_static_case, staged_sample, staged_rootfs, libcache=True
+            ).run(timeout=60)
+```
+
+After this step, `test_pe.py` passes no lambda or nested function to
+`QLWinSingleTest`.
+`Select-String -Path Qiling\tests\test_pe.py -Pattern 'QLWinSingleTest\(_t\)|lambda: run_windows_arm64|\bmb\.'`
+prints nothing. Task 9's guard checks the same thing structurally.
+
+- [ ] **Step 6: Move the spawn-launcher test to stdlib multiprocessing**
+
+In `Qiling/tests/test_pytest_lane.py`, in
+`test_windows_job_intercepted_spawn_child_keeps_the_callers_venv_launcher`,
+replace
+
+```python
+    # multiprocess launches sys._base_executable with __PYVENV_LAUNCHER__ naming the venv;
+    # losing that launcher leaves the child unable to import venv-only packages.
+    parent = """
+import importlib, json, multiprocess, sys
+from tests.tools import windows_job
+windows_job.pytest_configure(None)
+if __name__ == "__main__":
+    child = multiprocess.get_context("spawn").Process(target=importlib.import_module, args=("qltui",))
+```
+
+with
+
+```python
+    # multiprocessing launches sys._base_executable with __PYVENV_LAUNCHER__ naming the venv;
+    # losing that launcher leaves the child unable to import venv-only packages.
+    parent = """
+import importlib, json, multiprocessing, sys
+from tests.tools import windows_job
+windows_job.pytest_configure(None)
+if __name__ == "__main__":
+    child = multiprocessing.get_context("spawn").Process(target=importlib.import_module, args=("qltui",))
+```
+
+`QLWinSingleTest` now starts its children through stdlib `multiprocessing`, so
+this test covers that spawner. The Job intercept patches
+`_winapi.CreateProcess`, which both packages use.
+
+- [ ] **Step 7: Describe the workload contract**
+
+In `docs/test-writing-practices.md`, replace
+
+```markdown
+one process per assertion. Do not silently replace its `multiprocess` backend
+with a different multiprocessing API; current callers rely on its callable
+serialization behavior.
+```
+
+with
+
+```markdown
+one process per assertion. The wrapper starts a stdlib `multiprocessing` spawn
+child, which unpickles its workload. Pass a module-level function and its
+arguments, as in `QLWinSingleTest(run_case, sample, rootfs, libcache=True)`,
+never a lambda or a nested function. The arguments and the result must be
+picklable.
+```
+
+- [ ] **Step 8: Run the domain and the touched core nodes to verify they pass**
+
+```powershell
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Domain windows_pe -Live -AllowUnisolated -FastWorkers logical
+$nodes = @(
+    'tests/test_pytest_lane.py::test_windows_job_intercepted_spawn_child_keeps_the_callers_venv_launcher',
+    'tests/test_pytest_support.py::test_shared_pe_helpers_have_non_test_module_owners',
+    'tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection'
+)
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node $nodes -Live -AllowUnisolated -FastWorkers logical
+```
+
+Expected: both runs print `outcome: passed`. The first selects 183 nodes,
+including the 23 `TestPe` nodes that failed in Task 6.
+
+- [ ] **Step 9: Commit**
+
+```powershell
+git -C Qiling add tests/support/windows_pe.py tests/test_pe.py tests/test_pytest_lane.py
+git -C Qiling commit -m "fix: run QLWinSingleTest workloads in stdlib multiprocessing children" -m "dill 0.4.1 reads code.co_lnotab, which Python 3.15 removed, so multiprocess could not pickle the closures that QLWinSingleTest ran. The wrapper now takes a module-level workload and its arguments."
+git add docs/test-writing-practices.md
+git commit -m "docs: describe the QLWinSingleTest workload contract"
+git -C Qiling status --short
+git status --short
+```
+
+Expected: no Qiling status output. The parent status shows only ` M Qiling`.
+
+---
+
+### Task 9: Later-domain QLWinSingleTest callers and the workload guard
+
+**Files:**
+- Test: `Qiling/tests/test_pytest_support.py`, a guard test after
+  `test_shared_pe_helpers_have_non_test_module_owners`
+- Modify: `Qiling/tests/manifests/local-smoke.json`, one new entry
+- Modify: `Qiling/tests/support/windows_arm64ec_exceptions.py:5131-5138` and `:10106-10120`
+- Modify: `Qiling/tests/support/windows_arm64ec_runtime.py:3301-3318`, `:4064-4067` and `:4197-4201`
+- Modify: `Qiling/tests/test_windows_arm64_cpp.py:288-289` and `:301-302`
+- Modify: `Qiling/tests/test_windows_arm64_cpp_exceptions.py:733-811`, `:824-825`, `:848-849` and `:860-861`
+- Modify: `Qiling/tests/test_windows_arm64_dynamic_crt.py:461-501`, `:677-688`, `:1038`, `:1053` and `:1058`
+- Modify: `Qiling/tests/test_windows_arm64ec_exception_matrix.py:4076-4091`, and the fakes at `:8608-8615`, `:8933-8942`, `:8988-8993` and `:9260-9267`
+- Modify: `Qiling/tests/test_windows_arm64ec_exceptions.py:2555`, the fake at `:2649-2656`, and `:2683`
+- Modify: `Qiling/tests/test_windows_arm64ec_integration.py:1175-1176`
+- Modify: `Qiling/tests/test_windows_arm64ec_runtime.py:12400-12416`, and the fakes at `:11876-11883` and `:12511-12520`
+- Modify: `docs/test-writing-practices.md`, one sentence
+
+**Interfaces:**
+- Consumes: Task 8's `QLWinSingleTest(test, /, *args, **kwargs)`.
+- Produces:
+  - `runtime_child_call(out_path, error_path, workload, /, *args, **kwargs)`.
+    The child runs it directly; it no longer returns a closure.
+  - Module-level workloads `_check_runner_teardown`,
+    `_run_real_initialize_onexit_table` and `_run_initializer_timeout_case`.
+  - The guard `test_qlwinsingletest_children_receive_module_level_workloads`.
+
+The guest nodes that start real children in these files need fixtures that
+sub-projects 2 and 3 rebuild, so they do not run here. The guard proves that no
+lambda or nested-function workload remains. The fixture-free fast nodes of
+these files prove the fakes and the argument forwarding. One of them,
+`TestNativeCrtInitialization::test_timeout_cannot_count_as_success`, starts a
+real child.
+
+- [ ] **Step 1: Write the guard test**
+
+In `Qiling/tests/test_pytest_support.py`, insert after the function
+`test_shared_pe_helpers_have_non_test_module_owners`, whose last line is
+`            assert not reimplemented, (consumer, sorted(reimplemented))`:
+
+```python
+def _qlwinsingletest_workload_offenders(path: Path) -> list[str]:
+    """QLWinSingleTest calls whose workload a spawned child cannot unpickle: lambdas,
+    calls that build a workload, and names bound to a nested function or a lambda."""
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    offenders = set()
+    for call in ast.walk(tree):
+        if not isinstance(call, ast.Call) or not call.args:
+            continue
+        name = call.func.id if isinstance(call.func, ast.Name) else getattr(call.func, "attr", None)
+        if name != "QLWinSingleTest":
+            continue
+        workload = call.args[0]
+        if isinstance(workload, (ast.Lambda, ast.Call)):
+            offenders.add((call.lineno, type(workload).__name__.lower()))
+            continue
+        if not isinstance(workload, ast.Name):
+            continue
+        scope = parents.get(call)
+        while scope is not None:
+            if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                for inner in ast.walk(scope):
+                    if (inner is not scope and isinstance(inner, (ast.FunctionDef, ast.AsyncFunctionDef))
+                            and inner.name == workload.id):
+                        offenders.add((call.lineno, f"nested function {workload.id}"))
+                    elif (isinstance(inner, ast.Assign) and isinstance(inner.value, ast.Lambda)
+                            and any(isinstance(target, ast.Name) and target.id == workload.id
+                                    for target in inner.targets)):
+                        offenders.add((call.lineno, f"lambda {workload.id}"))
+            scope = parents.get(scope)
+    return [f"{line}: {kind}" for line, kind in sorted(offenders)]
+
+
+def test_qlwinsingletest_children_receive_module_level_workloads():
+    tests_root = _tests_root()
+    offenders = {}
+    for path in sorted(tests_root.rglob("*.py")):
+        if "QLWinSingleTest" not in path.read_text(encoding="utf-8"):
+            continue
+        found = _qlwinsingletest_workload_offenders(path)
+        if found:
+            offenders[path.relative_to(tests_root).as_posix()] = found
+    assert offenders == {}
+```
+
+A starred first argument, as in the two `_QLWinSingleTestProxy` forwarders, is
+accepted.
+
+Add its Smoke manifest entry after the entry of
+`test_shared_pe_helpers_have_non_test_module_owners`:
+
+```powershell
+@'
+import json
+from pathlib import Path
+
+path = Path("Qiling/tests/manifests/local-smoke.json")
+manifest = json.loads(path.read_text(encoding="utf-8"))
+nodes = manifest["nodes"]
+anchor = "tests/test_pytest_support.py::test_shared_pe_helpers_have_non_test_module_owners"
+index = next(i for i, node in enumerate(nodes) if node["node_id"] == anchor)
+nodes.insert(index + 1, {
+    "node_id": "tests/test_pytest_support.py::test_qlwinsingletest_children_receive_module_level_workloads",
+    "host": "windows",
+    "cost": "fast",
+    "domain": "domain_core",
+    "family": None,
+    "fixtures": [],
+    "rationale": "Exact fast-cost contract with test-local inputs; no guest fixture acquisition during collection.",
+    "measured_seconds": {},
+    "admission": "included-by-fast-cost-contract",
+})
+path.write_bytes((json.dumps(manifest, indent=4) + "\n").encode("utf-8"))
+'@ | .\.venv\Scripts\python.exe -
+"manifest exit $LASTEXITCODE"
+```
+
+Expected: `manifest exit 0`. `git -C Qiling diff --stat -- tests/manifests/local-smoke.json`
+shows 11 insertions and no deletions.
+
+- [ ] **Step 2: Run the guard to verify it fails**
+
+```powershell
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node @('tests/test_pytest_support.py::test_qlwinsingletest_children_receive_module_level_workloads') -Live -AllowUnisolated -FastWorkers logical
+```
+
+Expected: `outcome: failed`. The assertion lists 22 offenders in 9 files, and
+none in `test_pe.py`:
+
+| File | Offenders |
+| --- | ---: |
+| `support/windows_arm64ec_exceptions.py` | 2 |
+| `support/windows_arm64ec_runtime.py` | 2 |
+| `test_windows_arm64_cpp.py` | 2 |
+| `test_windows_arm64_cpp_exceptions.py` | 4 |
+| `test_windows_arm64_dynamic_crt.py` | 5 |
+| `test_windows_arm64ec_exception_matrix.py` | 1 |
+| `test_windows_arm64ec_exceptions.py` | 2 |
+| `test_windows_arm64ec_integration.py` | 1 |
+| `test_windows_arm64ec_runtime.py` | 3 |
+
+- [ ] **Step 3: Record the fixture-free baseline**
+
+```powershell
+$affected = @(
+    'tests/test_windows_arm64_cpp.py',
+    'tests/test_windows_arm64_cpp_exceptions.py',
+    'tests/test_windows_arm64_dynamic_crt.py',
+    'tests/test_windows_arm64ec_exception_matrix.py',
+    'tests/test_windows_arm64ec_exceptions.py',
+    'tests/test_windows_arm64ec_integration.py',
+    'tests/test_windows_arm64ec_runtime.py'
+)
+$smoke = Get-Content -LiteralPath Qiling\tests\manifests\local-smoke.json -Raw | ConvertFrom-Json
+$contractNodes = @($smoke.nodes | Where-Object {
+    $affected -contains ($_.node_id -split '::')[0] -and @($_.fixtures).Count -eq 0
+} | ForEach-Object node_id)
+"$($contractNodes.Count) fixture-free fast nodes"
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node $contractNodes -Live -AllowUnisolated -FastWorkers logical
+```
+
+Then list every node that did not pass, from the evidence directory the
+controller printed:
+
+```powershell
+$evidence = '<evidence directory>'
+$lane = Get-Content -LiteralPath (Join-Path $evidence 'windows\lane.json') -Raw | ConvertFrom-Json
+@($lane.nodes | Where-Object outcome -ne 'passed' | ForEach-Object { '{0} {1}' -f $_.outcome, $_.node_id })
+```
+
+Expected: `1184 fixture-free fast nodes`, and `outcome: failed`.
+`tests/test_windows_arm64_dynamic_crt.py::TestNativeCrtInitialization::test_timeout_cannot_count_as_success`
+fails with a pickling error that names the local function `timeout_case`.
+Record every node that did not pass in the task report, with the cause from its
+log.
+
+- [ ] **Step 4: Convert the ARM64EC support modules**
+
+In `Qiling/tests/support/windows_arm64ec_exceptions.py`, in
+`run_exception_lifetime_case`, replace
+
+```python
+    root = Path(private_run_root).resolve()
+
+    def execute():
+        return _execute_exception_lifetime_case(build, staged, root)
+
+    try:
+        return QLWinSingleTest(execute).run(timeout=600)
+```
+
+with
+
+```python
+    root = Path(private_run_root).resolve()
+
+    try:
+        return QLWinSingleTest(_execute_exception_lifetime_case, build, staged, root).run(timeout=600)
+```
+
+In `_run_exception_matrix_staged` of the same file, replace
+
+```python
+    root = Path(private_run_root).resolve()
+
+    def closure():
+        if cache_mode == 'uncached':
+            return _execute_exception_matrix_case(build, staged, root)
+        layout = {}
+        if argv:
+            layout['argv'] = argv
+        if heap_padding:
+            layout['heap_padding'] = heap_padding
+        if occupied_bases:
+            layout['occupied_bases'] = occupied_bases
+        return _execute_exception_matrix_case(build, staged, root, cache_mode=cache_mode, **layout)
+
+    try:
+        return QLWinSingleTest(closure).run(timeout=600)
+```
+
+with
+
+```python
+    root = Path(private_run_root).resolve()
+    options = {}
+    if cache_mode != 'uncached':
+        options['cache_mode'] = cache_mode
+        if argv:
+            options['argv'] = argv
+        if heap_padding:
+            options['heap_padding'] = heap_padding
+        if occupied_bases:
+            options['occupied_bases'] = occupied_bases
+
+    try:
+        return QLWinSingleTest(_execute_exception_matrix_case, build, staged, root, **options).run(timeout=600)
+```
+
+The child receives the same calls as before: no keywords when uncached, and
+otherwise `cache_mode` with the layout keywords that are set.
+
+In `Qiling/tests/support/windows_arm64ec_runtime.py`, replace the whole
+function `runtime_child_call` with:
+
+```python
+def runtime_child_call(out_path, error_path, workload, /, *args, **kwargs):
+    """One child's own work, with its own standard output and error.
+
+    A failing child's Python and emulator output is written to files named for that child
+    instead of interleaving in the parent's console, and its traceback is written there
+    too. Both handles are closed inside the child, before the parent removes anything.
+    The child runs this function itself with the workload and its arguments, because a
+    spawned child cannot unpickle a closure."""
+
+    with open(out_path, 'w', encoding='utf-8', errors='backslashreplace') as out, \
+         open(error_path, 'w', encoding='utf-8', errors='backslashreplace') as error:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(error):
+            try:
+                return workload(*args, **kwargs)
+            except BaseException:
+                traceback.print_exc(file=error)
+                raise
+```
+
+In `run_runtime_cache_pair`, replace
+
+```python
+                    record = test_pe.QLWinSingleTest(runtime_child_call(
+                        lambda mode=mode: run_runtime_case(sample, rootfs, dll_paths, build,
+                                                           libcache=True, **options[mode]),
+                        logs / f'{mode}.out.log',
+                        logs / f'{mode}.err.log')).run(timeout=RUNTIME_CHILD_TIMEOUT)
+```
+
+with
+
+```python
+                    record = test_pe.QLWinSingleTest(
+                        runtime_child_call, logs / f'{mode}.out.log', logs / f'{mode}.err.log',
+                        run_runtime_case, sample, rootfs, dll_paths, build,
+                        libcache=True, **options[mode]).run(timeout=RUNTIME_CHILD_TIMEOUT)
+```
+
+In `run_mixed_cache_matrix`, replace
+
+```python
+                    record = test_pe.QLWinSingleTest(runtime_child_call(
+                        lambda mode=mode: foundation_tests.run_hybrid_case(
+                            sample, rootfs, build, variant='baseline',
+                            libcache=(mode != 'uncached')),
+                        logs / f'{mode}.out.log',
+                        logs / f'{mode}.err.log')).run(timeout=180)
+```
+
+with
+
+```python
+                    record = test_pe.QLWinSingleTest(
+                        runtime_child_call, logs / f'{mode}.out.log', logs / f'{mode}.err.log',
+                        foundation_tests.run_hybrid_case, sample, rootfs, build,
+                        variant='baseline', libcache=(mode != 'uncached')).run(timeout=180)
+```
+
+`run_runtime_case` and `foundation_tests.run_hybrid_case` are read when the
+parent builds the call, after any test has patched them. That is the same
+moment the closures were built before.
+
+- [ ] **Step 5: Convert the ARM64 C and C++ tests**
+
+In `Qiling/tests/test_windows_arm64_cpp.py`, replace
+
+```python
+            result = QLWinSingleTest(lambda: run_cpp_case(
+                sample, rootfs, paths, build, CORE_EVENTS[workload], libcache=False)).run(timeout=180)
+```
+
+with
+
+```python
+            result = QLWinSingleTest(
+                run_cpp_case, sample, rootfs, paths, build, CORE_EVENTS[workload], libcache=False).run(timeout=180)
+```
+
+and replace
+
+```python
+            result = QLWinSingleTest(lambda: run_cpp_case(
+                sample, rootfs, paths, build, CORE_EVENTS['hello'], libcache=False)).run(timeout=180)
+```
+
+with
+
+```python
+            result = QLWinSingleTest(
+                run_cpp_case, sample, rootfs, paths, build, CORE_EVENTS['hello'], libcache=False).run(timeout=180)
+```
+
+In `Qiling/tests/test_windows_arm64_cpp_exceptions.py`, make three changes.
+
+1. In `TestCppExceptions.test_standard_exceptions`, replace
+
+   ```python
+               result = QLWinSingleTest(lambda: cpp_tests.run_cpp_case(
+                   sample, rootfs, paths, build, EXCEPTION_EVENTS, libcache=False)).run(timeout=180)
+   ```
+
+   with
+
+   ```python
+               result = QLWinSingleTest(
+                   cpp_tests.run_cpp_case, sample, rootfs, paths, build, EXCEPTION_EVENTS, libcache=False).run(timeout=180)
+   ```
+
+2. In `TestCppCache.test_cache_matrix`, replace
+
+   ```python
+               cold = QLWinSingleTest(lambda: cpp_tests.run_cpp_case(
+                   sample, rootfs, paths, build, expected_events, libcache=True)).run(timeout=180)
+   ```
+
+   with
+
+   ```python
+               cold = QLWinSingleTest(
+                   cpp_tests.run_cpp_case, sample, rootfs, paths, build, expected_events, libcache=True).run(timeout=180)
+   ```
+
+   and make the same change to the `warm = QLWinSingleTest(lambda: ...)` call,
+   keeping the name `warm`.
+
+3. Move the nested function `check_teardown` of
+   `TestCppExceptions.test_runner_teardown_audit` to module level, as
+   `_check_runner_teardown(teardown, sandbox_root, sample, rootfs, paths, build)`.
+   - Insert it directly before the lines
+     `@pytest.mark.guest`, `@pytest.mark.requires_rootfs('arm64_windows_cpp')`,
+     `class TestCppExceptions:`.
+   - Its body is the former body, from
+     `held, closed, profiles, crt_calls = [], [], [], []` through
+     `assert crt_calls == ([] if teardown == 'valid' else ['crt'])`, dedented by
+     eight spaces.
+   - The only text change is `str(node_sandbox.root / 'dlls/msvcrt.py')`, which
+     becomes `str(sandbox_root / 'dlls/msvcrt.py')`.
+   - The test method's body becomes:
+
+   ```python
+           sample, rootfs, paths, build = cpp_tests.stage_cpp_case(node_sandbox.root / 'case', 'MT/hello')
+           QLWinSingleTest(
+               _check_runner_teardown, teardown, node_sandbox.root, sample, rootfs, paths, build).run(timeout=180)
+   ```
+
+In `Qiling/tests/test_windows_arm64_dynamic_crt.py`, make three changes.
+
+1. Move the nested function `run_case` of
+   `TestNativeCrtPolicy.test_real_initialize_onexit_table_runs_natively_on_a72`
+   to module level, as `_run_real_initialize_onexit_table()`.
+   - Insert it directly before the line `class TestNativeCrtPolicy:`.
+   - Its body is the former body, from `with tempfile.TemporaryDirectory() as temporary:`
+     through the returned dictionary, dedented by eight spaces and otherwise
+     unchanged.
+   - The method keeps its decorators. Its first line becomes
+     `result = QLWinSingleTest(_run_real_initialize_onexit_table).run(timeout=10)`,
+     followed by its two existing assertions.
+2. Move the nested function `timeout_case` of
+   `TestNativeCrtInitialization.test_timeout_cannot_count_as_success` to module
+   level, as `_run_initializer_timeout_case()`.
+   - Insert it directly before the lines `@pytest.mark.fast` and
+     `class TestNativeCrtInitialization:`.
+   - Its body is the former body, from `case = TestNativeCrtInitialization()`
+     through `return True`, dedented by eight spaces and otherwise unchanged.
+   - The method's body becomes
+     `assert QLWinSingleTest(_run_initializer_timeout_case).run(timeout=5)`.
+3. In `TestDynamicAcceptance`, replace the three calls:
+
+   ```python
+               result = QLWinSingleTest(lambda: run_dynamic_case(sample, rootfs, paths, libcache=False)).run(timeout=180)
+   ```
+
+   ```python
+               cold = QLWinSingleTest(lambda: run_dynamic_case(sample, rootfs, paths, libcache=True)).run(timeout=180)
+   ```
+
+   ```python
+               warm = QLWinSingleTest(lambda: run_dynamic_case(sample, rootfs, paths, libcache=True)).run(timeout=180)
+   ```
+
+   with, respectively:
+
+   ```python
+               result = QLWinSingleTest(run_dynamic_case, sample, rootfs, paths, libcache=False).run(timeout=180)
+   ```
+
+   ```python
+               cold = QLWinSingleTest(run_dynamic_case, sample, rootfs, paths, libcache=True).run(timeout=180)
+   ```
+
+   ```python
+               warm = QLWinSingleTest(run_dynamic_case, sample, rootfs, paths, libcache=True).run(timeout=180)
+   ```
+
+- [ ] **Step 6: Convert the ARM64EC tests and their fakes**
+
+In `Qiling/tests/test_windows_arm64ec_exception_matrix.py`, make five changes.
+
+1. In its own `_run_exception_matrix_staged`, make the same replacement as in
+   Step 4, from `root = Path(private_run_root).resolve()` through
+   `return QLWinSingleTest(closure).run(timeout=600)`.
+2. In `TestExceptionMatrixCacheContract.test_staged_cache_children_use_bounded_separate_process_wrappers`,
+   replace the fake
+
+   ```python
+           class FakeChild:
+               def __init__(self, closure):
+                   self.closure = closure
+                   observed.append('new-child')
+
+               def run(self, timeout=None):
+                   assert timeout == 600
+                   return self.closure()
+   ```
+
+   with
+
+   ```python
+           class FakeChild:
+               def __init__(self, workload, *args, **kwargs):
+                   self.workload = workload
+                   self.args = args
+                   self.kwargs = kwargs
+                   observed.append('new-child')
+
+               def run(self, timeout=None):
+                   assert timeout == 600
+                   return self.workload(*self.args, **self.kwargs)
+   ```
+
+3. In `TestExceptionMatrixPublicRunner.test_public_run_exception_matrix_case_stages_then_invokes_bounded_child`,
+   change the fake's constructor and the call in its `run`:
+   - `def __init__(self, thunk):` becomes `def __init__(self, workload, *args, **kwargs):`.
+   - `observed['thunk'] = thunk` becomes `observed['thunk'] = (workload, args, kwargs)`.
+   - In `run`, `return observed['thunk']()` becomes the two lines
+     `workload, args, kwargs = observed['thunk']` and
+     `return workload(*args, **kwargs)`.
+4. In `TestExceptionMatrixPublicRunner.test_public_run_exception_matrix_case_preserves_original_child_failure_and_writes_parent_receipt`,
+   make the same two constructor changes. Its `run` never calls the workload and
+   stays unchanged.
+5. In `test_public_runner_inline_child_reaches_actual_worker_constructor`,
+   replace
+
+   ```python
+           class InlineChild:
+               def __init__(self, closure):
+                   self.closure = closure
+
+               def run(self, timeout=None):
+                   observed['child_runs'] += 1
+                   observed['timeouts'].append(timeout)
+                   return self.closure()
+   ```
+
+   with
+
+   ```python
+           class InlineChild:
+               def __init__(self, workload, *args, **kwargs):
+                   self.workload = workload
+                   self.args = args
+                   self.kwargs = kwargs
+
+               def run(self, timeout=None):
+                   observed['child_runs'] += 1
+                   observed['timeouts'].append(timeout)
+                   return self.workload(*self.args, **self.kwargs)
+   ```
+
+In `Qiling/tests/test_windows_arm64ec_exceptions.py`, make three changes.
+
+1. In `test_exception_lifetime_spawn_probe_real_child_writes_handshake_identity_and_affinity`,
+   `result = QLWinSingleTest(lambda: helper(root)).run(timeout=30)` becomes
+   `result = QLWinSingleTest(helper, root).run(timeout=30)`. `helper` is the
+   module-level `_exception_lifetime_spawn_probe`.
+2. In `test_exception_lifetime_failure_probe_preserves_real_child_handshake_and_affinity`,
+   `QLWinSingleTest(lambda: _exception_lifetime_failure_probe(root)).run(timeout=30)`
+   becomes `QLWinSingleTest(_exception_lifetime_failure_probe, root).run(timeout=30)`.
+3. In `test_public_run_exception_lifetime_case_stages_then_invokes_future_child_api`,
+   replace the fake
+
+   ```python
+           class FakeChild:
+
+               def __init__(self, test):
+                   observed['test'] = test
+
+               def run(self, timeout=None):
+                   observed['timeout'] = timeout
+                   return observed['test']()
+   ```
+
+   with
+
+   ```python
+           class FakeChild:
+
+               def __init__(self, test, *args, **kwargs):
+                   observed['test'] = (test, args, kwargs)
+
+               def run(self, timeout=None):
+                   observed['timeout'] = timeout
+                   test, args, kwargs = observed['test']
+                   return test(*args, **kwargs)
+   ```
+
+In `Qiling/tests/test_windows_arm64ec_integration.py`, in `_run_acceptance_node`,
+replace
+
+```python
+    result = QLWinSingleTest(
+        lambda: _run_staged_hybrid_case(identity, variant, staging_parent=staging_parent)).run(timeout=180)
+```
+
+with
+
+```python
+    result = QLWinSingleTest(
+        _run_staged_hybrid_case, identity, variant, staging_parent=staging_parent).run(timeout=180)
+```
+
+In `Qiling/tests/test_windows_arm64ec_runtime.py`, make two changes.
+
+1. In `TestHybridRuntimeAcceptance`, the three calls
+
+   ```python
+           result = test_pe.QLWinSingleTest(
+               lambda: run_staged_runtime_case(identity)).run(timeout=RUNTIME_CHILD_TIMEOUT)
+   ```
+
+   each become
+
+   ```python
+           result = test_pe.QLWinSingleTest(
+               run_staged_runtime_case, identity).run(timeout=RUNTIME_CHILD_TIMEOUT)
+   ```
+
+2. In both `fake_children` methods, of `TestHybridMixedCacheMatrix` and of
+   `TestHybridRuntimeCacheMatrix`, the `FakeChild` takes and forwards the
+   arguments.
+   - `def __init__(self, test):` becomes `def __init__(self, test, *args, **kwargs):`.
+   - After `self._test = test`, add `self._args = args` and `self._kwargs = kwargs`.
+   - In `run`, `return self._test()` becomes `return self._test(*self._args, **self._kwargs)`.
+   - The timeout assertions and the docstring stay as they are.
+
+The `_QLWinSingleTestProxy` forwarders in `test_windows_arm64ec_exception_matrix.py`
+and `test_windows_arm64ec_exceptions.py`, and `_no_real_child` in
+`test_windows_arm64ec_runtime.py`, already forward any arguments. They stay
+unchanged.
+
+- [ ] **Step 7: Name the guard in the docs**
+
+In `docs/test-writing-practices.md`, after the sentence
+`The arguments and the result must be picklable.` from Task 8 Step 7, add:
+
+```markdown
+A fast `domain_core` test in
+[test_pytest_support.py](../Qiling/tests/test_pytest_support.py) rejects lambda
+and nested-function workloads.
+```
+
+- [ ] **Step 8: Run the guard and the contract nodes to verify they pass**
+
+`$contractNodes` is the list from Step 3; define it again in a new session.
+
+```powershell
+$nodes = @(
+    'tests/test_pytest_support.py::test_qlwinsingletest_children_receive_module_level_workloads',
+    'tests/test_pytest_support.py::test_shared_pe_helpers_have_non_test_module_owners',
+    'tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection'
+) + $contractNodes
+& .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node $nodes -Live -AllowUnisolated -FastWorkers logical
+```
+
+Expected: `Combined Release/deep outcome: passed`, with 1187 selected nodes,
+including `test_timeout_cannot_count_as_success`.
+
+If a node that failed in Step 3 for a reason other than this conversion still
+fails, stop and report NEEDS_CONTEXT with its log. Such a reason is anything
+other than a pickling error or a fake's signature. Do not change that test in
+this task.
+
+- [ ] **Step 9: Commit**
+
+```powershell
+$qilingFiles = @(
+    'tests/support/windows_arm64ec_exceptions.py',
+    'tests/support/windows_arm64ec_runtime.py',
+    'tests/test_windows_arm64_cpp.py',
+    'tests/test_windows_arm64_cpp_exceptions.py',
+    'tests/test_windows_arm64_dynamic_crt.py',
+    'tests/test_windows_arm64ec_exception_matrix.py',
+    'tests/test_windows_arm64ec_exceptions.py',
+    'tests/test_windows_arm64ec_integration.py',
+    'tests/test_windows_arm64ec_runtime.py',
+    'tests/test_pytest_support.py',
+    'tests/manifests/local-smoke.json'
+)
+git -C Qiling status --short
+git -C Qiling add -- $qilingFiles
+git -C Qiling commit -m "test: pass module-level workloads to every QLWinSingleTest child"
+git add docs/test-writing-practices.md
+git commit -m "docs: name the QLWinSingleTest workload guard"
+git -C Qiling status --short
+git status --short
+```
+
+Expected:
+- Before the Qiling commit, the status lists exactly the 11 files in
+  `$qilingFiles`.
+- After both commits, there is no Qiling status output, and the parent status
+  shows only ` M Qiling`.
+
+---
+
+### Task 10: Domain gate rerun and parent integration
+
+**Files:**
+- Modify: whatever files the Python 3.15 fixes require, in their owning package.
+- Modify: the parent `Qiling` gitlink, and the `Unicorn` gitlink if Unicorn
+  changed.
+
+**Interfaces:**
+- Consumes: every commit from Tasks 1 to 9.
+- Produces: a parent commit that records the new submodule heads. Sub-project 2
+  starts from it.
+
+- [ ] **Step 1: Rebuild both host configurations as the tasks do**
+
+Run Task 6 Step 1 unchanged.
+
+Expected: every line ends with `exit 0`. Both setups print
+`Base interpreter psutil: <version>`, `r2libr: 5.7.4` and the
+`... test dependencies verified.` line.
+
+- [ ] **Step 2: Run Smoke for `core` and `windows_pe` on both backends**
+
+Run Task 6 Step 3 unchanged.
+
+Expected: four runs, each printing `outcome: passed`. Smoke `core` selects 600
+nodes: Task 6's 599 and the Task 9 guard. Smoke `windows_pe` selects 147.
+
+- [ ] **Step 3: Run Deep for `core` and `windows_pe` on both backends**
+
+Run Task 6 Step 4 unchanged.
+
+Expected: four runs, each printing `outcome: passed`. Deep `core` selects 792
+nodes: Task 6's 791 and the Task 9 guard. Deep `windows_pe` selects 183.
+
+- [ ] **Step 4: Prove that `linux_arm64` and `linux_host` are empty**
+
+A live run collects for real, then throws when it selects nothing.
+
+```powershell
+foreach ($backend in 'Release', 'Debug') {
+    foreach ($tier in 'smoke', 'deep') {
+        foreach ($domain in 'linux_arm64', 'linux_host') {
+            try {
+                & .\.vscode\run-qiling-tests.ps1 -Backend $backend -Tier $tier -Domain $domain -Live -AllowUnisolated -FastWorkers logical
+                "$backend $tier ${domain}: UNEXPECTED completion, exit $LASTEXITCODE"
+            } catch {
+                "$backend $tier ${domain}: $($_.Exception.Message)"
+            }
+        }
+    }
+}
+```
+
+Expected: eight lines. Each line contains
+`No supported nodes selected for <tier> / <domain>`. A domain with no selected
+nodes cannot fail. Record the eight lines in the task report.
+
+**When a run in Step 2 or Step 3 fails**, follow the failure handling of Task 6
+Steps 3 and 4 unchanged: classify, fix with a RED test, rerun the node, then
+rerun the step.
+
+- [ ] **Step 5: Commit the gitlinks**
+
+Run Task 6 Step 5 unchanged.
+
+Expected: as in Task 6 Step 5. The commit records the `Qiling` gitlink, and the
+final status is clean.
+
+---
+
 ## Scope Notes
 
 - **Spec coverage:**
@@ -1356,12 +2804,14 @@ Expected:
   | --- | --- |
   | Toolchain discovery | 3 (builder), 4 (CMake wrapper), 5 (CTest runner) |
   | Unicorn build | 4, Steps 5 and 8, and 6, Step 1 |
-  | Python 3.15 | 1 and 2. Fixes found by the domain runs go in 6 |
+  | Python 3.15 | 1 and 2. Fixes found by the domain runs go in 10 |
   | Documentation | 1, Step 3 and 4, Step 6 |
   | Testing | 2, 3, 4 and 5 |
-  | Gate items 1 to 3 | 6, Steps 1, 3 and 4, plus 5, Step 6 |
+  | Gate items 1 to 3 | 10, Steps 1 to 4, plus 5, Step 6 |
   | Gate item 4 | 5's fast contract test, which runs in every `core` Smoke |
   | Carried-over work | 1 |
+  | Amendment 1, dill and `QLWinSingleTest` | 8 and 9 |
+  | Amendments 2 and 3, psutil and r2libr | 7 |
 
 - **Out of scope:**
   - Sub-project 2 owns:
@@ -1372,6 +2822,8 @@ Expected:
   - Sub-project 3 owns the exception builders' `14.44.35207` pin and the tests'
     pinned Visual Studio 2022 `vcruntime140_1.dll`.
   - Historical documents under `docs/superpowers/` stay as they are.
+  - Qiling's `multiprocess` dependency stays in its `pyproject.toml`. Upstream
+    Qiling declares it, although no test imports it after Task 8.
   - Synthetic toolset directory names in harness tests, such as a temporary
     `VC/Tools/MSVC/14.44.35207`, describe no installation and stay as they are.
 - **Self-containment:**
@@ -1396,3 +2848,8 @@ Expected:
   - `_discover_builder_toolset`
   - `_visual_studio_2026_tool`
   - `.vscode/run-cmake.ps1`
+  - `QLWinSingleTest(test, /, *args, **kwargs)`
+  - `runtime_child_call(out_path, error_path, workload, /, *args, **kwargs)`
+  - `_qlwinsingletest_workload_offenders`
+  - `test_qlwinsingletest_children_receive_module_level_workloads`
+  - `$controllerNodes` (Task 7) and `$contractNodes` (Task 9)

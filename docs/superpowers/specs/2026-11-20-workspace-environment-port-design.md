@@ -3,7 +3,8 @@
 Date: 2026-11-20
 
 Status: Approved design for sub-project 1 of 3. Nothing is implemented yet
-except the uncommitted changes listed under Carried-over work.
+except the uncommitted changes listed under Carried-over work. Amended during
+execution on 2026-11-20; see Amendments.
 
 ## Goal
 
@@ -244,3 +245,44 @@ Stop and ask the user when any of these happens:
   required components.
 - A gate failure in sub-project 1's domains comes from 14.44-built fixtures
   rather than from the environment.
+
+## Amendments
+
+### 2026-11-20, during execution
+
+The first domain run found three problems that this design did not foresee.
+The user ruled on each of them.
+
+1. **dill cannot pickle code objects on Python 3.15.**
+   - `multiprocess` pickles with dill. dill 0.4.1, the newest release, reads
+     `code.co_lnotab`, which Python 3.15 removed.
+   - `QLWinSingleTest` hands lambdas and nested functions to `multiprocess`, so
+     every real child fails. In the gate this is 23 Deep `windows_pe` nodes.
+   - Decision: `QLWinSingleTest` uses stdlib `multiprocessing`. It takes a
+     module-level workload and its arguments, as
+     `QLWinSingleTest(workload, *args, **kwargs)`.
+   - Every caller is converted in this sub-project. That includes the 22 call
+     sites in later domains, and the fakes that later-domain tests substitute
+     for the wrapper.
+   - A fast `domain_core` test rejects lambda and nested-function workloads.
+   - This amends the rule that sub-project 1 must not change later domains:
+     their callers change form, not behavior. Their guest nodes run in
+     sub-projects 2 and 3. Here, fixture-free fast nodes and the guard test
+     cover the conversion.
+   - Qiling's `pyproject.toml` keeps its `multiprocess` dependency, which
+     upstream Qiling declares.
+2. **The base interpreter lacks psutil.**
+   - Fourteen `core` controller tests start the base interpreter
+     (`sys._base_executable`) outside the virtual environment. The lane startup
+     hook in that child imports psutil.
+   - Decision: `.vscode/setup.ps1` installs psutil into that base interpreter
+     and verifies the import. The README prerequisites say so.
+3. **Deep `core` requires r2libr.**
+   - Its `requires_r2` nodes fail closed without r2libr, and `setup.ps1`
+     installed only the `test` extra.
+   - Decision: `setup.ps1` installs Qiling with `[test,RE]` and reports the
+     installed r2libr version.
+
+The plan's step for finding empty domains also needed a collected manifest. The
+gate now proves an empty domain with a live run, which collects for real and
+then reports `No supported nodes selected`.
