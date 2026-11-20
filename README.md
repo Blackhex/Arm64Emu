@@ -12,7 +12,11 @@ images. Execution of those marker-machine images is not established.
 
 ## Prerequisites
 
-- Git, PowerShell 7 (`pwsh`), and x64 Python 3.13 with the `py` launcher.
+- Git, PowerShell 7 (`pwsh`), and x64 Python 3.15 with the `py` launcher. On
+  Python 3.15, `windows-curses` is not installed because it has no 3.15 build,
+  and `python-fx` is not installed because its pinned Pillow 10 dependency has
+  no 3.15 build. Windows PE emulation uses neither. Only the interactive report
+  viewer of `qltool qltui` is unavailable.
 - For Qiling test tasks, a **non-packaged PowerShell 7** (MSI or ZIP install,
   not the Microsoft Store app) must be the first `pwsh` on the `PATH` that VS
   Code uses. A Store PowerShell process cannot be assigned to the test Job, so

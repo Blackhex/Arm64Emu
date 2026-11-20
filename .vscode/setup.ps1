@@ -23,8 +23,8 @@ if (-not (Test-Path -LiteralPath $python -PathType Leaf)) {
     if ($VerifyOnly) {
         throw "The Python environment is missing. Run Build/Qiling/Host/$Configuration or Build/All/$Configuration first."
     }
-    & py -3.13 -m venv (Join-Path $workspaceRoot '.venv')
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python 3.13 environment.' }
+    & py -3.15 -m venv (Join-Path $workspaceRoot '.venv')
+    if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python 3.15 environment.' }
 }
 
 $previousLibraryPath = $env:LIBUNICORN_PATH
