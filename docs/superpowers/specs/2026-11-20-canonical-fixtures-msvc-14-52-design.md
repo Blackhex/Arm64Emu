@@ -3,6 +3,7 @@
 Date: 2026-11-20
 
 Status: Approved design for sub-project 2 of 3. Nothing is implemented yet.
+Amended on 2026-11-20 while writing the plan; see Amendments.
 
 ## Goal
 
@@ -273,23 +274,31 @@ documents.
 
 **New `domain_core` tests**
 
-These are fast tests in `tests/test_pytest_workspace.py`. The first three load
-the lookup function from the setup script, the same way the exception builders
-load the builder's discovery function, and run it against a fake vswhere and a
-fake Build Tools tree. The last two run a copy of the setup script in a
-temporary workspace. They cover:
+These are `host_tool` tests in `tests/test_pytest_workspace.py`, like
+sub-project 1's vswhere tests, because they start PowerShell. They run in Deep
+`core`, so they need no Smoke manifest entry.
 
+The first group loads the lookup functions from the setup script, the same way
+the exception builders load the builder's discovery function. These tests run
+the lookup against the real installation, or against a fake Build Tools tree
+that replaces the vswhere query:
+
+- **Real installation:** the lookup returns the ARM64 redistributable of the
+  Build Tools 2026 installation that vswhere reports.
 - **Default lookup:** it returns the `Microsoft.VC*.CRT` directory of the
   default redistributable version.
 - **Several installations:** the highest redistributable version wins.
 - **Missing pieces:** a missing vswhere, version file or CRT directory fails
   with the Build Tools 2026 message.
+
+The second group runs a copy of the setup script in a temporary workspace:
+
 - **Explicit directory:** setup run with `-VcRuntimeDirectory` and no vswhere
   never reports a vswhere error.
 - **No writes on failure:** a lookup failure leaves an existing destination
   unchanged.
-
-New fast nodes are added to `tests/manifests/local-smoke.json`.
+- **Protected source:** setup refuses a destination inside the VC runtime
+  directory.
 
 **Existing tests**
 
@@ -361,3 +370,15 @@ rebuild:
    `build/fixture-archive-msvc14.44/`.
 2. Check them against `SHA256SUMS.txt`.
 3. Stop and ask the user.
+
+## Amendments
+
+### 2026-11-20, while writing the plan
+
+- **Test cost.** The lookup tests start PowerShell, so they are `host_tool`
+  tests rather than fast ones, and they need no Smoke manifest entry. The
+  Testing section now says so. It also lists two tests the plan adds: one for
+  the real installation and one for the protected source.
+- **README recipe.** The README fixture note also gives the explicit ARM64EC
+  runtime setup command, because that closure is made from explicit UCRT and VC
+  runtime inputs.
