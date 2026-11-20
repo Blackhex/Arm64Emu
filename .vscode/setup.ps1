@@ -48,7 +48,7 @@ try {
     $basePython = & $python -c 'import sys; print(sys._base_executable)'
     if ($LASTEXITCODE -ne 0) { throw 'Could not locate the base Python interpreter of the environment.' }
     if (-not $VerifyOnly) {
-        & $basePython -m pip install psutil
+        & $basePython -m pip install "psutil>=6,<8"
         if ($LASTEXITCODE -ne 0) { throw "Installing psutil into the base Python interpreter $basePython failed." }
     }
     & $basePython -c 'import psutil; print("Base interpreter psutil: " + psutil.__version__)'
