@@ -213,9 +213,11 @@ For resource-heavy Windows guest execution, use the existing
 explicit timeout. It propagates child exceptions, rejects abnormal exit and
 terminates timed-out direct children, but does not establish ownership of all
 descendants. Lightweight pure contract tests do not need
-one process per assertion. Do not silently replace its `multiprocess` backend
-with a different multiprocessing API; current callers rely on its callable
-serialization behavior.
+one process per assertion. The wrapper starts a stdlib `multiprocessing` spawn
+child, which unpickles its workload. Pass a module-level function and its
+arguments, as in `QLWinSingleTest(run_case, sample, rootfs, libcache=True)`,
+never a lambda or a nested function. The arguments and the result must be
+picklable.
 
 Build success from independent observations:
 
