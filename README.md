@@ -23,9 +23,15 @@ images. Execution of those marker-machine images is not established.
   tests that launch nested `pwsh` fail with `AssignProcessToJobObject` access
   denied. The winget `Microsoft.PowerShell` 7.7 package installs the packaged
   MSIX build, so use the release MSI or the `win-x64.zip` instead.
-- Visual Studio 2022 Community with C++ build tools, a Windows SDK, and its
-  bundled CMake. Adjust the executable paths in [.vscode/tasks.json](.vscode/tasks.json)
-  for other Visual Studio installations.
+- Visual Studio Build Tools 2026, or another Visual Studio 2026 edition, with
+  these components: `Microsoft.VisualStudio.Workload.VCTools`,
+  `Microsoft.VisualStudio.Component.VC.Tools.x86.x64`,
+  `Microsoft.VisualStudio.Component.VC.Tools.ARM64`,
+  `Microsoft.VisualStudio.Component.VC.Tools.ARM64EC`,
+  `Microsoft.VisualStudio.Component.VC.CMake.Project` and
+  `Microsoft.VisualStudio.Component.Windows11SDK.26100`. The tasks and build
+  scripts find it with `vswhere`; earlier Visual Studio versions are not
+  supported.
 - Internet access for initial Python dependencies and Qiling rootfs fixtures.
 
 After cloning this parent repository, initialize its source submodules:
