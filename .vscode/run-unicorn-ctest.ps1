@@ -167,7 +167,22 @@ function Invoke-SampledProcess {
 }
 
 $workspace = Split-Path -Parent $PSScriptRoot
-$ctest = Join-Path $env:ProgramFiles 'Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe'
+# CTest comes from Visual Studio 2026 or newer, located with vswhere. Tests copy this script alone.
+$ctestComponent = 'Microsoft.VisualStudio.Component.VC.CMake.Project'
+$vswhere = if (${env:ProgramFiles(x86)}) {
+    Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+} else {
+    '%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe'
+}
+if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+    throw "vswhere.exe was not found at $vswhere. Install Visual Studio Build Tools 2026 with $ctestComponent."
+}
+$foundCTest = @(& $vswhere -latest -products '*' -version '[18.0,)' -requires $ctestComponent `
+    -find 'Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\ctest.exe' | Where-Object { $_ })
+if ($LASTEXITCODE -ne 0 -or $foundCTest.Count -eq 0) {
+    throw "No Visual Studio 2026 installation provides ctest.exe. Install Visual Studio Build Tools 2026 with $ctestComponent."
+}
+$ctest = $foundCTest[0]
 $injected = @(($HostLogicalProcessors -gt 0), ($HostAvailableMemoryBytes -gt 0))
 $hostResources = [ordered]@{
     logical_processors = $(if ($HostLogicalProcessors -gt 0) { $HostLogicalProcessors } else { [Environment]::ProcessorCount })
