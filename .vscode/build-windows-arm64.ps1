@@ -41,29 +41,36 @@ function Get-ValidatedToolsetDirectory {
         [string[]]$RequiredTools = @('bin/Hostx64/arm64/cl.exe')
     )
 
+    $requiredComponents = 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64, ' +
+        'Microsoft.VisualStudio.Component.VC.Tools.ARM64 and Microsoft.VisualStudio.Component.VC.Tools.ARM64EC'
     if ($RequestedRoot) {
         if (-not (Test-Path -LiteralPath $RequestedRoot -PathType Container)) {
             throw "Visual Studio root not found: $RequestedRoot"
         }
         $visualStudioDirectories = @((Resolve-Path -LiteralPath $RequestedRoot).Path)
     } else {
-        $baseRoot = Join-Path ${env:ProgramFiles} 'Microsoft Visual Studio'
-        if (-not (Test-Path -LiteralPath $baseRoot -PathType Container)) {
-            throw "Visual Studio installation root not found: $baseRoot"
+        # Visual Studio 2026 or newer only. vswhere lists complete, non-prerelease instances, so it never
+        # selects an earlier Visual Studio installation. The query stays inside this function because the
+        # exception builders load it by name, and tests copy this script alone.
+        $vswhere = if (${env:ProgramFiles(x86)}) {
+            Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+        } else {
+            '%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe'
         }
-
-        $visualStudioDirectories = Get-ChildItem -LiteralPath $baseRoot -Directory -ErrorAction Stop |
-            ForEach-Object {
-                Get-ChildItem -LiteralPath $_.FullName -Directory -ErrorAction SilentlyContinue
-            } |
-            Where-Object {
-                Test-Path -LiteralPath (Join-Path $_.FullName 'VC/Tools/MSVC') -PathType Container
-            } |
-            Select-Object -ExpandProperty FullName
+        if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+            throw "vswhere.exe was not found at $vswhere. Install Visual Studio Build Tools 2026 with $requiredComponents."
+        }
+        $installations = @(& $vswhere -products '*' -version '[18.0,)' -property installationPath)
+        if ($LASTEXITCODE -ne 0) {
+            throw "vswhere.exe failed with exit code $LASTEXITCODE."
+        }
+        $visualStudioDirectories = @($installations | Where-Object {
+            $_ -and (Test-Path -LiteralPath (Join-Path $_ 'VC/Tools/MSVC') -PathType Container)
+        })
     }
 
     if (-not $visualStudioDirectories) {
-        throw 'No Visual Studio installation with VC/Tools/MSVC was found.'
+        throw "No Visual Studio 2026 installation with VC/Tools/MSVC was found. Install Visual Studio Build Tools 2026 with $requiredComponents."
     }
 
     $toolsets = foreach ($visualStudioDirectory in $visualStudioDirectories) {
