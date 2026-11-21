@@ -22,7 +22,10 @@ manifest, is in `build/fixture-archive-msvc14.44/`.
 
 The user's rules from sub-project 1 still apply. A test that depends on Visual
 Studio 2022 is ported or removed. No test is marked `xfail`, skipped or kept on
-a list of tolerated failures.
+a list of tolerated failures for this reason. The two existing
+`xfail(run=False, strict=True)` QL-WCHAR-HOST-WIDTH markers on
+`tests/test_struct.py::test_wchar[windows]` and `test_wchar_array[windows]` in
+`core` predate this work and stay; Smoke and Deep `core` report them as skipped.
 
 This sub-project adds these domains to the gate:
 

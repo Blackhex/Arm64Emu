@@ -40,7 +40,9 @@ test domains pass on that baseline with no Visual Studio 2022 dependency.
   - The ARM64EC runtime sample set takes a VC runtime only from explicit input.
 - **Tests:**
   - A test that depends on Visual Studio 2022 is ported or removed.
-  - No skips, `xfail` markers or tolerated failures.
+  - This work adds no skips, `xfail` markers or tolerated failures. The two
+    existing QL-WCHAR-HOST-WIDTH markers on `tests/test_struct.py::test_wchar[windows]`
+    and `test_wchar_array[windows]` stay; `core` runs report them as skipped.
   - Removing, skipping or weakening a test is a stop condition.
 - **Fixtures:**
   - The canonical fixtures are `build/guests/*` and
