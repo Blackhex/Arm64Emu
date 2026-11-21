@@ -138,6 +138,19 @@ sampler starts. These options do not make untrusted workloads safe. Use a
 non-packaged PowerShell 7: a Microsoft Store PowerShell process cannot be
 assigned to the test Job, so nested `pwsh` launches fail.
 
+During a live run the runner keeps one MSVC telemetry helper, `vctip.exe`,
+running outside the test Job. A compiler starts this helper when none is
+running, and the helper outlives the build: started by a test's compile, it
+would stay in the test Job after the phase and fail the run as an
+unclassified native member. A compiler reuses a running helper instead.
+Before the lane starts, the runner finds the guest builder's toolset (the
+highest `VC\Tools\MSVC` version that vswhere's Visual Studio 2026
+installations have) and starts its `bin\Hostx64\x64\vctip.exe -timeout:0`
+hidden, unless that helper already runs for the current user. It records the
+helper it started under `build/test-runs/qiling-vctip/`, stops only that
+helper when the run ends, and at its next start stops a helper that an
+interrupted run left behind.
+
 `Test/All/Smoke/Release/AllowUnisolated` is the explicitly opted-in editor
 aggregate for trusted local workloads. The default aggregate remains guarded.
 Native tasks retain per-run CTest logs and `native.json` receipts under
