@@ -1026,9 +1026,22 @@ $md = Get-Content -LiteralPath Qiling/examples/rootfs/arm64_windows_md/windows-m
 $vcRuntime = Split-Path -Parent ($md.required_dlls | Where-Object path -ieq 'vcruntime140.dll').source
 "VC runtime directory: $vcRuntime"
 $ucrt = (Resolve-Path 'build/windows11-arm64-23h2-ucrt/ucrtbase.dll').Path
-pwsh -NoProfile -File .vscode\setup-windows-arm64-md.ps1 -SampleSet Arm64ECRuntime -Ucrt $ucrt -VcRuntimeDirectory $vcRuntime -Overwrite
+$ecSystem32 = '.superpowers/sdd/2026-11-20-canonical-fixtures-msvc-14-52/ecrt-system32'
+New-Item -ItemType Directory -Force -Path $ecSystem32 | Out-Null
+foreach ($name in 'kernel32.dll', 'KernelBase.dll', 'ntdll.dll') {
+    Copy-Item -LiteralPath "Qiling/examples/rootfs/arm64_windows/Windows/System32/$name" -Destination $ecSystem32
+}
+$ecSystem32 = (Resolve-Path $ecSystem32).Path
+pwsh -NoProfile -File .vscode\setup-windows-arm64-md.ps1 -SampleSet Arm64ECRuntime -System32 $ecSystem32 -Ucrt $ucrt -VcRuntimeDirectory $vcRuntime -Overwrite
 "setup Arm64ECRuntime exit $LASTEXITCODE"
 ```
+
+In ARM64EC mode the collector refuses an override for a DLL that the
+`-System32` source also holds (`Conflicting sources for dependency`), and the
+static rootfs `System32` holds a `ucrtbase.dll`. So the runtime closure is
+collected from a `System32` that holds only `kernel32.dll`, `KernelBase.dll` and
+`ntdll.dll`, copied from the static rootfs. The original closure was collected
+the same way, from byte-identical copies of these three DLLs.
 
 Expected:
 - Four `setup ... exit 0` lines.
@@ -1241,9 +1254,11 @@ place. `Setup/Windows ARM64 rootfs` needs the original Windows ARM64 `System32`
 and registry inputs, so check the static rootfs against a rebuilt `hello.exe`
 with `Verify/Windows ARM64 rootfs` instead. The ARM64EC runtime closure takes
 the pinned UCRT and the VC runtime as explicit inputs:
-`pwsh -NoProfile -File .vscode/setup-windows-arm64-md.ps1 -SampleSet Arm64ECRuntime -Ucrt build/windows11-arm64-23h2-ucrt/ucrtbase.dll -VcRuntimeDirectory <dir> -Overwrite`,
+`pwsh -NoProfile -File .vscode/setup-windows-arm64-md.ps1 -SampleSet Arm64ECRuntime -System32 <system32> -Ucrt build/windows11-arm64-23h2-ucrt/ucrtbase.dll -VcRuntimeDirectory <dir> -Overwrite`,
 where `<dir>` is the `Microsoft.VC145.CRT` directory of the Build Tools 2026
-installation. The ARM64EC exception builders still require MSVC 14.44 and stop
+installation and `<system32>` holds only `kernel32.dll`, `KernelBase.dll` and
+`ntdll.dll` copied from the static rootfs, because the ARM64EC collector refuses
+an override for a DLL that its `System32` source also holds. The ARM64EC exception builders still require MSVC 14.44 and stop
 before writing anything, so the `arm64ec_exceptions` tests and the
 `Test/Qiling/Windows ARM64EC Exceptions/*` tasks fail until the exception
 fixtures are characterized on MSVC 14.52. A copy of the MSVC 14.44 fixtures,

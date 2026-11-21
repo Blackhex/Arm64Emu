@@ -233,11 +233,16 @@ extra builds. Steps, in order:
 2. **Closures.**
    - `setup-windows-arm64-md.ps1 -Overwrite` for C/MD, `-SampleSet Cpp` and
      `-SampleSet Arm64EC`. These use the static rootfs `System32` and registry.
-   - For `-SampleSet Arm64ECRuntime`, also pass
+   - For `-SampleSet Arm64ECRuntime`, pass
      `-Ucrt build/windows11-arm64-23h2-ucrt/ucrtbase.dll` and
      `-VcRuntimeDirectory` set to the looked-up directory. That is the
      directory the new `arm64_windows_md` manifest records as the source of
      `vcruntime140.dll`.
+   - Also pass a `-System32` that holds only `kernel32.dll`, `KernelBase.dll`
+     and `ntdll.dll`, copied from the static rootfs. In ARM64EC mode the
+     collector refuses an override for a DLL that its `System32` source also
+     holds, and the static rootfs holds a `ucrtbase.dll`. The original closure
+     was collected the same way, from byte-identical copies of these three DLLs.
 3. **Verification.**
    - The static rootfs: `dllscollector.py --arch arm64 --verify-only` with the new
      `build/guests/arm64_windows/hello.exe`.
