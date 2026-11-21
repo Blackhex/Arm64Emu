@@ -2,7 +2,7 @@ param(
     [string]$System32,
     [string]$Registry,
     [string]$Ucrt,
-    [string]$VcRuntimeDirectory = 'C:/Program Files/Microsoft Visual Studio/2022/Community/VC/Redist/MSVC/14.44.35112/arm64/Microsoft.VC143.CRT',
+    [string]$VcRuntimeDirectory,
     [string]$Sample,
     [string]$Rootfs,
     [switch]$VerifyOnly,
@@ -26,6 +26,45 @@ function Assert-MicrosoftSignature {
         $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation(?:,|$)') {
         throw "Invalid Microsoft signature: $Path"
     }
+}
+
+function Get-VisualStudioInstallationPath {
+    # Visual Studio 2026 or newer only; vswhere lists complete, non-prerelease instances.
+    $vswhere = if (${env:ProgramFiles(x86)}) {
+        Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    } else {
+        '%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe'
+    }
+    if (-not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+        throw "vswhere.exe was not found at $vswhere. Install Visual Studio Build Tools 2026 or pass -VcRuntimeDirectory."
+    }
+    $installations = @(& $vswhere -products '*' -version '[18.0,)' -property installationPath)
+    if ($LASTEXITCODE -ne 0) {
+        throw "vswhere.exe failed with exit code $LASTEXITCODE."
+    }
+    return @($installations | Where-Object { $_ })
+}
+
+function Get-DefaultVcRuntimeDirectory {
+    $candidates = foreach ($installation in @(Get-VisualStudioInstallationPath)) {
+        $versionFile = Join-Path $installation 'VC/Auxiliary/Build/Microsoft.VCRedistVersion.default.txt'
+        if (-not (Test-Path -LiteralPath $versionFile -PathType Leaf)) { continue }
+        $versionText = (Get-Content -LiteralPath $versionFile -Raw).Trim()
+        $version = $null
+        if (-not [version]::TryParse($versionText, [ref]$version)) { continue }
+        $architecture = Join-Path $installation "VC/Redist/MSVC/$versionText/arm64"
+        if (-not (Test-Path -LiteralPath $architecture -PathType Container)) { continue }
+        $runtimes = @(Get-ChildItem -LiteralPath $architecture -Directory -Filter 'Microsoft.VC*.CRT' |
+            Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'vcruntime140.dll') -PathType Leaf })
+        if ($runtimes.Count -eq 1) {
+            [pscustomobject]@{ Version = $version; Directory = $runtimes[0].FullName }
+        }
+    }
+    $selected = @($candidates | Sort-Object -Property Version -Descending)
+    if (-not $selected) {
+        throw 'No ARM64 VC runtime redistributable was found in a Visual Studio 2026 installation. Install Visual Studio Build Tools 2026 with Microsoft.VisualStudio.Component.VC.Tools.ARM64 or pass -VcRuntimeDirectory.'
+    }
+    return $selected[0].Directory
 }
 
 function Read-CppSampleSet {
@@ -179,6 +218,9 @@ if ($SampleSet -eq 'C' -and $SampleManifest) { throw 'SampleManifest applies onl
 if ($SampleSet -eq 'Arm64EC' -and ($PSBoundParameters.ContainsKey('Ucrt') -or $PSBoundParameters.ContainsKey('VcRuntimeDirectory'))) {
     throw 'ARM64EC foundation setup does not accept UCRT or VC runtime overrides.'
 }
+if (-not $VerifyOnly -and $SampleSet -in @('C', 'Cpp') -and -not $PSBoundParameters.ContainsKey('VcRuntimeDirectory')) {
+    $VcRuntimeDirectory = Get-DefaultVcRuntimeDirectory
+}
 
 if ($SampleSet -eq 'Cpp') {
     if (-not $Rootfs) { $Rootfs = $cppRoot }
@@ -227,6 +269,7 @@ if ($SampleSet -eq 'Arm64ECRuntime') {
     if ($PSBoundParameters.ContainsKey('VcRuntimeDirectory')) { $protectedRoots += $VcRuntimeDirectory }
 } else {
     $protectedRoots += $runtimeRoot
+    if ($SampleSet -in @('C', 'Cpp') -and $VcRuntimeDirectory) { $protectedRoots += $VcRuntimeDirectory }
 }
 foreach ($protected in $protectedRoots) {
     $protected = [IO.Path]::GetFullPath($protected).TrimEnd('\', '/')
