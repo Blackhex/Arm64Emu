@@ -2,8 +2,9 @@
 
 Date: 2026-11-20
 
-Status: Approved design for sub-project 2 of 3. Nothing is implemented yet.
-Amended on 2026-11-20 while writing the plan; see Amendments.
+Status: Approved design for sub-project 2 of 3, implemented on 2026-11-21.
+Amended on 2026-11-20 while writing the plan and on 2026-11-21 during
+execution; see Amendments.
 
 ## Goal
 
@@ -390,3 +391,39 @@ rebuild:
 - **README recipe.** The README fixture note also gives the explicit ARM64EC
   runtime setup command, because that closure is made from explicit UCRT and VC
   runtime inputs.
+
+### 2026-11-21, during execution
+
+- **Long TEMP and TMP paths.** A TEMP or TMP longer than 260 characters makes
+  `GetTempPathW` never return, and `CreateProcessW` calls it when it starts an
+  unpackaged executable, such as the Python 3.15 interpreter. The packaged
+  Store Python 3.13 did not take that path. The ARM64EC runtime stage fixtures
+  set the worker's TEMP and TMP to a 269-character sandbox path, so the
+  pre-check hung. They now hand the stage to Python children through `TMPDIR`
+  instead (Qiling `2cc78f61`).
+- **Pre-existing skips.** The two QL-WCHAR-HOST-WIDTH markers on
+  `tests/test_struct.py::test_wchar[windows]` and `test_wchar_array[windows]`
+  stay, by user ruling. The no-skip rule covers what this work adds.
+- **ARM64EC runtime closure source.** In ARM64EC mode the collector refuses an
+  override for a DLL that its `System32` source also holds, so the closure is
+  collected from a `System32` that holds only `kernel32.dll`, `KernelBase.dll`
+  and `ntdll.dll`. The Fixture rebuild section says so.
+- **Builders started with `-Command`.** The test supervisor qualifies a
+  compiler helper only through a recognized builder run. It now also recognizes
+  `pwsh -Command "& '<builder>' ..."`, with every other provenance check kept,
+  by user ruling (Qiling `07b558f4`).
+- **Runner-owned VCTIP.** `vctip.exe`, the compiler's telemetry uploader, is
+  one process per version that outlives builds. If a compile from a test that
+  edits its staged builder, or fails its build by design, starts it inside a
+  run, the supervisor cannot qualify it. `vctip.exe -upload:optout` needs
+  administrator rights and does not stop the compiler from starting it. By user
+  ruling, `.vscode/run-qiling-tests.ps1` keeps one `vctip.exe -timeout:0` per
+  `vctip.exe` version outside the supervised run. It reuses one that is already
+  running, stops only the ones it started, and cleans up after an interrupted
+  run (parent `6cb3a85` and `ee4f617`).
+- **Fixture-derived test data.** The 14.52 `vcruntime140.dll` no longer imports
+  `strlen` or `wcsncmp`. So four `TestHybridUcrtApiSet` node IDs no longer
+  exist. By user ruling, they left `local-smoke.json` and
+  `pytest-migration.json`, and the migration statistics were recomputed (Qiling
+  `c5b89d6d`). A runtime test that pinned the 14.44 `vcruntime140.dll` layout
+  now reads the layout from the fixture's own bytes (Qiling `286883c2`).
