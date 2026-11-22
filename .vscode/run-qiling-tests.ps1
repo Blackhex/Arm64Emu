@@ -1566,7 +1566,8 @@ function Get-RunnerVctipImages {
         $image = Join-Path $toolset.directory 'bin\Hostx64\x64\vctip.exe'
         if (-not (Test-Path -LiteralPath $image -PathType Leaf)) { continue }
         $raw = (Get-Item -LiteralPath $image).VersionInfo.FileVersionRaw
-        $key = if ($raw) { $raw.ToString() } else { $image }
+        # An image without a version resource reports 0.0.0.0, so it is keyed by its path.
+        $key = if ($raw -and $raw -ne [version]'0.0.0.0') { $raw.ToString() } else { $image }
         if ($versions.ContainsKey($key)) { continue }
         $versions[$key] = $true
         $images += $image
@@ -1659,6 +1660,8 @@ function Start-RunnerVctip {
             }
             # Start-Process starts it without inheriting this process's handles, so it holds no caller's output pipe.
             $process = Start-Process -FilePath $image -ArgumentList '-timeout:0' -WindowStyle Hidden -PassThru
+            # Caching the handle keeps StartTime and ExitCode readable if the helper exits at once.
+            [void]$process.Handle
             $record = [pscustomobject][ordered]@{
                 pid = $process.Id; creation_ticks = $process.StartTime.ToFileTimeUtc(); image = $image
                 controller_pid = $controller.Id; controller_creation_ticks = $controller.StartTime.ToFileTimeUtc()
@@ -1668,8 +1671,12 @@ function Start-RunnerVctip {
                 [void][IO.Directory]::CreateDirectory($StateDirectory)
                 Write-NewJson -Path $recordPath -Value $record
             } catch {
-                [void](Stop-RecordedVctip -Record $record)
-                throw
+                # The write failure stays the error; a failed stop is reported next to it.
+                $original = $_
+                try { [void](Stop-RecordedVctip -Record $record) } catch {
+                    [Console]::Error.WriteLine("Runner VCTIP: could not stop PID $($record.pid): $($_.Exception.Message)")
+                }
+                throw $original
             }
             # A second VCTIP of one version exits within a second and leaves the first one serving.
             if ($process.WaitForExit(2000)) {
@@ -1682,8 +1689,11 @@ function Start-RunnerVctip {
             $records += $record
         }
     } catch {
-        Stop-RunnerVctip -Records $records -StateDirectory $StateDirectory
-        throw
+        $original = $_
+        try { Stop-RunnerVctip -Records $records -StateDirectory $StateDirectory } catch {
+            [Console]::Error.WriteLine($_.Exception.Message)
+        }
+        throw $original
     }
     return $records
 }
@@ -1691,15 +1701,23 @@ function Start-RunnerVctip {
 function Stop-RunnerVctip {
     param([object[]]$Records, [Parameter(Mandatory)][string]$StateDirectory)
 
+    $failures = @()
     foreach ($record in $Records) {
-        if (Stop-RecordedVctip -Record $record) {
-            Write-Host "Runner VCTIP: stopped PID $($record.pid), which this run started."
-        } else {
-            Write-Host "Runner VCTIP: PID $($record.pid) no longer matches the process this run started; nothing stopped."
+        try {
+            if (Stop-RecordedVctip -Record $record) {
+                Write-Host "Runner VCTIP: stopped PID $($record.pid), which this run started."
+            } else {
+                Write-Host "Runner VCTIP: PID $($record.pid) no longer matches the process this run started; nothing stopped."
+            }
+        } catch {
+            # The record stays, so the next run stops this helper; the other helpers are still stopped.
+            $failures += "Runner VCTIP: could not stop PID $($record.pid): $($_.Exception.Message)"
+            continue
         }
         Remove-Item -LiteralPath (Get-RunnerVctipRecordPath -StateDirectory $StateDirectory -Record $record) -Force `
             -ErrorAction SilentlyContinue
     }
+    if ($failures.Count) { throw ($failures -join [Environment]::NewLine) }
 }
 
 function New-LiveRunRoot {
@@ -2472,12 +2490,25 @@ if ($Live) {
     # Compilers reuse a running VCTIP; one that a test's compile starts in the test Job would outlive its phase there.
     $runnerVctipState = Join-Path $WorkspaceRoot 'build/test-runs/qiling-vctip'
     $runnerVctip = @()
+    $liveExit = 1
+    $liveFailure = $null
     try {
         $runnerVctip = @(Start-RunnerVctip -StateDirectory $runnerVctipState)
         $liveExit = Invoke-LiveWindowsPlan -Plan $plan
-    } finally {
-        Stop-RunnerVctip -Records $runnerVctip -StateDirectory $runnerVctipState
+    } catch {
+        $liveFailure = $_
     }
+    $stopFailure = $null
+    try { Stop-RunnerVctip -Records $runnerVctip -StateDirectory $runnerVctipState } catch { $stopFailure = $_ }
+    if ($null -ne $stopFailure) {
+        # A failed stop never hides the live run's own result; the run still fails closed.
+        if ($null -ne $liveFailure -or $liveExit -ne 0) {
+            [Console]::Error.WriteLine($stopFailure.Exception.Message)
+        } else {
+            throw "The live run exited 0, but stopping a runner VCTIP helper failed: $($stopFailure.Exception.Message)"
+        }
+    }
+    if ($null -ne $liveFailure) { throw $liveFailure }
     exit $liveExit
 }
 throw 'Live controller execution requires -Live. Use -PlanOnly or the explicit cleanup task.'
