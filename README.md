@@ -60,10 +60,14 @@ The canonical guest fixtures in `build/guests/` and the Windows ARM64 rootfs
 closures under `Qiling/examples/rootfs/` are MSVC 14.52 builds with the
 `Microsoft.VC145.CRT` runtime from Visual Studio Build Tools 2026. The guest
 `Build/Qiling/Test/Windows ...` and `Setup/Windows ...` tasks rebuild them in
-place. `Setup/Windows ARM64 rootfs` needs the original Windows ARM64 `System32`
-and registry inputs, so check the static rootfs against a rebuilt `hello.exe`
-with `Verify/Windows ARM64 rootfs` instead. The ARM64EC runtime closure takes
-the pinned UCRT and the VC runtime as explicit inputs:
+place, except `Setup/Windows ARM64 rootfs` and
+`Setup/Windows ARM64EC runtime rootfs`. `Setup/Windows ARM64 rootfs` needs the
+original Windows ARM64 `System32` and registry inputs, so check the static
+rootfs against a rebuilt `hello.exe` with `Verify/Windows ARM64 rootfs` instead.
+`Setup/Windows ARM64EC runtime rootfs` passes no `-System32`, `-Ucrt`,
+`-VcRuntimeDirectory` or `-Overwrite`, so it cannot regenerate the ARM64EC
+runtime closure. That closure takes the pinned UCRT and the VC runtime as
+explicit inputs:
 `pwsh -NoProfile -File .vscode/setup-windows-arm64-md.ps1 -SampleSet Arm64ECRuntime -System32 <system32> -Ucrt build/windows11-arm64-23h2-ucrt/ucrtbase.dll -VcRuntimeDirectory <dir> -Overwrite`,
 where `<dir>` is the `Microsoft.VC145.CRT` directory of the Build Tools 2026
 installation and `<system32>` holds only `kernel32.dll`, `KernelBase.dll` and
@@ -92,7 +96,7 @@ reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
 | `Build/Qiling/Test/Windows ARM64 C++` | Build all eight ARM64 C++ sample variants under `build/guests/arm64_windows_cpp`, covering `/MT` and `/MD` across the four supported workloads. |
 | `Build/Qiling/Test/Windows ARM64EC Foundation` | Build the no-CRT Windows ARM64EC/x64 foundation sample set under `build/guests/arm64ec_windows`. |
 | `Build/Qiling/Test/Windows ARM64EC Runtime` | Build all six normal C/C++ runtime/type identities under `build/guests/arm64ec_windows_runtime`. |
-| `Setup/Windows ARM64EC runtime rootfs` | Collect the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime`. |
+| `Setup/Windows ARM64EC runtime rootfs` | Collect the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime`. It passes no explicit inputs, so it cannot regenerate an existing closure; use the explicit command in the fixture note above. |
 | `Verify/Windows ARM64EC runtime rootfs` | Verify installed runtime identities and dependency closures without original acquisition directories. |
 | `Run/Windows ARM64EC runtime/Release` / `Run/Windows ARM64EC runtime/Debug` | Choose a runtime identity and run explicit hybrid mode with its dedicated profile; defaults to uncached execution. |
 | `Test/Unicorn/Native/Release` / `Test/Unicorn/Native/Debug` | Run Unicorn's native CTest engine and CPU suites. |
@@ -157,7 +161,10 @@ validates or pins. For each distinct vctip.exe file version it starts
 helper of that image already runs for the current user. It records each
 helper it started under `build/test-runs/qiling-vctip/`, stops only those
 helpers when the run ends, and at its next start stops helpers that an
-interrupted run left behind.
+interrupted run left behind. A helper that already runs when a run starts, such
+as one an ARM64-target compile left from `Hostx64\arm64\vctip.exe` or one
+started without `-timeout:0`, may exit during the run. Stop such a helper
+before a long Deep run.
 
 `Test/All/Smoke/Release/AllowUnisolated` is the explicitly opted-in editor
 aggregate for trusted local workloads. The default aggregate remains guarded.
