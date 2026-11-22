@@ -57,17 +57,23 @@ isolation, so they stop at its default guard. The exceptions are
 fixtures before reaching that guard.
 
 The canonical guest fixtures in `build/guests/` and the Windows ARM64 rootfs
-closures under `Qiling/examples/rootfs/` were built with MSVC 14.44, which is
-no longer installed. The guest builders now find Visual Studio 2026, so any
-task that depends on a `Build/Qiling/Test/Windows ...` or `Setup/Windows ...`
-task would replace them with MSVC 14.52 builds that have not been validated.
-These tasks are `Build/All/*`, `Build/Qiling/Test/*`, `Run/Release`,
-`Run/Debug`, `Run/Qiling/*`, the `Run/Windows ...` tasks, the guest
-`Setup/Windows ...` and `Verify/Windows ...` tasks and the
-`Test/Qiling/Windows ARM64 ...` tasks. Until the fixtures are rebuilt and
-revalidated on MSVC 14.52, use `Build/Host/*` and the Smoke, Deep and
-Certification test tasks instead. A copy of the MSVC 14.44 fixtures, with a
-`SHA256SUMS.txt` manifest, is in `build/fixture-archive-msvc14.44/`.
+closures under `Qiling/examples/rootfs/` are MSVC 14.52 builds with the
+`Microsoft.VC145.CRT` runtime from Visual Studio Build Tools 2026. The guest
+`Build/Qiling/Test/Windows ...` and `Setup/Windows ...` tasks rebuild them in
+place. `Setup/Windows ARM64 rootfs` needs the original Windows ARM64 `System32`
+and registry inputs, so check the static rootfs against a rebuilt `hello.exe`
+with `Verify/Windows ARM64 rootfs` instead. The ARM64EC runtime closure takes
+the pinned UCRT and the VC runtime as explicit inputs:
+`pwsh -NoProfile -File .vscode/setup-windows-arm64-md.ps1 -SampleSet Arm64ECRuntime -System32 <system32> -Ucrt build/windows11-arm64-23h2-ucrt/ucrtbase.dll -VcRuntimeDirectory <dir> -Overwrite`,
+where `<dir>` is the `Microsoft.VC145.CRT` directory of the Build Tools 2026
+installation and `<system32>` holds only `kernel32.dll`, `KernelBase.dll` and
+`ntdll.dll` copied from the static rootfs, because the ARM64EC collector refuses
+an override for a DLL that its `System32` source also holds. The ARM64EC
+exception builders still require MSVC 14.44 and stop before writing anything,
+so the `arm64ec_exceptions` tests and the
+`Test/Qiling/Windows ARM64EC Exceptions/*` tasks fail until the exception
+fixtures are characterized on MSVC 14.52. A copy of the MSVC 14.44 fixtures,
+with a `SHA256SUMS.txt` manifest, is in `build/fixture-archive-msvc14.44/`.
 
 A `build/` tree that an older Visual Studio generator configured must be
 reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
@@ -563,10 +569,10 @@ Historical validated scope in this workspace (not a current controller receipt):
 - Native-only ARM64 mode continues to accept the default AA64 view of selected
   Arm64X dependencies. ARM64EC execution is a separate explicit hybrid opt-in,
   not an alternate ABI path for ordinary native ARM64 runs.
-- The retained runtime build uses MSVC toolset `14.44.35207` and Windows SDK
-  `10.0.26100.0`. Its UCRT file is version `10.0.22621.7582`, SHA-256
+- The retained runtime build uses MSVC toolset `14.52.37025` and Windows SDK
+  `10.0.28000.0`. Its UCRT file is version `10.0.22621.7582`, SHA-256
   `5e693cedd61141542b3ba319cf24d91d2915ee27ed6b1a0b8e11b5d289359cf9`;
-  `msvcp140.dll` and `vcruntime140.dll` have file version `14.44.35211.0`.
+  `msvcp140.dll` and `vcruntime140.dll` have file version `14.52.37029.0`.
   These private fixture identities do not imply arbitrary runtime-version support.
 - Hybrid cache entries use bounded JSON and binary `*.arm64ec-cache1` records;
   the existing native `*.cache2` format is unchanged. Warm loads reconstruct

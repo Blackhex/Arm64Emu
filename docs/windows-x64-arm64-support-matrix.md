@@ -211,11 +211,13 @@ not ordinary native x64 or ARM64 mode.
 | Mixed foundation | **Verified** | Mixed-image, EC EXE to x64 DLL and x64 EXE to EC DLL; separate uncached and cache regression records. |
 | Mixed-stack C++ exceptions | **Verified** | Twelve identities cover both throw/catch directions, nested callbacks, bare-rethrow identity, RAII and incomplete-constructor cleanup across `/MT`/`/MD`, `/Od`/`/O2`, three topologies, uncached/cold/warm modes and both backends. |
 
-The retained runtime build uses MSVC toolset `14.44.35207`, Windows SDK
-`10.0.26100.0`, UCRT file version `10.0.22621.7582` with SHA-256
+The retained runtime build uses MSVC toolset `14.52.37025`, Windows SDK
+`10.0.28000.0`, UCRT file version `10.0.22621.7582` with SHA-256
 `5e693cedd61141542b3ba319cf24d91d2915ee27ed6b1a0b8e11b5d289359cf9`, and
-VC runtime DLL file version `14.44.35211.0`. These are private fixture pins,
-not an arbitrary runtime-version compatibility claim.
+VC runtime DLL file version `14.52.37029.0`. These are private fixture pins,
+not an arbitrary runtime-version compatibility claim. The mixed-stack C++
+exception row was characterized on the earlier MSVC 14.44 builds and has not
+been re-verified on MSVC 14.52.
 
 Before the Windows-only cutover, compatibility validation ran 831 Stage 1/2, 115 native ARM64 `/MT`, 50
 native ARM64 `/MD`, 78 native ARM64 C++, 28 x64, 7 binding and 9 CPU/Linux tests,
