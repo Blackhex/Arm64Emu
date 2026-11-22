@@ -3,7 +3,7 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$RunId,
     [string]$VisualStudioRoot,
-    [string]$WindowsSdkVersion = '10.0.26100.0'
+    [string]$WindowsSdkVersion = '10.0.28000.0'
 )
 
 Set-StrictMode -Version Latest
@@ -158,12 +158,12 @@ $toolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot -Requi
     'bin/Hostx64/x64/lib.exe',
     'bin/Hostx64/x64/dumpbin.exe'
 )
-if ($toolset.Version -ne [version]'14.44.35207') {
+if ($toolset.Version -ne [version]'14.52.37025') {
     throw "Unsupported Visual Studio toolset version: $($toolset.Version)"
 }
 
 $sdk = Get-ValidatedWindowsSdk -RequestedVersion $WindowsSdkVersion -RequiredUmArchitectures @('x64')
-if ($sdk.Version -ne '10.0.26100.0') {
+if ($sdk.Version -ne '10.0.28000.0') {
     throw "Unsupported Windows SDK version: $($sdk.Version)"
 }
 
