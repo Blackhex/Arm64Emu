@@ -1540,11 +1540,11 @@ function Get-VisualStudioInstallationPath {
     return @($installations | Where-Object { $_ })
 }
 
-function Get-RunnerVctipImage {
+function Get-RunnerVctipImages {
     try { $installations = @(Get-VisualStudioInstallationPath) } catch {
-        return [pscustomobject]@{ image = $null; reason = $_.Exception.Message }
+        return [pscustomobject]@{ images = @(); reason = $_.Exception.Message }
     }
-    # The guest builder compiles with the highest VC\Tools\MSVC\<version> toolset.
+    # Whichever toolset a builder validates or pins, its compiler reuses the VCTIP of its vctip.exe file version.
     $toolsets = foreach ($installation in $installations) {
         $msvc = Join-Path $installation 'VC\Tools\MSVC'
         if (-not (Test-Path -LiteralPath $msvc -PathType Container)) { continue }
@@ -1555,15 +1555,26 @@ function Get-RunnerVctipImage {
             }
         }
     }
-    $toolset = @($toolsets | Sort-Object -Property version -Descending)
-    if ($toolset.Count -eq 0) {
-        return [pscustomobject]@{ image = $null; reason = 'no Visual Studio 2026 installation has a VC\Tools\MSVC toolset' }
+    $toolsets = @($toolsets | Sort-Object -Property version -Descending)
+    if ($toolsets.Count -eq 0) {
+        return [pscustomobject]@{ images = @(); reason = 'no Visual Studio 2026 installation has a VC\Tools\MSVC toolset' }
     }
-    $image = Join-Path $toolset[0].directory 'bin\Hostx64\x64\vctip.exe'
-    if (-not (Test-Path -LiteralPath $image -PathType Leaf)) {
-        return [pscustomobject]@{ image = $null; reason = "$image does not exist" }
+    # One image per file version, from the highest toolset that has it.
+    $images = @()
+    $versions = @{}
+    foreach ($toolset in $toolsets) {
+        $image = Join-Path $toolset.directory 'bin\Hostx64\x64\vctip.exe'
+        if (-not (Test-Path -LiteralPath $image -PathType Leaf)) { continue }
+        $raw = (Get-Item -LiteralPath $image).VersionInfo.FileVersionRaw
+        $key = if ($raw) { $raw.ToString() } else { $image }
+        if ($versions.ContainsKey($key)) { continue }
+        $versions[$key] = $true
+        $images += $image
     }
-    return [pscustomobject]@{ image = $image; reason = $null }
+    if ($images.Count -eq 0) {
+        return [pscustomobject]@{ images = @(); reason = 'no VC\Tools\MSVC toolset has bin\Hostx64\x64\vctip.exe' }
+    }
+    return [pscustomobject]@{ images = $images; reason = $null }
 }
 
 function Test-LiveProcess {
@@ -1599,13 +1610,14 @@ function Stop-RecordedVctip {
 function Get-RunnerVctipRecordPath {
     param([string]$StateDirectory, [object]$Record)
 
-    return Join-Path $StateDirectory ('{0}-{1}.json' -f $Record.controller_pid, $Record.controller_creation_ticks)
+    return Join-Path $StateDirectory ('{0}-{1}-{2}-{3}.json' -f
+        $Record.controller_pid, $Record.controller_creation_ticks, $Record.pid, $Record.creation_ticks)
 }
 
 function Start-RunnerVctip {
     param([Parameter(Mandatory)][string]$StateDirectory)
 
-    # Each controller keeps its own record; one whose controller has exited was left by an interrupted run.
+    # Each started helper has its own record; one whose controller has exited was left by an interrupted run.
     $fields = @('pid', 'creation_ticks', 'image', 'controller_pid', 'controller_creation_ticks')
     foreach ($file in @(Get-ChildItem -LiteralPath $StateDirectory -Filter '*.json' -File -ErrorAction SilentlyContinue)) {
         $stale = $null
@@ -1622,60 +1634,72 @@ function Start-RunnerVctip {
         }
         Remove-Item -LiteralPath $file.FullName -Force
     }
-    $lookup = Get-RunnerVctipImage
-    if ($null -eq $lookup.image) {
+    $lookup = Get-RunnerVctipImages
+    if ($lookup.images.Count -eq 0) {
         Write-Host "Runner VCTIP: nothing to start: $($lookup.reason)."
-        return $null
+        return @()
     }
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     $running = @(Get-CimInstance Win32_Process -Filter "Name = 'vctip.exe'" | Where-Object {
         $owner = Invoke-CimMethod -InputObject $_ -MethodName GetOwnerSid -ErrorAction SilentlyContinue
-        $_.ExecutablePath -and $null -ne $owner -and $owner.Sid -ceq $user -and
-            [string]::Equals([IO.Path]::GetFullPath($_.ExecutablePath), [IO.Path]::GetFullPath($lookup.image),
-                [StringComparison]::OrdinalIgnoreCase)
+        $_.ExecutablePath -and $null -ne $owner -and $owner.Sid -ceq $user
     })
-    if ($running.Count) {
-        Write-Host ("Runner VCTIP: reusing {0} (PID {1}), which this run neither started nor stops." -f
-            $lookup.image, (@($running.ProcessId) -join ', '))
-        return $null
-    }
-    # Start-Process starts it without inheriting this process's handles, so it holds no caller's output pipe.
-    $process = Start-Process -FilePath $lookup.image -ArgumentList '-timeout:0' -WindowStyle Hidden -PassThru
     $controller = Get-Process -Id $PID
-    $record = [pscustomobject][ordered]@{
-        pid = $process.Id; creation_ticks = $process.StartTime.ToFileTimeUtc(); image = $lookup.image
-        controller_pid = $controller.Id; controller_creation_ticks = $controller.StartTime.ToFileTimeUtc()
-    }
-    $recordPath = Get-RunnerVctipRecordPath -StateDirectory $StateDirectory -Record $record
+    $records = @()
     try {
-        [void][IO.Directory]::CreateDirectory($StateDirectory)
-        Write-NewJson -Path $recordPath -Value $record
+        foreach ($image in $lookup.images) {
+            $serving = @($running | Where-Object {
+                [string]::Equals([IO.Path]::GetFullPath($_.ExecutablePath), [IO.Path]::GetFullPath($image),
+                    [StringComparison]::OrdinalIgnoreCase)
+            })
+            if ($serving.Count) {
+                Write-Host ("Runner VCTIP: reusing {0} (PID {1}), which this run neither started nor stops." -f
+                    $image, (@($serving.ProcessId) -join ', '))
+                continue
+            }
+            # Start-Process starts it without inheriting this process's handles, so it holds no caller's output pipe.
+            $process = Start-Process -FilePath $image -ArgumentList '-timeout:0' -WindowStyle Hidden -PassThru
+            $record = [pscustomobject][ordered]@{
+                pid = $process.Id; creation_ticks = $process.StartTime.ToFileTimeUtc(); image = $image
+                controller_pid = $controller.Id; controller_creation_ticks = $controller.StartTime.ToFileTimeUtc()
+            }
+            $recordPath = Get-RunnerVctipRecordPath -StateDirectory $StateDirectory -Record $record
+            try {
+                [void][IO.Directory]::CreateDirectory($StateDirectory)
+                Write-NewJson -Path $recordPath -Value $record
+            } catch {
+                [void](Stop-RecordedVctip -Record $record)
+                throw
+            }
+            # A second VCTIP of one version exits within a second and leaves the first one serving.
+            if ($process.WaitForExit(2000)) {
+                Remove-Item -LiteralPath $recordPath -Force
+                Write-Host ("Runner VCTIP: PID {0} exited with code {1} right after its start; another VCTIP may serve this run." -f
+                    $process.Id, $process.ExitCode)
+                continue
+            }
+            Write-Host "Runner VCTIP: started $image -timeout:0 (PID $($process.Id)) outside the test Job; ownership recorded in $recordPath."
+            $records += $record
+        }
     } catch {
-        [void](Stop-RecordedVctip -Record $record)
+        Stop-RunnerVctip -Records $records -StateDirectory $StateDirectory
         throw
     }
-    # A second VCTIP of one version exits within a second and leaves the first one serving.
-    if ($process.WaitForExit(2000)) {
-        Remove-Item -LiteralPath $recordPath -Force
-        Write-Host ("Runner VCTIP: PID {0} exited with code {1} right after its start; another VCTIP may serve this run." -f
-            $process.Id, $process.ExitCode)
-        return $null
-    }
-    Write-Host "Runner VCTIP: started $($lookup.image) -timeout:0 (PID $($process.Id)) outside the test Job; ownership recorded in $recordPath."
-    return $record
+    return $records
 }
 
 function Stop-RunnerVctip {
-    param([object]$Record, [Parameter(Mandatory)][string]$StateDirectory)
+    param([object[]]$Records, [Parameter(Mandatory)][string]$StateDirectory)
 
-    if ($null -eq $Record) { return }
-    if (Stop-RecordedVctip -Record $Record) {
-        Write-Host "Runner VCTIP: stopped PID $($Record.pid), which this run started."
-    } else {
-        Write-Host "Runner VCTIP: PID $($Record.pid) no longer matches the process this run started; nothing stopped."
+    foreach ($record in $Records) {
+        if (Stop-RecordedVctip -Record $record) {
+            Write-Host "Runner VCTIP: stopped PID $($record.pid), which this run started."
+        } else {
+            Write-Host "Runner VCTIP: PID $($record.pid) no longer matches the process this run started; nothing stopped."
+        }
+        Remove-Item -LiteralPath (Get-RunnerVctipRecordPath -StateDirectory $StateDirectory -Record $record) -Force `
+            -ErrorAction SilentlyContinue
     }
-    Remove-Item -LiteralPath (Get-RunnerVctipRecordPath -StateDirectory $StateDirectory -Record $Record) -Force `
-        -ErrorAction SilentlyContinue
 }
 
 function New-LiveRunRoot {
@@ -2447,12 +2471,12 @@ if ($PlanOnly) {
 if ($Live) {
     # Compilers reuse a running VCTIP; one that a test's compile starts in the test Job would outlive its phase there.
     $runnerVctipState = Join-Path $WorkspaceRoot 'build/test-runs/qiling-vctip'
-    $runnerVctip = $null
+    $runnerVctip = @()
     try {
-        $runnerVctip = Start-RunnerVctip -StateDirectory $runnerVctipState
+        $runnerVctip = @(Start-RunnerVctip -StateDirectory $runnerVctipState)
         $liveExit = Invoke-LiveWindowsPlan -Plan $plan
     } finally {
-        Stop-RunnerVctip -Record $runnerVctip -StateDirectory $runnerVctipState
+        Stop-RunnerVctip -Records $runnerVctip -StateDirectory $runnerVctipState
     }
     exit $liveExit
 }
