@@ -348,11 +348,13 @@ def test_exception_lifetime_real_uncached_on_vc145(self):
     build = read_exception_lifetime_build(output_root)
     result = run_exception_lifetime_case(build, Path(temporary) / 'private-run')
     assert_exception_lifetime_result(None, result, build)
-    assert result['post_run_state']['exit_code'] == 0
+    assert result['exit_code'] == 0
     assert len(result['records']) == 12
 ```
 
-The exact count comes from `EXCEPTION_LIFETIME_EVENT_IDS`; if the lifetime
+Lifetime results store the qualified exit at top-level `exit_code`; adding a
+matrix-only `post_run_state` object would duplicate the field without increasing
+coverage. The exact count comes from `EXCEPTION_LIFETIME_EVENT_IDS`; if the lifetime
 schema's event list changes, update that constant and the test together rather
 than weakening the assertion.
 
