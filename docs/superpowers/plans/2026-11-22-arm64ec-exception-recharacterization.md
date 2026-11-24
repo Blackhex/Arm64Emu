@@ -714,8 +714,9 @@ requires. They must not overlap the build root or runtime rootfs.
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier certification -Domain arm64ec_exceptions -Live -AllowUnisolated -FastWorkers logical
 ```
 
-Expected: one passing receipt for 24 certification nodes and 36 published rows.
-The result root contains only `Release/...` official rows.
+Expected: one passing Certification-tier receipt with 1,018 selected nodes
+(the 994 Deep nodes plus 24 certification groups) and 36 published Release
+rows. The result root contains only `Release/...` official rows.
 
 - [ ] **Step 4: Run Debug Certification into the same result root**
 
@@ -723,18 +724,24 @@ The result root contains only `Release/...` official rows.
 & .\.vscode\run-qiling-tests.ps1 -Backend Debug -Tier certification -Domain arm64ec_exceptions -Live -AllowUnisolated -FastWorkers logical
 ```
 
-Expected: one passing receipt for 24 nodes and 36 Debug rows; the Release half is
-unchanged; the result root now contains exactly 72 files.
+Expected: one passing Certification-tier receipt with 1,018 selected nodes
+and 36 Debug rows; the Release half is unchanged; the result root now contains
+exactly 72 files.
 
 - [ ] **Step 5: Independently verify each backend**
 
 For each backend, run a new Python process with that backend's `LIBUNICORN_PATH`
-through the existing support functions:
+through the test module that wrote the certification rows. Its source SHA-256
+is part of the row binding, so using another module's verifier is rejected by
+design.
 
 ```python
 from pathlib import Path
-from tests.test_windows_arm64ec_exception_matrix import load_exception_matrix_builds
-from tests.support.windows_arm64ec_exceptions import verify_exception_matrix_backend_results
+from tests.test_windows_arm64ec_exception_matrix import (
+    load_exception_matrix_builds,
+    load_exception_matrix_results,
+    verify_exception_matrix_backend_results,
+)
 
 builds = load_exception_matrix_builds(Path(os.environ['QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_BUILD_ROOT']))
 receipt = verify_exception_matrix_backend_results(
