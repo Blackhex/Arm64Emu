@@ -47,6 +47,25 @@ git submodule update --init
 Open this root folder in VS Code. Build output goes into `build/`, and the
 shared Python environment goes into `.venv/`; neither is tracked by Git.
 
+## Workspace Cleanup
+
+`git clean -fdx` is destructive across the checkout where it is run. In this
+workspace it removes `.venv/`, `build/`, ignored Windows ARM64 rootfs closures,
+local caches, generated exception matrices, and test evidence. Running it in
+the `Qiling/`, `Qiling/examples/rootfs/`, or `Unicorn/` submodules has the same
+effect on that submodule's ignored files. Review `git clean -ndx` first and
+archive certification evidence or private fixture inputs that are not present
+in another source of truth.
+
+After a clean, run `.vscode/setup.ps1`, initialize the rootfs submodule with
+`Setup/Qiling rootfs`, rebuild the required host and guest tasks, and restore
+the private static Windows ARM64 `System32` and registry inputs with
+`Setup/Windows ARM64 rootfs`. Restore the pinned UCRT from the URL documented
+below if `build/` was removed. The dynamic and ARM64EC setup tasks can then
+rebuild their closures from retained static/root inputs and installed Build
+Tools. `Verify/... rootfs` tasks only verify installed fixtures; they do not
+replace missing private acquisitions or deleted historical evidence.
+
 ## Tasks
 
 Qiling test tasks invoke the live controller without opting out of test-data
@@ -60,20 +79,17 @@ The canonical guest fixtures in `build/guests/` and the Windows ARM64 rootfs
 closures under `Qiling/examples/rootfs/` are MSVC 14.52 builds with the
 `Microsoft.VC145.CRT` runtime from Visual Studio Build Tools 2026. The guest
 `Build/Qiling/Test/Windows ...` and `Setup/Windows ...` tasks rebuild them in
-place, except `Setup/Windows ARM64 rootfs` and
-`Setup/Windows ARM64EC runtime rootfs`. `Setup/Windows ARM64 rootfs` needs the
-original Windows ARM64 `System32` and registry inputs, so check the static
-rootfs against a rebuilt `hello.exe` with `Verify/Windows ARM64 rootfs` instead.
-`Setup/Windows ARM64EC runtime rootfs` passes no `-System32`, `-Ucrt`,
-`-VcRuntimeDirectory` or `-Overwrite`, so it cannot regenerate the ARM64EC
-runtime closure. That closure takes the pinned UCRT and the VC runtime as
-explicit inputs:
-`pwsh -NoProfile -File .vscode/setup-windows-arm64-md.ps1 -SampleSet Arm64ECRuntime -System32 <system32> -Ucrt build/windows11-arm64-23h2-ucrt/ucrtbase.dll -VcRuntimeDirectory <dir> -Overwrite`,
-where `<dir>` is the `Microsoft.VC145.CRT` directory of the Build Tools 2026
-installation and `<system32>` holds only `kernel32.dll`, `KernelBase.dll` and
-`ntdll.dll` copied from the static rootfs, because the ARM64EC collector refuses
-an override for a DLL that its `System32` source also holds. The ARM64EC
-exception builders require MSVC 14.52.37025 and Windows SDK 10.0.28000.0. They
+place, except `Setup/Windows ARM64 rootfs`, which needs the original Windows
+ARM64 `System32` and registry inputs. Check the static rootfs against a rebuilt
+`hello.exe` with `Verify/Windows ARM64 rootfs` instead.
+`Setup/Windows ARM64EC runtime rootfs` uses the retained static rootfs, prefers
+the pinned UCRT when `build/windows11-arm64-23h2-ucrt/ucrtbase.dll` exists,
+and discovers the installed Build Tools 2026 VC runtime when the static
+`System32` lacks it. Explicit `-System32`, `-Ucrt` and `-VcRuntimeDirectory`
+inputs remain supported and override same-named acquisition files. The task
+can therefore regenerate the ARM64EC runtime closure without an SDD staging
+worktree. The ARM64EC exception builders require MSVC 14.52.37025 and Windows
+SDK 10.0.28000.0. They
 write only fresh private `RunId` roots and never rebuild the canonical fixtures.
 The `arm64ec_exceptions` Deep and Certification tiers read one validated
 12-identity matrix root named by `QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_BUILD_ROOT`.
@@ -104,7 +120,7 @@ reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
 | `Build/Qiling/Test/Windows ARM64 C++` | Build all eight ARM64 C++ sample variants under `build/guests/arm64_windows_cpp`, covering `/MT` and `/MD` across the four supported workloads. |
 | `Build/Qiling/Test/Windows ARM64EC Foundation` | Build the no-CRT Windows ARM64EC/x64 foundation sample set under `build/guests/arm64ec_windows`. |
 | `Build/Qiling/Test/Windows ARM64EC Runtime` | Build all six normal C/C++ runtime/type identities under `build/guests/arm64ec_windows_runtime`. |
-| `Setup/Windows ARM64EC runtime rootfs` | Collect the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime`. It passes no explicit inputs, so it cannot regenerate an existing closure; use the explicit command in the fixture note above. |
+| `Setup/Windows ARM64EC runtime rootfs` | Regenerate the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime` from the retained static rootfs, pinned UCRT and installed Build Tools VC runtime. Explicit acquisition overrides remain supported. |
 | `Verify/Windows ARM64EC runtime rootfs` | Verify installed runtime identities and dependency closures without original acquisition directories. |
 | `Run/Windows ARM64EC runtime/Release` / `Run/Windows ARM64EC runtime/Debug` | Choose a runtime identity and run explicit hybrid mode with its dedicated profile; defaults to uncached execution. |
 | `Test/Unicorn/Native/Release` / `Test/Unicorn/Native/Debug` | Run Unicorn's native CTest engine and CPU suites. |
