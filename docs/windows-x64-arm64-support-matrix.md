@@ -14,6 +14,10 @@ Source revisions: parent `c49332bdc5a6dd79159d03e144b91b15b6eb50e1`, Qiling
 > [final local acceptance](testing-overview.md#final-local-acceptance). The
 > mixed-stack C++ exception row was later recharacterized on MSVC 14.52; see
 > [Explicit ARM64EC Hybrid Scope](#explicit-arm64ec-hybrid-scope).
+>
+> The mixed exception matrix was recharacterized on 2026-11-24 at Qiling
+> `a9c54ec7` / Unicorn `4c3596a6`; its exact evidence is recorded in the SP3
+> spec Amendments and evidence root.
 
 ## Scope and Reading Guide
 

@@ -77,6 +77,13 @@ exception builders require MSVC 14.52.37025 and Windows SDK 10.0.28000.0. They
 write only fresh private `RunId` roots and never rebuild the canonical fixtures.
 The `arm64ec_exceptions` Deep and Certification tiers read one validated
 12-identity matrix root named by `QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_BUILD_ROOT`.
+Build that root with a fresh unique `RunId` using
+`pwsh -NoProfile -File .vscode/build-windows-arm64ec-exception-matrix.ps1 -RunId <unique-id> -Topology All -RuntimeLibrary All -Optimization All`,
+set the variable to the absolute `build/windows-arm64ec-exception-matrix/<unique-id>`
+path, and run the controller with `-AllowUnisolated`; the
+`Test/Qiling/Windows ARM64EC Exceptions` tasks alone do not do this.
+Certification additionally needs fresh run, results and process-claims roots,
+which the controller creates when they are unset.
 A copy of the MSVC 14.44 fixtures, with a `SHA256SUMS.txt` manifest, is kept in
 `build/fixture-archive-msvc14.44/` as a historical reference.
 
