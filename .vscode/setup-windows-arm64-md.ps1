@@ -180,7 +180,8 @@ while rest:
 
 resolved = dllscollector.validated_runtime_samples(index, samples)[0]
 files = dllscollector.collect_arm64_sample_set(
-    system32, resolved, dll_overrides=overrides, architecture='arm64ec')[0]
+    system32, resolved, dll_overrides=overrides, architecture='arm64ec',
+    allow_existing_overrides=True)[0]
 print(json.dumps(sorted({str(Path(item.source_path)) for item in files})))
 '@
 
@@ -218,8 +219,26 @@ if ($SampleSet -eq 'C' -and $SampleManifest) { throw 'SampleManifest applies onl
 if ($SampleSet -eq 'Arm64EC' -and ($PSBoundParameters.ContainsKey('Ucrt') -or $PSBoundParameters.ContainsKey('VcRuntimeDirectory'))) {
     throw 'ARM64EC foundation setup does not accept UCRT or VC runtime overrides.'
 }
-if (-not $VerifyOnly -and $SampleSet -in @('C', 'Cpp') -and -not $PSBoundParameters.ContainsKey('VcRuntimeDirectory')) {
-    $VcRuntimeDirectory = Get-DefaultVcRuntimeDirectory
+$runtimeDefaultUcrt = $false
+if (-not $VerifyOnly) {
+    if ($SampleSet -in @('C', 'Cpp') -and -not $PSBoundParameters.ContainsKey('VcRuntimeDirectory')) {
+        $VcRuntimeDirectory = Get-DefaultVcRuntimeDirectory
+    } elseif ($SampleSet -eq 'Arm64ECRuntime') {
+        if (-not $PSBoundParameters.ContainsKey('Ucrt')) {
+            $retainedUcrt = Join-Path $workspace 'build/windows11-arm64-23h2-ucrt/ucrtbase.dll'
+            if (Test-Path -LiteralPath $retainedUcrt -PathType Leaf) {
+                $Ucrt = $retainedUcrt
+                $runtimeDefaultUcrt = $true
+            }
+        }
+        if (-not $PSBoundParameters.ContainsKey('VcRuntimeDirectory')) {
+            $effectiveSystem32 = if ($System32) { $System32 } else { Join-Path $staticRoot 'Windows/System32' }
+            $missingVcRuntime = @(@('vcruntime140.dll', 'msvcp140.dll') | Where-Object {
+                -not (Test-Path -LiteralPath (Join-Path $effectiveSystem32 $_) -PathType Leaf)
+            })
+            if ($missingVcRuntime.Count -ne 0) { $VcRuntimeDirectory = Get-DefaultVcRuntimeDirectory }
+        }
+    }
 }
 
 if ($SampleSet -eq 'Cpp') {
@@ -265,8 +284,8 @@ if ($SampleSet -eq 'Arm64ECRuntime') {
     # A supplied acquisition or CRT input is protected in both directions as well.
     if ($System32) { $protectedRoots += $System32 }
     if ($Registry) { $protectedRoots += $Registry }
-    if ($PSBoundParameters.ContainsKey('Ucrt')) { $protectedRoots += $Ucrt }
-    if ($PSBoundParameters.ContainsKey('VcRuntimeDirectory')) { $protectedRoots += $VcRuntimeDirectory }
+    if ($Ucrt) { $protectedRoots += $Ucrt }
+    if ($VcRuntimeDirectory) { $protectedRoots += $VcRuntimeDirectory }
 } else {
     $protectedRoots += $runtimeRoot
     if ($SampleSet -in @('C', 'Cpp') -and $VcRuntimeDirectory) { $protectedRoots += $VcRuntimeDirectory }
@@ -343,14 +362,13 @@ if ($VerifyOnly) {
             $arguments += @('--dll-override', $peer['name'], $peer['path'])
         }
     } elseif ($SampleSet -eq 'Arm64ECRuntime') {
-        # Without an explicit input the collector resolves the actual validated
-        # source closure; the native pinned UCRT is never inserted here.
+        # Reuse retained defaults when available, while preserving explicitly supplied inputs.
         $runtimeOverrides = @()
-        if ($PSBoundParameters.ContainsKey('Ucrt')) {
-            Assert-MicrosoftSignature -Path $Ucrt
+        if ($Ucrt) {
+            if ($runtimeDefaultUcrt) { Assert-UcrtPin -Path $Ucrt } else { Assert-MicrosoftSignature -Path $Ucrt }
             $runtimeOverrides += @('ucrtbase.dll', $Ucrt)
         }
-        if ($PSBoundParameters.ContainsKey('VcRuntimeDirectory')) {
+        if ($VcRuntimeDirectory) {
             foreach ($name in @('vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll',
                                 'msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll',
                                 'msvcp140_atomic_wait.dll', 'msvcp140_codecvt_ids.dll', 'concrt140.dll')) {
