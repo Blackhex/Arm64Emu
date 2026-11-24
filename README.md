@@ -73,11 +73,12 @@ where `<dir>` is the `Microsoft.VC145.CRT` directory of the Build Tools 2026
 installation and `<system32>` holds only `kernel32.dll`, `KernelBase.dll` and
 `ntdll.dll` copied from the static rootfs, because the ARM64EC collector refuses
 an override for a DLL that its `System32` source also holds. The ARM64EC
-exception builders still require MSVC 14.44 and stop before writing anything,
-so the `arm64ec_exceptions` tests and the
-`Test/Qiling/Windows ARM64EC Exceptions/*` tasks fail until the exception
-fixtures are characterized on MSVC 14.52. A copy of the MSVC 14.44 fixtures,
-with a `SHA256SUMS.txt` manifest, is in `build/fixture-archive-msvc14.44/`.
+exception builders require MSVC 14.52.37025 and Windows SDK 10.0.28000.0. They
+write only fresh private `RunId` roots and never rebuild the canonical fixtures.
+The `arm64ec_exceptions` Deep and Certification tiers read one validated
+12-identity matrix root named by `QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_BUILD_ROOT`.
+A copy of the MSVC 14.44 fixtures, with a `SHA256SUMS.txt` manifest, is kept in
+`build/fixture-archive-msvc14.44/` as a historical reference.
 
 A `build/` tree that an older Visual Studio generator configured must be
 reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
@@ -483,9 +484,12 @@ not accepted as success.
 The explicit ARM64EC hybrid path now has three bounded layers in this workspace:
 the preserved Stage 1 no-CRT foundation, the measured Stage 2 runtime/type and
 cache slice, and the Stage 3 compound standard C++ exception matrix. The
-completed matrix is integrated at parent `c49332bd`, Qiling `b977f161`, and
-Unicorn `8e9c1125`. This explicit hybrid-mode claim does not change the native
-ARM64 support boundary or establish unrestricted ARM64/ARM64EC parity.
+matrix was first integrated on MSVC 14.44 at parent `c49332bd`, Qiling
+`b977f161`, and Unicorn `8e9c1125`. It is now characterized on MSVC toolset
+`14.52.37025`, Windows SDK `10.0.28000.0` and VC runtime `14.52.37029.0` at
+Qiling `a9c54ec7` and Unicorn `4c3596a6`. This explicit hybrid-mode claim does
+not change the native ARM64 support boundary or establish unrestricted
+ARM64/ARM64EC parity.
 
 ARM64EC foundation outputs live under `build/guests/arm64ec_windows`; private
 installed foundation files live under `Qiling/examples/rootfs/arm64ec_windows`.
@@ -543,6 +547,17 @@ $env:LIBUNICORN_PATH = (Resolve-Path 'build/Release')
   --timeout 300000000 `
   --verbose off
 ```
+
+The compound exception matrix keeps its 12 identities, ten exception cases and
+three cache modes on MSVC 14.52. Certification on Release and Debug accepted
+exactly 72 official Cortex-A72 records, 36 per backend, from one private
+12-identity build, and each backend half was read back independently. The
+x64-frame handler cases stage the Build Tools 2026 `Microsoft.VC145.CRT`
+`vcruntime140_1.dll`, file version `14.52.37029.0`, SHA-256
+`8aff83cdb6989d2ab849429c9b08d9af0623d7c403149a7d4393ac559a4d741e`. These are
+private fixture pins for this matrix, not an arbitrary VC runtime compatibility
+claim. The official evidence and the execution rulings are recorded in the
+[exception recharacterization spec](docs/superpowers/specs/2026-11-22-arm64ec-exception-recharacterization-design.md#amendments).
 
 Historical validated scope in this workspace (not a current controller receipt):
 
@@ -623,8 +638,10 @@ Current limits:
 - No general STL, threading, software SEH, unhandled-exception parity, full ARM64 unwind-format conformance, driver, GUI, or arbitrary-application compatibility claim is made here.
 - The `HARDWARE` hive stays intentionally empty because it is a runtime-generated hive, not a file present in the installation image.
 
-The measured matrix, retained gates, revisions and evidence locations are
-recorded in the [compound exception completion report](docs/superpowers/2026-09-27-windows-arm64ec-compound-exception-matrix-completion.md).
+The original MSVC 14.44 matrix, its retained gates, revisions and evidence
+locations are recorded in the [compound exception completion report](docs/superpowers/2026-09-27-windows-arm64ec-compound-exception-matrix-completion.md).
+The MSVC 14.52 recharacterization is recorded in the Amendments of the
+[exception recharacterization spec](docs/superpowers/specs/2026-11-22-arm64ec-exception-recharacterization-design.md#amendments).
 
 The entire local rootfs is Git-ignored; do not commit or redistribute the
 Microsoft DLLs, hives, or extracted source payloads.

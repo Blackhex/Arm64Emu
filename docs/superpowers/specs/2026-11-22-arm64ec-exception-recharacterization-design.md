@@ -2,7 +2,7 @@
 
 Date: 2026-11-22
 
-Status: Approved design for sub-project 3 of 3. Nothing is implemented yet.
+Status: Approved design for sub-project 3 of 3, implemented on 2026-11-24.
 
 ## Goal
 
@@ -386,4 +386,151 @@ failure and use a different private root for the next attempt.
 
 ## Amendments
 
-None at design time.
+### 2026-11-22 to 2026-11-24, during execution
+
+Every Qiling change below is test, test-support or test-harness code under
+`Qiling/tests/`. No Qiling production code under `qiling/` and no Unicorn source
+changed, and no emulator or runtime fix was needed. Evidence directories are
+under `build/test-runs/qiling/`; the private SDD workspace is
+`.superpowers/sdd/2026-11-22-arm64ec-exception-recharacterization/`.
+
+- **Direct pins and the runtime helper.** The probe, lifetime and matrix
+  builders require toolset `14.52.37025` and SDK `10.0.28000.0` (parent
+  `33adf77`). The support module adds `EXCEPTION_TOOLSET_VERSION`,
+  `EXCEPTION_WINDOWS_SDK_VERSION`, `EXCEPTION_VC_RUNTIME_VERSION`,
+  `EXCEPTION_VCRUNTIME140_1_SIZE` (53600) and `EXCEPTION_VCRUNTIME140_1_SHA256`,
+  and one helper,
+  `discover_exception_vcruntime140_1(*, runtime_directory=None, installations=None, environment=None)`.
+  It returns `installation`, `directory`, `path`, `file_version`, `size` and
+  `sha256` for the `Microsoft.VC145.CRT` `vcruntime140_1.dll`. It runs vswhere
+  once, or not at all when a runtime directory or an installation list is
+  given. Every direct 14.44, VS2022 and VC143 literal in the three SP3 test
+  files now goes through the helper or the constants (Qiling `b66e2bbf`;
+  `TestArm64ECExceptionToolchain`, RED `Release-51142f15`).
+- **Retired-name contract.** The shared vswhere contract also reads the three
+  exception builders and the three SP3 test files. Its retired list gained
+  `35207` and `35112` (Qiling `9eb428f8`). A seeded literal passed the old list
+  in `Release-1d0e6d58` and failed the new one in `Release-d595fc89`; GREEN
+  `Release-8d6df808` and `Debug-4975f785`.
+- **Chained AMD64 unwind records.** The 14.52 x64 CRT emits chained AMD64
+  runtime functions, which the probe and lifetime readers rejected. By user
+  ruling, Task 1 extended the reader test-first. A chained record now carries
+  `chained: {begin, end, unwind}` for its immediate target, and the flags,
+  alignment, extent, cycles and table membership of every hop are checked
+  (Qiling `b66e2bbf`; `TestArm64ECExceptionChainedAmd64Unwind`, 19 nodes, RED
+  `Release-a2f250e3`, GREEN `Release-81c56702`). With the toolchain tests,
+  `Release-2c8325e0` and `Debug-b72a6c90` passed 33/33. In both real 14.52
+  images every chained record is a one-hop fragment of the CRT's
+  `__isa_available_init`. No exception role is chained, so no ultimate-owner
+  resolver was added.
+- **Probe and lifetime facts.** No probe or lifetime assertion needed porting,
+  because those tests derive RVAs, extents, unwind words, entry-thunk prefixes,
+  owners and imports from the fresh build. Against the retained 14.44 records:
+  - the probe EC throw body moved from `0x5488` to `0x5490` (56 to 48 bytes),
+    its entry thunk from `0x7400` to `0x7840`, its exit thunk from `0x73c0` to
+    `0x77f8`, and the x64 catch handler from `0x21d4` to `0x240a`;
+  - the lifetime EC roles moved by `+0x8` to `+0x20` with the same lengths, its
+    entry thunk from `0x7e98` to `0x8300`, the export fast-forward from
+    `0xa000` to `0xb000`, the payload `ThrowInfo` from `0xd3d8` to `0xe750`,
+    and the x64 catches from `0x2758`/`0x284b` to `0x29d8`/`0x2acb`;
+  - the 14.52 x64 CRT no longer imports five kernel32 functions or `memset`,
+    and the EC CRT imports `IsProcessorFeaturePresent`.
+
+  The private roots are `sp3-probe-1452-20261122-145207` and
+  `sp3-lifetime-1452-20261122-145207` (Qiling `97652768`).
+- **Lifetime exit status.** The new real guest node
+  `test_exception_lifetime_real_uncached_on_vc145` checks the lifetime result's
+  top-level `exit_code`, because lifetime results have no `post_run_state`.
+  This is a user ruling; the plan was amended in parent `8a4ee1a` (RED
+  `Release-54b6bd6c`; GREEN `Release-fe149fe9` and `Debug-a5235f19`, 275 nodes
+  each).
+- **Matrix byte shapes.** The 14.52 matrix build (root
+  `sp3-matrix-1452-20261123-095222`, 457 files) changed five shapes that the
+  readers check exactly. All five were ported (Qiling `17e6ba81`; RED
+  `Release-964ee5ce`, 110 of 175 failed; GREEN `Release-27ce5399` and
+  `Debug-3d8a5f63`):
+  - the O2 x64 record writer folds the 24-byte log header into its slot
+    pointer (`shl rcx,5; or rcx,0x18; add rcx,r10`), so five stores use
+    offsets `0`, `4`, `8`, `0x10` and `0x18` from `rcx`, and the count goes to
+    `[r10+0x10]`;
+  - the O2 ARM64EC writer does the same with `lsl` and `orr`, and stores the
+    count with `stlr w9,[x8]`;
+  - the O2 ARM64EC `main` builds the marker as
+    `mov w8,#0x514d0000; movk w8,#0x5254`;
+  - the x64 `__GSHandlerCheck_EH4` (40 instructions) makes one call to
+    `__GSHandlerCheckCommon` and reaches `__CxxFrameHandler4` by a tail
+    `jmp rel32`;
+  - the ARM64EC `#__GSHandlerCheck_EH4` (45 instructions) loads the FH4
+    address with `adrp`/`add x11` and reaches it by the PAC-checked tail
+    `autibsp; eor x12,x30,x11; xpaclri; eor x12,x12,x30; br x12`.
+
+  The wrapper's `callPC` now names the tail transfer. Twelve controls confirm
+  that the ported readers reject every 14.44 shape. Two mutation baselines now
+  come from the build: the x64 tail opcode `0xE9`, and the `add x11` immediate
+  from the x64 getter RVA.
+- **PAC-checked tails at runtime.** The GS/EH4 wrapper is bound only as the
+  language handler of the Od checkpoint `ql_matrix_x64_run_all`, whose only
+  catch is a failure net. Passing guests therefore never execute its tail: 0 of
+  64 recorded `RtlLookupFunctionEntry` control PCs fall in `run_all`. The
+  identical PAC-checked tail runs in every mixed-image exit thunk, and
+  `PACIBSP`/`AUTIBSP` run as Cortex-A72 hint no-ops. A direct A72 probe of the
+  tail bytes lands at `x11` with `LR` intact on both backends.
+- **Cache pairs and input guards.**
+  `TestExceptionMatrixCacheGuest::test_all_identities_cold_and_warm` runs
+  every identity as a stage-once cold/warm pair (12 nodes, Qiling `2910a14b`;
+  `Release-0bb5872a` and `Debug-0454583d`; uncached `Release-ede2aa83` and
+  `Debug-40db83e5`). One uncached Debug run, `Debug-de1d9133`, failed only
+  because VS Code re-saved open files with identical content. That moved the
+  mtime of two builders inside the matrix children's exact source fence. The
+  fence stayed exact. Every later gate held read-only handles on the
+  children's inputs: 483 paths, or the 1224 frozen inputs in the official run.
+- **Sampler PID reuse.** `ProcessTreeSampler._sample_once` tracked a newly
+  enumerated descendant without checking that its handle still named it. A
+  recycled PID then failed one Deep node with "child process ID ... was
+  reused" (`Debug-21df748d`). The sampler now tracks a descendant only when
+  its handle's creation time matches (Qiling `90dc4fc3`;
+  `test_process_sampler_skips_descendant_whose_pid_no_longer_names_it`, RED
+  `Release-5eaea149`, GREEN `Release-daac191d` and `Debug-66c1fa40`).
+- **Lane Job membership.** The lane's psutil process-tree walk follows stale
+  parent PIDs. In the first official attempt it reported a foreign OneDrive
+  process as a lane descendant, and `windows_job._discover_members` adopted
+  it. The heavy phase then ended `killed: unclassified-native-member` after all
+  1018 nodes had passed (`Release-221fb9a9`, root
+  `sp3-official-1452-20261123-171128`, retained as void evidence). Discovery
+  now skips a PID that the Job does not list, that has no retained identity,
+  and that fails `IsProcessInJob` (Qiling `a9c54ec7`;
+  `test_job_member_discovery_skips_a_process_tree_pid_outside_the_job`, RED
+  `Release-3ee79e09`, GREEN `Release-8f679d26`; Deep core `Release-9bd2d2fa`
+  and `Debug-5679a20a`).
+- **Certification selection and verification.** By user ruling, the
+  Certification tier selects the whole domain: 1018 nodes, which are the 994
+  Deep nodes plus the 24 semantic certification groups, with 36 official rows
+  per backend. The certification nodes publish rows through the test module's
+  `write_exception_matrix_result`, which binds `source_sha256` to the test
+  module. Backend verification and aggregation therefore use that module's
+  `verify_exception_matrix_backend_results` and
+  `load_exception_matrix_results`; the support module's copies reject the rows
+  as "a different matrix source". The plan was amended in parent `58c70c5`.
+- **Official 72-row result.** The accepted run used build root
+  `build/windows-arm64ec-exception-matrix/sp3-official-1452-20261123-183444`
+  and evidence root `official/sp3-official-1452-20261123-183444/` in the SDD
+  workspace. `Release-d2dc0d88` and `Debug-dbe69d06` each passed 1018 nodes
+  and published 36 rows. `Release-verified.json` and `Debug-verified.json` read
+  back 36 rows each. `evidence/official-summary.json` (SHA-256
+  `cde3b3ada0b072761e43cb12c1036736a59f41ac983b9e56c8db53719daba87e`) accepts
+  72/72 with 72 unique keys and process UUIDs. The 1224 frozen inputs had 0
+  changed, added or removed files after each backend and after aggregation.
+- **Final gate.** At Qiling `a9c54ec7`, with
+  `QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_BUILD_ROOT` naming that official build
+  root (the Deep matrix nodes read it too) and read-only handles on its 483
+  child inputs:
+  - Deep `arm64ec_exceptions` passed 994/994 in `Release-13ed5331` and
+    `Debug-e0c03957`;
+  - Smoke `core` ran 606 nodes in `Release-0ced3939` and `Debug-315b3d2f`: 604
+    passed and only the two `test_wchar` nodes were skipped;
+  - Deep `core` ran 830 nodes in `Release-14b662f5` and `Debug-bb5701e5`: 828
+    passed and the same two were skipped.
+
+  The 3614 files of the source fence, which include SP2's canonical ARM64EC
+  fixtures and the retained 14.44 evidence, had 0 changed, added or removed
+  files.
