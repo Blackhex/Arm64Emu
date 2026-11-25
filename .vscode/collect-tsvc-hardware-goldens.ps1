@@ -2,6 +2,8 @@
 param(
     [string]$BuildRoot = (Join-Path $PSScriptRoot '..\build\guests\tsvc'),
     [string]$OutputPath = (Join-Path $PSScriptRoot '..\Qiling\tests\manifests\tsvc-hardware-golden.json'),
+    [string]$VisualStudioRoot,
+    [string]$WindowsSdkVersion,
     [switch]$LibraryOnly
 )
 
@@ -281,6 +283,172 @@ function Get-CanonicalJson {
     return $Value | ConvertTo-Json -Depth 20 -Compress
 }
 
+function New-TsvcTrustedAnchors {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceRoot,
+        [Parameter(Mandatory = $true)][string]$ToolsetDirectory,
+        [Parameter(Mandatory = $true)][string]$ToolsetVersion,
+        [Parameter(Mandatory = $true)][string]$WindowsSdkRoot,
+        [Parameter(Mandatory = $true)][string]$WindowsSdkVersion
+    )
+
+    $workspace = [IO.Path]::GetFullPath($WorkspaceRoot)
+    $toolset = [IO.Path]::GetFullPath($ToolsetDirectory)
+    $sdk = [IO.Path]::GetFullPath($WindowsSdkRoot)
+    $sourceDirectory = [IO.Path]::GetFullPath((Join-Path $workspace 'TSVC'))
+    $configPath = [IO.Path]::GetFullPath(
+        (Join-Path $workspace 'Qiling\examples\src\windows\tsvc\tsvc_size_min.h'))
+    $builderPath = [IO.Path]::GetFullPath(
+        (Join-Path $workspace '.vscode\build-windows-arm64.ps1'))
+    $descriptorPath = [IO.Path]::GetFullPath(
+        (Join-Path $workspace '.vscode\tsvc-build-descriptors.ps1'))
+    $requiredFiles = @(
+        (Join-Path $sourceDirectory 'tsc.c'),
+        (Join-Path $sourceDirectory 'dummy.c'),
+        (Join-Path $sourceDirectory 'tsvc_platform.h'),
+        $configPath,
+        $builderPath,
+        $descriptorPath
+    )
+    foreach ($path in $requiredFiles) {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            throw "Trusted Task 2 file is unavailable: $path"
+        }
+    }
+
+    $inputs = @(
+        [ordered]@{ name = 'tsc.c'; path = $requiredFiles[0] },
+        [ordered]@{ name = 'dummy.c'; path = $requiredFiles[1] },
+        [ordered]@{ name = 'tsvc_platform.h'; path = $requiredFiles[2] },
+        [ordered]@{ name = 'tsvc_size_min.h'; path = $configPath }
+    )
+    foreach ($input in $inputs) {
+        $input.sha256 = (
+            Get-FileHash -LiteralPath $input.path -Algorithm SHA256
+        ).Hash.ToLowerInvariant()
+        $input.consumed = $true
+    }
+
+    $tools = [ordered]@{}
+    foreach ($architecture in @('arm64')) {
+        $records = @()
+        foreach ($definition in @(
+            @('compiler', 'cl.exe'),
+            @('linker', 'link.exe')
+        )) {
+            $path = [IO.Path]::GetFullPath((Join-Path $toolset (
+                "bin\Hostx64\$architecture\$($definition[1])")))
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+                throw "Trusted Task 2 tool is unavailable: $path"
+            }
+            $records += [ordered]@{
+                role = $definition[0]
+                path = $path
+                sha256 = (
+                    Get-FileHash -LiteralPath $path -Algorithm SHA256
+                ).Hash.ToLowerInvariant()
+            }
+        }
+        $tools[$architecture] = $records
+    }
+
+    $includes = @(
+        $sourceDirectory,
+        [IO.Path]::GetFullPath((Join-Path $toolset 'include')),
+        [IO.Path]::GetFullPath((Join-Path $sdk "Include\$WindowsSdkVersion\ucrt")),
+        [IO.Path]::GetFullPath((Join-Path $sdk "Include\$WindowsSdkVersion\shared")),
+        [IO.Path]::GetFullPath((Join-Path $sdk "Include\$WindowsSdkVersion\um"))
+    )
+    $libraries = [ordered]@{}
+    foreach ($architecture in @('arm64', 'x64')) {
+        $libraries[$architecture] = @(
+            [IO.Path]::GetFullPath((Join-Path $toolset "lib\$architecture")),
+            [IO.Path]::GetFullPath(
+                (Join-Path $sdk "Lib\$WindowsSdkVersion\ucrt\$architecture")),
+            [IO.Path]::GetFullPath(
+                (Join-Path $sdk "Lib\$WindowsSdkVersion\um\$architecture"))
+        )
+    }
+    $libraries['arm64ec'] = @(
+        [IO.Path]::GetFullPath((Join-Path $toolset 'lib\arm64ec'))
+    ) + @($libraries['arm64'])
+
+    return [ordered]@{
+        WorkspaceRoot = $workspace
+        Builder = [ordered]@{
+            path = $builderPath
+            sha256 = (
+                Get-FileHash -LiteralPath $builderPath -Algorithm SHA256
+            ).Hash.ToLowerInvariant()
+        }
+        DescriptorHelper = [ordered]@{
+            path = $descriptorPath
+            sha256 = (
+                Get-FileHash -LiteralPath $descriptorPath -Algorithm SHA256
+            ).Hash.ToLowerInvariant()
+        }
+        Inputs = $inputs
+        SourceDirectory = $sourceDirectory
+        ConfigPath = $configPath
+        ToolsetDirectory = $toolset
+        ToolsetVersion = $ToolsetVersion
+        WindowsSdkRoot = $sdk
+        WindowsSdkVersion = $WindowsSdkVersion
+        Tools = $tools
+        IncludeDirectories = $includes
+        LibraryDirectories = $libraries
+    }
+}
+
+function Get-LiveTsvcTrustedAnchors {
+    param(
+        [Parameter(Mandatory = $true)][string]$WorkspaceRoot,
+        [string]$VisualStudioRoot,
+        [string]$WindowsSdkVersion
+    )
+
+    $builderPath = [IO.Path]::GetFullPath(
+        (Join-Path $WorkspaceRoot '.vscode\build-windows-arm64.ps1'))
+    $tokens = $null
+    $errors = $null
+    $ast = [Management.Automation.Language.Parser]::ParseFile(
+        $builderPath, [ref]$tokens, [ref]$errors)
+    if ($errors.Count -ne 0) {
+        throw "Cannot parse trusted Task 2 builder: $builderPath"
+    }
+    foreach ($name in @(
+        'Test-VersionDirectory',
+        'Get-ValidatedToolsetDirectory',
+        'Get-ValidatedWindowsSdk'
+    )) {
+        $matches = @($ast.FindAll({
+            param($node)
+            $node -is [Management.Automation.Language.FunctionDefinitionAst] -and
+                $node.Name -ceq $name
+        }, $true))
+        if ($matches.Count -ne 1) {
+            throw "Expected one trusted Task 2 helper $name in $builderPath."
+        }
+        . ([scriptblock]::Create($matches[0].Extent.Text))
+    }
+
+    $toolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot `
+        -CrtLibraryName 'libcmt.lib' `
+        -RequiredLibraries @(
+            'libcmt.lib', 'msvcrt.lib', 'libvcruntime.lib',
+            'vcruntime.lib', 'oldnames.lib') `
+        -RequiredTools @(
+            'bin/Hostx64/arm64/cl.exe', 'bin/Hostx64/arm64/link.exe',
+            'bin/Hostx64/x64/cl.exe', 'bin/Hostx64/x64/link.exe')
+    $sdk = Get-ValidatedWindowsSdk -RequestedVersion $WindowsSdkVersion `
+        -RequiredUmArchitectures @('arm64', 'x64')
+    return New-TsvcTrustedAnchors -WorkspaceRoot $WorkspaceRoot `
+        -ToolsetDirectory $toolset.Directory `
+        -ToolsetVersion ([string]$toolset.Version) `
+        -WindowsSdkRoot $sdk.Root `
+        -WindowsSdkVersion ([string]$sdk.Version)
+}
+
 function Assert-LiveFileRecord {
     param(
         [Collections.IDictionary]$Record,
@@ -360,7 +528,9 @@ function Assert-TsvcBuildManifest {
     param(
         [Collections.IDictionary]$Manifest,
         [string]$Root,
-        [string]$Variant
+        [string]$Variant,
+        [Parameter(Mandatory = $true)]
+        [Collections.IDictionary]$TrustedAnchors
     )
     Assert-ExactKeys $Manifest @(
         'schema', 'id', 'architecture', 'runtimeLibrary', 'floatingPoint',
@@ -411,7 +581,11 @@ function Assert-TsvcBuildManifest {
         }
         Assert-LiveFileRecord $input "TSVC build manifest input hash for $Variant/$($input.name)"
     }
-    $configPath = [IO.Path]::GetFullPath([string]$inputs[3].path)
+    if ((Get-CanonicalJson $inputs) -cne
+        (Get-CanonicalJson @($TrustedAnchors.Inputs))) {
+        throw "TSVC build manifest inputs do not match the trusted Task 2 source and configuration anchors for $Variant."
+    }
+    $configPath = [string]$TrustedAnchors.ConfigPath
 
     if ($Manifest.toolchain -isnot [Collections.IDictionary]) {
         throw "TSVC build manifest toolchain for $Variant must be an object."
@@ -424,6 +598,15 @@ function Assert-TsvcBuildManifest {
     ) "TSVC build manifest toolchain for $Variant"
     foreach ($field in @('toolsetDirectory', 'toolsetVersion', 'windowsSdkRoot', 'windowsSdkVersion')) {
         Assert-NonEmptyText $toolchain[$field] "TSVC build manifest $field for $Variant"
+    }
+    if ([IO.Path]::GetFullPath([string]$toolchain.toolsetDirectory) -cne
+            [string]$TrustedAnchors.ToolsetDirectory -or
+        [string]$toolchain.toolsetVersion -cne [string]$TrustedAnchors.ToolsetVersion -or
+        [IO.Path]::GetFullPath([string]$toolchain.windowsSdkRoot) -cne
+            [string]$TrustedAnchors.WindowsSdkRoot -or
+        [string]$toolchain.windowsSdkVersion -cne
+            [string]$TrustedAnchors.WindowsSdkVersion) {
+        throw "TSVC build manifest does not match the trusted Task 2 toolchain anchors for $Variant."
     }
     $tools = @($toolchain.tools)
     if ($tools.Count -ne 2) {
@@ -581,74 +764,11 @@ function Assert-TsvcBuildManifest {
     if ($build.Count -ne 1) {
         throw "TSVC build manifest has no trusted Task 2 descriptor for $Variant."
     }
-    $workspaceRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-    $builderPath = [IO.Path]::GetFullPath(
-        (Join-Path $PSScriptRoot 'build-windows-arm64.ps1'))
-    $builderRecord = [ordered]@{
-        path = $builderPath
-        sha256 = (Get-FileHash -LiteralPath $builderPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    }
-    $descriptorRecord = [ordered]@{
-        path = $script:TsvcDescriptorHelper
-        sha256 = (Get-FileHash -LiteralPath $script:TsvcDescriptorHelper -Algorithm SHA256).Hash.ToLowerInvariant()
-    }
-
-    $toolsetDirectory = [IO.Path]::GetFullPath([string]$toolchain.toolsetDirectory)
-    $sdkRoot = [IO.Path]::GetFullPath([string]$toolchain.windowsSdkRoot)
-    $sdkVersion = [string]$toolchain.windowsSdkVersion
     $toolArchitecture = if ($expectedArchitecture -ceq 'x64') { 'x64' } else { 'arm64' }
-    $expectedTools = @(
-        [ordered]@{
-            role = 'compiler'
-            path = [IO.Path]::GetFullPath(
-                (Join-Path $toolsetDirectory "bin\Hostx64\$toolArchitecture\cl.exe"))
-            sha256 = ''
-        },
-        [ordered]@{
-            role = 'linker'
-            path = [IO.Path]::GetFullPath(
-                (Join-Path $toolsetDirectory "bin\Hostx64\$toolArchitecture\link.exe"))
-            sha256 = ''
-        }
-    )
-    foreach ($tool in $expectedTools) {
-        if (-not (Test-Path -LiteralPath $tool.path -PathType Leaf)) {
-            throw "TSVC build manifest trusted Task 2 tool is unavailable for ${Variant}: $($tool.path)"
-        }
-        $tool.sha256 = (
-            Get-FileHash -LiteralPath $tool.path -Algorithm SHA256
-        ).Hash.ToLowerInvariant()
-    }
-
-    $sourceDirectory = [IO.Path]::GetDirectoryName(
-        [IO.Path]::GetFullPath([string]$inputs[0].path))
-    foreach ($sourceInput in @($inputs[0], $inputs[1], $inputs[2])) {
-        if ([IO.Path]::GetDirectoryName(
-            [IO.Path]::GetFullPath([string]$sourceInput.path)) -cne $sourceDirectory) {
-            throw "TSVC build manifest trusted Task 2 source set mismatch for $Variant."
-        }
-    }
-    $expectedIncludes = @(
-        $sourceDirectory,
-        [IO.Path]::GetFullPath((Join-Path $toolsetDirectory 'include')),
-        [IO.Path]::GetFullPath((Join-Path $sdkRoot "Include\$sdkVersion\ucrt")),
-        [IO.Path]::GetFullPath((Join-Path $sdkRoot "Include\$sdkVersion\shared")),
-        [IO.Path]::GetFullPath((Join-Path $sdkRoot "Include\$sdkVersion\um"))
-    )
-    $baseLibraryDirectories = @(
-        [IO.Path]::GetFullPath(
-            (Join-Path $toolsetDirectory "lib\$toolArchitecture")),
-        [IO.Path]::GetFullPath(
-            (Join-Path $sdkRoot "Lib\$sdkVersion\ucrt\$toolArchitecture")),
-        [IO.Path]::GetFullPath(
-            (Join-Path $sdkRoot "Lib\$sdkVersion\um\$toolArchitecture"))
-    )
-    $expectedLibraryDirectories = if ($expectedArchitecture -ceq 'arm64ec') {
-        @([IO.Path]::GetFullPath((Join-Path $toolsetDirectory 'lib\arm64ec'))) +
-            $baseLibraryDirectories
-    } else {
-        $baseLibraryDirectories
-    }
+    $expectedTools = @($TrustedAnchors.Tools[$toolArchitecture])
+    $expectedIncludes = @($TrustedAnchors.IncludeDirectories)
+    $expectedLibraryDirectories = @(
+        $TrustedAnchors.LibraryDirectories[$expectedArchitecture])
     if ((Get-CanonicalJson @($toolchain.tools)) -cne
         (Get-CanonicalJson $expectedTools) -or
         (Get-CanonicalJson @($toolchain.includeDirectories)) -cne
@@ -672,18 +792,18 @@ function Assert-TsvcBuildManifest {
     }
 
     $trustedPlan = New-TsvcBuildRecipePlan -Build $build[0] `
-        -WorkspaceRoot $workspaceRoot `
-        -Builder $builderRecord `
-        -DescriptorHelper $descriptorRecord `
-        -InputRecords $inputs `
-        -ToolsetDirectory $toolsetDirectory `
-        -ToolsetVersion ([string]$toolchain.toolsetVersion) `
-        -WindowsSdkRoot $sdkRoot `
-        -WindowsSdkVersion $sdkVersion `
+        -WorkspaceRoot ([string]$TrustedAnchors.WorkspaceRoot) `
+        -Builder $TrustedAnchors.Builder `
+        -DescriptorHelper $TrustedAnchors.DescriptorHelper `
+        -InputRecords @($TrustedAnchors.Inputs) `
+        -ToolsetDirectory ([string]$TrustedAnchors.ToolsetDirectory) `
+        -ToolsetVersion ([string]$TrustedAnchors.ToolsetVersion) `
+        -WindowsSdkRoot ([string]$TrustedAnchors.WindowsSdkRoot) `
+        -WindowsSdkVersion ([string]$TrustedAnchors.WindowsSdkVersion) `
         -ToolRecords $expectedTools `
         -IncludeDirectories $expectedIncludes `
         -LibraryDirectories $expectedLibraryDirectories `
-        -SourceDirectory $sourceDirectory `
+        -SourceDirectory ([string]$TrustedAnchors.SourceDirectory) `
         -ConfigPath $configPath `
         -IdentityDirectory $identityDirectory `
         -WorkDirectory ([IO.Path]::GetFullPath(
@@ -702,10 +822,16 @@ function Assert-TsvcBuildManifest {
 }
 
 function Get-TsvcVariantBuild {
-    param([string]$Root, [string]$Variant)
+    param(
+        [string]$Root,
+        [string]$Variant,
+        [Parameter(Mandatory = $true)]
+        [Collections.IDictionary]$TrustedAnchors
+    )
     $manifestPath = Join-Path $Root "$Variant\build.json"
     $manifest = Read-JsonHashtable $manifestPath "TSVC build manifest for $Variant"
-    Assert-TsvcBuildManifest -Manifest $manifest -Root $Root -Variant $Variant
+    Assert-TsvcBuildManifest -Manifest $manifest -Root $Root -Variant $Variant `
+        -TrustedAnchors $TrustedAnchors
     $expectedArchitecture = if ($Variant.StartsWith('arm64ec-')) { 'arm64ec' } else { 'arm64' }
     $expectedRuntime = if ($Variant.Contains('-md-')) { 'MD' } else { 'MT' }
     $expectedFloating = if ($Variant.EndsWith('-fast')) { 'fast' } else { 'precise' }
@@ -787,7 +913,13 @@ function Get-TsvcVcRuntime {
 }
 
 function Invoke-TsvcHardwareCollection {
-    param([string]$Root, [string]$Destination)
+    param(
+        [string]$Root,
+        [string]$Destination,
+        [Collections.IDictionary]$TrustedAnchors,
+        [string]$VisualStudioRoot,
+        [string]$WindowsSdkVersion
+    )
     $hostIsWindows = [Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
         [Runtime.InteropServices.OSPlatform]::Windows
     )
@@ -795,11 +927,17 @@ function Invoke-TsvcHardwareCollection {
     Assert-TsvcNativeArm64Host -HostIsWindows $hostIsWindows -Architecture $architecture
 
     $workspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    if ($null -eq $TrustedAnchors) {
+        $TrustedAnchors = Get-LiveTsvcTrustedAnchors -WorkspaceRoot $workspace `
+            -VisualStudioRoot $VisualStudioRoot `
+            -WindowsSdkVersion $WindowsSdkVersion
+    }
     $rootPath = [IO.Path]::GetFullPath($Root)
     Assert-TsvcBuildIndex -Root $rootPath
     $builds = [ordered]@{}
     foreach ($variant in $script:TsvcVariants) {
-        $builds[$variant] = Get-TsvcVariantBuild -Root $rootPath -Variant $variant
+        $builds[$variant] = Get-TsvcVariantBuild -Root $rootPath `
+            -Variant $variant -TrustedAnchors $TrustedAnchors
     }
     $systemUcrt = Join-Path $env:SystemRoot 'System32\ucrtbase.dll'
     $ucrt = Get-FileIdentity -Path $systemUcrt -Name 'ucrtbase.dll'
@@ -856,5 +994,6 @@ function Invoke-TsvcHardwareCollection {
 }
 
 if (-not $LibraryOnly) {
-    Invoke-TsvcHardwareCollection -Root $BuildRoot -Destination $OutputPath
+    Invoke-TsvcHardwareCollection -Root $BuildRoot -Destination $OutputPath `
+        -VisualStudioRoot $VisualStudioRoot -WindowsSdkVersion $WindowsSdkVersion
 }
