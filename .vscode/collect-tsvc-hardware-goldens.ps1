@@ -263,10 +263,361 @@ function Read-JsonHashtable {
     return $value
 }
 
+function Assert-TsvcNativeArm64Host {
+    param([bool]$HostIsWindows, [string]$Architecture)
+    if (-not $HostIsWindows -or $Architecture -cne 'Arm64') {
+        throw 'Collect/TSVC hardware goldens requires a native Windows ARM64 host.'
+    }
+}
+
+function Get-CanonicalJson {
+    param([object]$Value)
+    return $Value | ConvertTo-Json -Depth 20 -Compress
+}
+
+function Assert-LiveFileRecord {
+    param(
+        [Collections.IDictionary]$Record,
+        [string]$Label,
+        [string]$ExpectedPath = ''
+    )
+    Assert-Sha256 $Record.sha256 "$Label hash"
+    $path = [IO.Path]::GetFullPath([string]$Record.path)
+    if ($ExpectedPath -and $path -cne [IO.Path]::GetFullPath($ExpectedPath)) {
+        throw "$Label path mismatch."
+    }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "$Label file is unavailable: $path"
+    }
+    $actual = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -cne [string]$Record.sha256) {
+        throw "$Label hash mismatch: expected $($Record.sha256), got $actual."
+    }
+}
+
+function Get-ExpectedTsvcSamples {
+    $identities = @($script:TsvcVariants) +
+        @($script:TsvcVariants | ForEach-Object { "full/$_" }) +
+        @('host-x64')
+    return @($identities | ForEach-Object {
+        $identity = $_
+        $architecture = if ($identity -ceq 'host-x64') {
+            'x64'
+        } elseif ($identity -like '*arm64ec-*') {
+            'arm64ec'
+        } else {
+            'arm64'
+        }
+        [ordered]@{
+            id = $identity
+            architecture = $architecture
+            runtimeLibrary = $(if ($identity -ceq 'host-x64' -or $identity -like '*-mt-*') { 'MT' } else { 'MD' })
+            floatingPoint = $(if ($identity -like '*-fast') { 'fast' } else { 'precise' })
+            sizeMode = $(if ($identity -like 'full/*') { 'full' } else { 'reduced' })
+            cpuModel = 'ARM64_A72'
+            manifest = "$identity/build.json"
+        }
+    })
+}
+
+function Assert-TsvcBuildIndex {
+    param([string]$Root)
+    $index = Read-JsonHashtable (Join-Path $Root 'samples.json') 'TSVC sample index'
+    Assert-ExactKeys $index @('schema', 'sampleSet', 'cpuModel', 'samples') 'TSVC sample index'
+    if ($index.schema -ne 1 -or $index.sampleSet -cne 'tsvc' -or
+        $index.cpuModel -cne 'ARM64_A72') {
+        throw 'TSVC sample index identity mismatch.'
+    }
+    $actual = @($index.samples)
+    $expected = @(Get-ExpectedTsvcSamples)
+    if ($actual.Count -ne $expected.Count) {
+        throw "TSVC sample index must contain exactly $($expected.Count) identities."
+    }
+    for ($indexValue = 0; $indexValue -lt $expected.Count; $indexValue++) {
+        $sample = $actual[$indexValue]
+        if ($sample -isnot [Collections.IDictionary]) {
+            throw "TSVC sample index entry $indexValue must be an object."
+        }
+        Assert-ExactKeys $sample @(
+            'id', 'architecture', 'runtimeLibrary', 'floatingPoint',
+            'sizeMode', 'cpuModel', 'manifest'
+        ) "TSVC sample index entry $indexValue"
+        foreach ($field in $expected[$indexValue].Keys) {
+            if ($sample[$field] -cne $expected[$indexValue][$field]) {
+                throw "TSVC sample index entry $indexValue $field mismatch."
+            }
+        }
+    }
+}
+
+function Assert-TsvcBuildManifest {
+    param(
+        [Collections.IDictionary]$Manifest,
+        [string]$Root,
+        [string]$Variant
+    )
+    Assert-ExactKeys $Manifest @(
+        'schema', 'id', 'architecture', 'runtimeLibrary', 'floatingPoint',
+        'sizeMode', 'cpuModel', 'outputDirectory', 'inputs', 'toolchain',
+        'objects', 'module', 'artifacts', 'outputs', 'fingerprint'
+    ) "TSVC build manifest for $Variant"
+
+    $expectedArchitecture = if ($Variant.StartsWith('arm64ec-')) { 'arm64ec' } else { 'arm64' }
+    $expectedRuntime = if ($Variant.Contains('-md-')) { 'MD' } else { 'MT' }
+    $expectedFloating = if ($Variant.EndsWith('-fast')) { 'fast' } else { 'precise' }
+    $expectedIdentity = [ordered]@{
+        schema = 1
+        id = $Variant
+        architecture = $expectedArchitecture
+        runtimeLibrary = $expectedRuntime
+        floatingPoint = $expectedFloating
+        sizeMode = 'reduced'
+        cpuModel = 'ARM64_A72'
+    }
+    foreach ($field in $expectedIdentity.Keys) {
+        if ($Manifest[$field] -cne $expectedIdentity[$field]) {
+            throw "TSVC build manifest mismatch for ${Variant}: $field."
+        }
+    }
+    $identityDirectory = [IO.Path]::GetFullPath((Join-Path $Root $Variant))
+    if ([IO.Path]::GetFullPath([string]$Manifest.outputDirectory) -cne $identityDirectory) {
+        throw "TSVC build manifest outputDirectory mismatch for $Variant."
+    }
+    $present = @(Get-ChildItem -LiteralPath $identityDirectory -Force |
+        ForEach-Object { $_.Name } | Sort-Object)
+    if (($present -join '|') -cne (@('build.json', 'tsvc.exe', 'tsvc.map', 'tsvc.pdb') -join '|')) {
+        throw "TSVC build manifest identity entries mismatch for $Variant."
+    }
+
+    $inputs = @($Manifest.inputs)
+    $inputNames = @('tsc.c', 'dummy.c', 'tsvc_platform.h', 'tsvc_size_min.h')
+    if ($inputs.Count -ne $inputNames.Count) {
+        throw "TSVC build manifest input count mismatch for $Variant."
+    }
+    for ($inputIndex = 0; $inputIndex -lt $inputs.Count; $inputIndex++) {
+        $input = $inputs[$inputIndex]
+        if ($input -isnot [Collections.IDictionary]) {
+            throw "TSVC build manifest input $inputIndex for $Variant must be an object."
+        }
+        Assert-ExactKeys $input @('name', 'path', 'sha256', 'consumed') "TSVC build manifest input $inputIndex for $Variant"
+        if ($input.name -cne $inputNames[$inputIndex] -or $input.consumed -cne $true) {
+            throw "TSVC build manifest input identity mismatch for $Variant."
+        }
+        Assert-LiveFileRecord $input "TSVC build manifest input hash for $Variant/$($input.name)"
+    }
+    $configPath = [IO.Path]::GetFullPath([string]$inputs[3].path)
+
+    if ($Manifest.toolchain -isnot [Collections.IDictionary]) {
+        throw "TSVC build manifest toolchain for $Variant must be an object."
+    }
+    $toolchain = $Manifest.toolchain
+    Assert-ExactKeys $toolchain @(
+        'toolsetDirectory', 'toolsetVersion', 'windowsSdkRoot',
+        'windowsSdkVersion', 'tools', 'includeDirectories',
+        'libraryDirectories', 'libraries'
+    ) "TSVC build manifest toolchain for $Variant"
+    foreach ($field in @('toolsetDirectory', 'toolsetVersion', 'windowsSdkRoot', 'windowsSdkVersion')) {
+        Assert-NonEmptyText $toolchain[$field] "TSVC build manifest $field for $Variant"
+    }
+    $tools = @($toolchain.tools)
+    if ($tools.Count -ne 2) {
+        throw "TSVC build manifest tools for $Variant must contain compiler and linker."
+    }
+    foreach ($toolIndex in 0..1) {
+        $tool = $tools[$toolIndex]
+        if ($tool -isnot [Collections.IDictionary]) {
+            throw "TSVC build manifest tool $toolIndex for $Variant must be an object."
+        }
+        Assert-ExactKeys $tool @('role', 'path', 'sha256') "TSVC build manifest tool $toolIndex for $Variant"
+        $role = @('compiler', 'linker')[$toolIndex]
+        if ($tool.role -cne $role) {
+            throw "TSVC build manifest tool role mismatch for $Variant."
+        }
+        Assert-LiveFileRecord $tool "TSVC build manifest tool hash for $Variant/$role"
+    }
+    foreach ($directory in @($toolchain.includeDirectories) + @($toolchain.libraryDirectories)) {
+        if ($directory -isnot [string] -or
+            -not (Test-Path -LiteralPath ([IO.Path]::GetFullPath($directory)) -PathType Container)) {
+            throw "TSVC build manifest toolchain directory is unavailable for ${Variant}: $directory"
+        }
+    }
+    $libraries = @($toolchain.libraries)
+    if ($libraries.Count -eq 0) {
+        throw "TSVC build manifest libraries for $Variant must be non-empty."
+    }
+    foreach ($library in $libraries) {
+        if ($library -isnot [Collections.IDictionary]) {
+            throw "TSVC build manifest library for $Variant must be an object."
+        }
+        Assert-ExactKeys $library @('path', 'sha256') "TSVC build manifest library for $Variant"
+        Assert-LiveFileRecord $library "TSVC build manifest library hash for $Variant"
+    }
+
+    $objects = @($Manifest.objects)
+    if ($objects.Count -ne 2) {
+        throw "TSVC build manifest objects for $Variant must contain tsc and dummy."
+    }
+    for ($objectIndex = 0; $objectIndex -lt $objects.Count; $objectIndex++) {
+        $object = $objects[$objectIndex]
+        if ($object -isnot [Collections.IDictionary]) {
+            throw "TSVC build manifest object $objectIndex for $Variant must be an object."
+        }
+        Assert-ExactKeys $object @('name', 'source', 'compiler', 'arguments') "TSVC build manifest object $objectIndex for $Variant"
+        $expectedName = @('tsc', 'dummy')[$objectIndex]
+        if ($object.name -cne $expectedName -or $object.source -cne "$expectedName.c" -or
+            [IO.Path]::GetFullPath([string]$object.compiler) -cne
+                [IO.Path]::GetFullPath([string]$tools[0].path)) {
+            throw "TSVC build manifest object identity mismatch for $Variant/$expectedName."
+        }
+        $arguments = @($object.arguments)
+        $requiredArguments = @(
+            '/nologo', '/W4', '/O2', '/GL-', '/Zi', '/TC', '/std:c17',
+            '/Brepro', "/fp:$expectedFloating", "/$expectedRuntime",
+            '/arch:armv8.0', '/c'
+        )
+        foreach ($argument in $requiredArguments) {
+            if ($argument -cnotin $arguments) {
+                throw "TSVC build manifest compiler arguments for $Variant/$expectedName omit $argument."
+            }
+        }
+        if ($expectedArchitecture -ceq 'arm64ec') {
+            if ('/arm64EC' -cnotin $arguments) {
+                throw "TSVC build manifest compiler arguments for $Variant do not target ARM64EC."
+            }
+        } elseif ('/arm64EC' -cin $arguments) {
+            throw "TSVC build manifest compiler arguments for $Variant unexpectedly target ARM64EC."
+        }
+        foreach ($directory in @($toolchain.includeDirectories)) {
+            if ("/I$directory" -cnotin $arguments) {
+                throw "TSVC build manifest compiler arguments for $Variant omit an include directory."
+            }
+        }
+        $sizeArguments = @($arguments | Where-Object { $_ -clike '/DTSVC_CONFIG=*' })
+        if ($sizeArguments.Count -ne 1 -or
+            $sizeArguments[0] -cne "/DTSVC_CONFIG=`"$configPath`"") {
+            throw "TSVC build manifest size configuration mismatch for $Variant."
+        }
+        if ([IO.Path]::GetFullPath([string]$arguments[-1]) -cne
+            [IO.Path]::GetFullPath([string]$inputs[$objectIndex].path)) {
+            throw "TSVC build manifest source argument mismatch for $Variant/$expectedName."
+        }
+    }
+
+    if ($Manifest.module -isnot [Collections.IDictionary]) {
+        throw "TSVC build manifest module for $Variant must be an object."
+    }
+    Assert-ExactKeys $Manifest.module @('file', 'linker', 'arguments') "TSVC build manifest module for $Variant"
+    if ($Manifest.module.file -cne 'tsvc.exe' -or
+        [IO.Path]::GetFullPath([string]$Manifest.module.linker) -cne
+            [IO.Path]::GetFullPath([string]$tools[1].path)) {
+        throw "TSVC build manifest module identity mismatch for $Variant."
+    }
+    $linkArguments = @($Manifest.module.arguments)
+    $machine = if ($expectedArchitecture -ceq 'arm64ec') { 'ARM64EC' } else { 'ARM64' }
+    foreach ($argument in @(
+        '/nologo', "/MACHINE:$machine", '/SUBSYSTEM:CONSOLE', '/INCREMENTAL:NO',
+        '/DEBUG:FULL', '/OPT:NOICF', '/Brepro', '/PDBALTPATH:%_PDB%', '/VERBOSE:LIB'
+    )) {
+        if ($argument -cnotin $linkArguments) {
+            throw "TSVC build manifest linker arguments for $Variant omit $argument."
+        }
+    }
+    foreach ($directory in @($toolchain.libraryDirectories)) {
+        if ("/LIBPATH:$directory" -cnotin $linkArguments) {
+            throw "TSVC build manifest linker arguments for $Variant omit a library directory."
+        }
+    }
+
+    $outputs = $Manifest.outputs
+    if ($outputs -isnot [Collections.IDictionary]) {
+        throw "TSVC build manifest outputs for $Variant must be an object."
+    }
+    Assert-ExactKeys $outputs @('executable', 'map', 'pdb') "TSVC build manifest outputs for $Variant"
+    $outputFiles = [ordered]@{ executable = 'tsvc.exe'; map = 'tsvc.map'; pdb = 'tsvc.pdb' }
+    foreach ($outputName in $outputFiles.Keys) {
+        $output = $outputs[$outputName]
+        if ($output -isnot [Collections.IDictionary]) {
+            throw "TSVC build manifest output $outputName for $Variant must be an object."
+        }
+        Assert-ExactKeys $output @('path', 'sha256') "TSVC build manifest output $outputName for $Variant"
+        Assert-LiveFileRecord $output "TSVC build manifest output hash for $Variant/$outputName" `
+            (Join-Path $identityDirectory $outputFiles[$outputName])
+    }
+    $artifacts = @($Manifest.artifacts)
+    if ($artifacts.Count -ne 3) {
+        throw "TSVC build manifest artifacts for $Variant must contain three records."
+    }
+    for ($artifactIndex = 0; $artifactIndex -lt 3; $artifactIndex++) {
+        $artifact = $artifacts[$artifactIndex]
+        if ($artifact -isnot [Collections.IDictionary]) {
+            throw "TSVC build manifest artifact $artifactIndex for $Variant must be an object."
+        }
+        Assert-ExactKeys $artifact @('file', 'sha256') "TSVC build manifest artifact $artifactIndex for $Variant"
+        $outputName = @($outputFiles.Keys)[$artifactIndex]
+        if ($artifact.file -cne $outputFiles[$outputName] -or
+            $artifact.sha256 -cne $outputs[$outputName].sha256) {
+            throw "TSVC build manifest artifact provenance mismatch for $Variant."
+        }
+    }
+
+    try {
+        $bound = [string]$Manifest.fingerprint | ConvertFrom-Json -AsHashtable
+        $recipe = [string]$bound.recipe | ConvertFrom-Json -AsHashtable
+    } catch {
+        throw "TSVC build manifest fingerprint for $Variant is invalid JSON."
+    }
+    Assert-ExactKeys $bound @('recipe', 'libraries') "TSVC build manifest fingerprint for $Variant"
+    if ((Get-CanonicalJson @($bound.libraries)) -cne (Get-CanonicalJson $libraries)) {
+        throw "TSVC build manifest fingerprint libraries mismatch for $Variant."
+    }
+    Assert-ExactKeys $recipe @(
+        'schema', 'builder', 'descriptorHelper', 'id', 'architecture',
+        'runtimeLibrary', 'floatingPoint', 'sizeMode', 'cpuModel', 'inputs',
+        'toolsetDirectory', 'toolsetVersion', 'windowsSdkRoot',
+        'windowsSdkVersion', 'tools', 'includeDirectories',
+        'libraryDirectories', 'artifacts', 'objects', 'module'
+    ) "TSVC build manifest fingerprint recipe for $Variant"
+    foreach ($recordName in @('builder', 'descriptorHelper')) {
+        if ($recipe[$recordName] -isnot [Collections.IDictionary]) {
+            throw "TSVC build manifest fingerprint $recordName for $Variant must be an object."
+        }
+        Assert-ExactKeys $recipe[$recordName] @('path', 'sha256') "TSVC build manifest fingerprint $recordName for $Variant"
+        Assert-LiveFileRecord $recipe[$recordName] "TSVC build manifest fingerprint $recordName for $Variant"
+    }
+    foreach ($field in $expectedIdentity.Keys) {
+        if ($recipe[$field] -cne $expectedIdentity[$field]) {
+            throw "TSVC build manifest fingerprint identity mismatch for $Variant/$field."
+        }
+    }
+    $recipeBindings = [ordered]@{
+        inputs = $inputs
+        toolsetDirectory = $toolchain.toolsetDirectory
+        toolsetVersion = $toolchain.toolsetVersion
+        windowsSdkRoot = $toolchain.windowsSdkRoot
+        windowsSdkVersion = $toolchain.windowsSdkVersion
+        tools = $tools
+        includeDirectories = @($toolchain.includeDirectories)
+        libraryDirectories = @($toolchain.libraryDirectories)
+        artifacts = @('tsvc.exe', 'tsvc.map', 'tsvc.pdb')
+        objects = $objects
+        module = [ordered]@{
+            linker = $Manifest.module.linker
+            arguments = @($Manifest.module.arguments)
+        }
+    }
+    foreach ($field in $recipeBindings.Keys) {
+        if ((Get-CanonicalJson $recipe[$field]) -cne
+            (Get-CanonicalJson $recipeBindings[$field])) {
+            throw "TSVC build manifest fingerprint binding mismatch for $Variant/$field."
+        }
+    }
+}
+
 function Get-TsvcVariantBuild {
     param([string]$Root, [string]$Variant)
     $manifestPath = Join-Path $Root "$Variant\build.json"
     $manifest = Read-JsonHashtable $manifestPath "TSVC build manifest for $Variant"
+    Assert-TsvcBuildManifest -Manifest $manifest -Root $Root -Variant $Variant
     $expectedArchitecture = if ($Variant.StartsWith('arm64ec-')) { 'arm64ec' } else { 'arm64' }
     $expectedRuntime = if ($Variant.Contains('-md-')) { 'MD' } else { 'MT' }
     $expectedFloating = if ($Variant.EndsWith('-fast')) { 'fast' } else { 'precise' }
@@ -349,15 +700,19 @@ function Get-TsvcVcRuntime {
 
 function Invoke-TsvcHardwareCollection {
     param([string]$Root, [string]$Destination)
-    if (-not [Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
+    $hostIsWindows = [Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
         [Runtime.InteropServices.OSPlatform]::Windows
-    ) -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne
-        [Runtime.InteropServices.Architecture]::Arm64) {
-        throw 'Collect/TSVC hardware goldens requires a native Windows ARM64 host.'
-    }
+    )
+    $architecture = [Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+    Assert-TsvcNativeArm64Host -HostIsWindows $hostIsWindows -Architecture $architecture
 
     $workspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
     $rootPath = [IO.Path]::GetFullPath($Root)
+    Assert-TsvcBuildIndex -Root $rootPath
+    $builds = [ordered]@{}
+    foreach ($variant in $script:TsvcVariants) {
+        $builds[$variant] = Get-TsvcVariantBuild -Root $rootPath -Variant $variant
+    }
     $systemUcrt = Join-Path $env:SystemRoot 'System32\ucrtbase.dll'
     $ucrt = Get-FileIdentity -Path $systemUcrt -Name 'ucrtbase.dll'
     $cpuNames = @(Get-CimInstance Win32_Processor | ForEach-Object { [string]$_.Name.Trim() } | Sort-Object -Unique)
@@ -370,7 +725,7 @@ function Invoke-TsvcHardwareCollection {
     try {
         [void][IO.Directory]::CreateDirectory($privateRoot)
         foreach ($variant in $script:TsvcVariants) {
-            $build = Get-TsvcVariantBuild -Root $rootPath -Variant $variant
+            $build = $builds[$variant]
             $runtime = @(Get-TsvcVcRuntime -Workspace $workspace -Variant $variant -Architecture $build.architecture)
             $runRoot = Join-Path $privateRoot $variant
             [void][IO.Directory]::CreateDirectory($runRoot)
