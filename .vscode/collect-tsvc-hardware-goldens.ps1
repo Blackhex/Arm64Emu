@@ -884,20 +884,56 @@ function New-TsvcVariantBuild {
     }
 }
 
+function Assert-TsvcBuildReceiptDestination {
+    param([string]$Root, [string]$Destination, [string[]]$ValidatedPaths)
+    $rootPath = [IO.Path]::TrimEndingDirectorySeparator(
+        [IO.Path]::GetFullPath($Root))
+    $destinationPath = [IO.Path]::GetFullPath($Destination)
+    $comparison = [StringComparison]::OrdinalIgnoreCase
+    if ($destinationPath.Equals($rootPath, $comparison) -or
+        $destinationPath.StartsWith(
+            $rootPath + [IO.Path]::DirectorySeparatorChar, $comparison)) {
+        throw 'TSVC build receipt destination must be outside the validated build root.'
+    }
+    foreach ($path in $ValidatedPaths) {
+        $validatedPath = [IO.Path]::GetFullPath($path)
+        if ($destinationPath.Equals($validatedPath, $comparison)) {
+            throw "TSVC build receipt destination collides with a validated file: $validatedPath"
+        }
+    }
+    return $destinationPath
+}
+
 function Export-TsvcBuildReceipt {
     param([string]$Root, [string]$Destination, [Collections.IDictionary]$TrustedAnchors)
-    $indexHash = Get-TsvcFileSha256 (Join-Path $Root 'samples.json')
-    Assert-TsvcBuildIndex -Root $Root -ExpectedSha256 $indexHash
+    $rootPath = [IO.Path]::GetFullPath($Root)
+    $destinationPath = [IO.Path]::GetFullPath($Destination)
+    $indexPath = Join-Path $rootPath 'samples.json'
+    $validatedPaths = @($indexPath)
+    $indexHash = Get-TsvcFileSha256 $indexPath
+    Assert-TsvcBuildIndex -Root $rootPath -ExpectedSha256 $indexHash
     $manifests = [ordered]@{}
     foreach ($variant in $script:TsvcVariants) {
-        $hash = Get-TsvcFileSha256 (Join-Path $Root "$variant\build.json")
-        $null = Get-TsvcVariantBuild -Root $Root -Variant $variant `
-            -TrustedAnchors $TrustedAnchors -ExpectedSha256 $hash
+        $manifestPath = Join-Path $rootPath "$variant\build.json"
+        $hash = Get-TsvcFileSha256 $manifestPath
+        $manifest = Read-JsonHashtable $manifestPath `
+            "TSVC build manifest for $variant" $hash
+        Assert-TsvcBuildManifest -Manifest $manifest -Root $rootPath `
+            -Variant $variant -TrustedAnchors $TrustedAnchors
+        $validatedPaths += $manifestPath
+        foreach ($record in @($manifest.inputs) +
+                @($manifest.toolchain.tools) +
+                @($manifest.toolchain.libraries) +
+                @($manifest.outputs.Values)) {
+            $validatedPaths += [string]$record.path
+        }
         $manifests[$variant] = $hash
     }
+    $destinationPath = Assert-TsvcBuildReceiptDestination -Root $rootPath `
+        -Destination $destinationPath -ValidatedPaths $validatedPaths
     $receipt = [ordered]@{ schema = 1; index_sha256 = $indexHash; manifests = $manifests }
-    $receipt | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $Destination -Encoding utf8
-    Write-Host "Verified TSVC build receipt SHA-256: $(Get-TsvcFileSha256 $Destination)"
+    $receipt | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $destinationPath -Encoding utf8
+    Write-Host "Verified TSVC build receipt SHA-256: $(Get-TsvcFileSha256 $destinationPath)"
 }
 
 function Import-TsvcBuildReceipt {
