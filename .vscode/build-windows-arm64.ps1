@@ -1235,7 +1235,8 @@ function Test-TsvcReusableBuild {
         if ([string]$binding['recipe'] -cne $Fingerprint) { return $false }
         $recipe = $Fingerprint | ConvertFrom-Json -AsHashtable -Depth 24
 
-        foreach ($field in @('id', 'architecture', 'runtimeLibrary', 'floatingPoint', 'sizeMode')) {
+        foreach ($field in @(
+            'id', 'architecture', 'runtimeLibrary', 'floatingPoint', 'sizeMode', 'cpuModel')) {
             if ([string]$Existing.$field -cne [string]$recipe[$field]) { return $false }
         }
         if ([string]$Existing.outputDirectory -cne $IdentityDirectory) { return $false }
@@ -1313,6 +1314,27 @@ function Test-TsvcReusableBuild {
     }
 }
 
+function Test-TsvcIndex {
+    param(
+        [Parameter(Mandatory = $true)][string]$Path,
+
+        [Parameter(Mandatory = $true)][System.Collections.IDictionary]$Expected
+    )
+
+    try {
+        if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+        $actual = Get-Content -LiteralPath $Path -Raw -Encoding utf8 |
+            ConvertFrom-Json -AsHashtable -Depth 16
+        if ($null -eq $actual -or -not ($actual -is [System.Collections.IDictionary])) {
+            return $false
+        }
+        return (($actual | ConvertTo-Json -Depth 16 -Compress) -ceq
+            ($Expected | ConvertTo-Json -Depth 16 -Compress))
+    } catch {
+        return $false
+    }
+}
+
 # Guard: Cpp mode rejects a single RuntimeLibrary override
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 if ($SampleSet -eq 'Cpp' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
@@ -1332,6 +1354,11 @@ if ($VerifyOnly -and $SampleSet -notin @('Arm64EC', 'Tsvc')) {
 }
 
 if ($SampleSet -eq 'Tsvc') {
+    $tsvcDescriptorHelper = Get-NormalizedPath -Path (
+        Join-Path $PSScriptRoot 'tsvc-build-descriptors.ps1')
+    Assert-File -Path $tsvcDescriptorHelper
+    . $tsvcDescriptorHelper
+
     $tsvcRoot = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'build/guests/tsvc')
     $tsvcSourceDirectory = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'TSVC')
     $tsvcConfig = Get-NormalizedPath -Path (
@@ -1393,6 +1420,14 @@ if ($SampleSet -eq 'Tsvc') {
         Assert-File -Path (Join-Path $directories[2] 'kernel32.lib')
         $tsvcLibraryDirectories[$architecture] = $directories
     }
+    $tsvcArm64ECSupplementalLibraryDirectory = Get-NormalizedPath -Path (
+        Join-Path $tsvcToolsetDirectory 'lib/arm64ec')
+    Assert-Directory -Path $tsvcArm64ECSupplementalLibraryDirectory
+    Assert-File -Path (
+        Join-Path $tsvcArm64ECSupplementalLibraryDirectory 'chkstk_arm64ec.obj')
+    $tsvcLibraryDirectories['arm64ec'] = @(
+        $tsvcArm64ECSupplementalLibraryDirectory
+    ) + @($tsvcLibraryDirectories['arm64'])
 
     $tsvcInputRecords = @()
     foreach ($name in $tsvcSourceNames) {
@@ -1411,41 +1446,22 @@ if ($SampleSet -eq 'Tsvc') {
         consumed = $true
     }
 
-    $tsvcVariants = @(
-        [pscustomobject]@{ Id = 'arm64-mt-precise'; Architecture = 'arm64'; RuntimeLibrary = 'MT'; FloatingPoint = 'precise' },
-        [pscustomobject]@{ Id = 'arm64-mt-fast'; Architecture = 'arm64'; RuntimeLibrary = 'MT'; FloatingPoint = 'fast' },
-        [pscustomobject]@{ Id = 'arm64-md-precise'; Architecture = 'arm64'; RuntimeLibrary = 'MD'; FloatingPoint = 'precise' },
-        [pscustomobject]@{ Id = 'arm64-md-fast'; Architecture = 'arm64'; RuntimeLibrary = 'MD'; FloatingPoint = 'fast' },
-        [pscustomobject]@{ Id = 'arm64ec-mt-precise'; Architecture = 'arm64ec'; RuntimeLibrary = 'MT'; FloatingPoint = 'precise' },
-        [pscustomobject]@{ Id = 'arm64ec-mt-fast'; Architecture = 'arm64ec'; RuntimeLibrary = 'MT'; FloatingPoint = 'fast' },
-        [pscustomobject]@{ Id = 'arm64ec-md-precise'; Architecture = 'arm64ec'; RuntimeLibrary = 'MD'; FloatingPoint = 'precise' },
-        [pscustomobject]@{ Id = 'arm64ec-md-fast'; Architecture = 'arm64ec'; RuntimeLibrary = 'MD'; FloatingPoint = 'fast' }
-    )
-    $tsvcBuilds = @()
-    foreach ($variant in $tsvcVariants) {
-        $tsvcBuilds += [pscustomobject]@{
-            Id = $variant.Id
-            Architecture = $variant.Architecture
-            RuntimeLibrary = $variant.RuntimeLibrary
-            FloatingPoint = $variant.FloatingPoint
-            SizeMode = 'reduced'
-        }
-    }
-    foreach ($variant in $tsvcVariants) {
-        $tsvcBuilds += [pscustomobject]@{
-            Id = "full/$($variant.Id)"
-            Architecture = $variant.Architecture
-            RuntimeLibrary = $variant.RuntimeLibrary
-            FloatingPoint = $variant.FloatingPoint
-            SizeMode = 'full'
-        }
-    }
-    $tsvcBuilds += [pscustomobject]@{
-        Id = 'host-x64'
-        Architecture = 'x64'
-        RuntimeLibrary = 'MT'
-        FloatingPoint = 'precise'
-        SizeMode = 'reduced'
+    $tsvcBuilds = @(Get-TsvcBuildDescriptors)
+    $tsvcExpectedIndex = [ordered]@{
+        schema = 1
+        sampleSet = 'tsvc'
+        cpuModel = 'ARM64_A72'
+        samples = @($tsvcBuilds | ForEach-Object {
+            [ordered]@{
+                id = $_.Id
+                architecture = $_.Architecture
+                runtimeLibrary = $_.RuntimeLibrary
+                floatingPoint = $_.FloatingPoint
+                sizeMode = $_.SizeMode
+                cpuModel = $_.CpuModel
+                manifest = "$($_.Id)/build.json"
+            }
+        })
     }
 
     $tsvcEnvironmentNames = @('CL', '_CL_', 'LINK', '_LINK_', 'INCLUDE', 'LIB', 'LIBPATH', 'PATH')
@@ -1464,7 +1480,7 @@ if ($SampleSet -eq 'Tsvc') {
             "$(Split-Path -Parent $tsvcToolPaths.x64Compiler);$($tsvcPreviousEnvironment['PATH'])"
 
         foreach ($build in $tsvcBuilds) {
-            $targetArchitecture = if ($build.Architecture -eq 'x64') { 'x64' } else { 'arm64' }
+            $targetArchitecture = $build.Architecture
             $compiler = if ($build.Architecture -eq 'x64') {
                 $tsvcToolPaths.x64Compiler
             } else {
@@ -1548,12 +1564,20 @@ if ($SampleSet -eq 'Tsvc') {
             })
             $fingerprint = [ordered]@{
                 schema = 1
-                builder = Get-FileSha256 -Path $PSCommandPath
+                builder = [ordered]@{
+                    path = Get-NormalizedPath -Path $PSCommandPath
+                    sha256 = Get-FileSha256 -Path $PSCommandPath
+                }
+                descriptorHelper = [ordered]@{
+                    path = $tsvcDescriptorHelper
+                    sha256 = Get-FileSha256 -Path $tsvcDescriptorHelper
+                }
                 id = $build.Id
                 architecture = $build.Architecture
                 runtimeLibrary = $build.RuntimeLibrary
                 floatingPoint = $build.FloatingPoint
                 sizeMode = $build.SizeMode
+                cpuModel = $build.CpuModel
                 inputs = $fingerprintInputs
                 toolsetDirectory = $tsvcToolsetDirectory
                 toolsetVersion = $tsvcToolset.Version.ToString()
@@ -1657,6 +1681,7 @@ if ($SampleSet -eq 'Tsvc') {
                     runtimeLibrary = $build.RuntimeLibrary
                     floatingPoint = $build.FloatingPoint
                     sizeMode = $build.SizeMode
+                    cpuModel = $build.CpuModel
                     outputDirectory = $identityDirectory
                     inputs = $fingerprintInputs
                     toolchain = [ordered]@{
@@ -1718,6 +1743,10 @@ if ($SampleSet -eq 'Tsvc') {
     }
 
     if ($VerifyOnly) {
+        $tsvcIndexPath = Join-Path $tsvcRoot 'samples.json'
+        if (-not (Test-TsvcIndex -Path $tsvcIndexPath -Expected $tsvcExpectedIndex)) {
+            $tsvcVerifyFailures += 'samples.json'
+        }
         if ($tsvcVerifyFailures.Count -gt 0) {
             throw "TSVC verification refused reuse for: $($tsvcVerifyFailures -join ', ')"
         }
@@ -1725,23 +1754,9 @@ if ($SampleSet -eq 'Tsvc') {
         exit 0
     }
 
-    $tsvcIndex = [ordered]@{
-        schema = 1
-        sampleSet = 'tsvc'
-        samples = @($tsvcSamples | ForEach-Object {
-            [ordered]@{
-                id = $_.Id
-                architecture = $_.Architecture
-                runtimeLibrary = $_.RuntimeLibrary
-                floatingPoint = $_.FloatingPoint
-                sizeMode = $_.SizeMode
-                manifest = "$($_.Id)/build.json"
-            }
-        })
-    }
     New-Item -ItemType Directory -Path $tsvcRoot -Force | Out-Null
     Write-Arm64ECJsonIfChanged -Path (Join-Path $tsvcRoot 'samples.json') `
-        -Value $tsvcIndex -Depth 8
+        -Value $tsvcExpectedIndex -Depth 8
     exit 0
 }
 
