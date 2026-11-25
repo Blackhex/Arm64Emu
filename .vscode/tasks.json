@@ -199,6 +199,18 @@
       "problemMatcher": []
     },
     {
+      "label": "Collect/TSVC hardware goldens",
+      "detail": "On native Windows ARM64, validate and run all eight existing TSVC executables three times and write the reviewable hardware manifest.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/collect-tsvc-hardware-goldens.ps1"
+      ],
+      "problemMatcher": []
+    },
+    {
       "label": "Setup/Qiling rootfs",
       "detail": "Initialize Qiling's recorded rootfs submodule for Windows PE fixtures.",
       "type": "process",
