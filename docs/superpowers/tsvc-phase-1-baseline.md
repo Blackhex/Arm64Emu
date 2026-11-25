@@ -187,33 +187,54 @@ for follow-up. No emulator source changed.
 
 Task 4 profiled one native precise variant (`arm64-mt-precise`) and one
 ARM64EC precise variant (`arm64ec-mt-precise`) on Release and Debug. Each
-backend/variant used five separate 30-guest-second controls: full ordinary
+backend/variant used five separate 30-guest-second controls: full TSVC
 instrumentation, no instruction-count hook, no Python CRT audit, no coverage,
 and minimal TSVC instrumentation. These twenty diagnostic runs are **not**
 acceptance evidence and did not admit a variant or change a golden, timeout,
 tolerance, coverage exclusion, or measurement manifest.
 
-The retained report is
-`.superpowers/sdd/2026-11-25-windows-arm64-tsvc-throughput/task-4-report.md`.
-Its profile index binds each JSON receipt, raw `.prof`, and log by SHA-256;
-the index SHA-256 is
-`25adf1fd326eed3514d9c920f769c663c9515d0ff57caa2946cd2d18ebb05c79`.
+The committed
+[profile evidence summary](evidence/tsvc-task-4-profile-summary.json) contains
+all twenty original measurements, twelve correction measurements, source
+identities, raw receipt/log SHA-256 values, required cProfile categories, and
+representative minimal-profile records. Raw `.prof` binaries remain local and
+uncommitted. The summary SHA-256 is
+`8cad46f1467f3022e51a235de15d506ba75433ba201d77f6d087d1b65af23ea8`
+for the committed LF-normalized blob.
+
+Review found that the first profiler implementation replaced the ordinary
+runner's pre-existing `sys.setprofile` audit with `sys.settrace`. The ordinary
+path now again uses `sys.setprofile` and restores the previous callback
+exactly. Only an explicit profiling run opts into `sys.settrace`, allowing
+`cProfile` and the audit to coexist. Full, no-audit, and minimal controls were
+rerun for both variants and backends after that correction. The original
+full/no-audit audit-cost comparison is superseded; its no-coverage and minimal
+structural evidence remains applicable.
+
+The profiling-only audit wrapper directly accumulated callback calls and
+`perf_counter_ns` elapsed time:
+
+| Backend | Variant | Full instr/s | No-audit instr/s | Audit calls | Direct audit seconds |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Release | native | 6,456.4 | 11,621.3 | 31,085,173 | 5.894 |
+| Debug | native | 6,417.7 | 11,375.8 | 30,979,252 | 5.924 |
+| Release | ARM64EC | 1,566.4 | 2,249.1 | 45,306,954 | 8.526 |
+| Debug | ARM64EC | 1,495.7 | 2,098.8 | 44,612,284 | 8.506 |
+
+Direct timing includes the timer instrumentation itself. Full and no-audit
+runs also make different guest progress, so their delta is not a substitute
+for cumulative callback work. Because Python trace callback bodies are not
+attributed by `cProfile`, every report explicitly marks the
+`python_crt_audit` cProfile category unavailable with zero calls and time.
 
 ### Native G1: confirmed
 
-Full instrumentation retired 230,874 Release and 228,572 Debug instructions
-(7,695.2 and 7,615.9 instructions/second) without completing a loop. Coverage
-was the largest diagnostic overlay: disabling it raised throughput to
-79,381.0 and 78,032.4 instructions/second and completed the prefix through
-`S1112`. Minimal controls completed nine loops through `S115`.
-
-After TSVC instrumentation was removed, cProfile still assigned almost the
-entire guest window to the global code-hook bridge: native minimal
-`__hook_code_cb` was cumulative for 27.368 Release and 27.004 Debug seconds,
-and Qiling `_hook_trace_cb` for 25.487 and 25.146 seconds. More decisively,
-the `no-coverage` controls observed exactly one `hook_winapi` call for every
-counted guest instruction: 2,381,831 Release and 2,342,330 Debug. Minimal
-controls observed 4,385,511 and 4,271,659 `hook_winapi` calls.
+The corrected minimal profiles completed nine loops through `S115`. They
+observed 4,393,653 Release and 4,264,677 Debug `hook_winapi` calls;
+`__hook_code_cb` was cumulative for 27.412 and 27.010 seconds and Qiling
+`_hook_trace_cb` for 25.502 and 25.169 seconds. The original no-coverage
+controls also observed exactly one `hook_winapi` call for every counted guest
+instruction: 2,381,831 Release and 2,342,330 Debug.
 
 This confirms G1's concrete native-dispatch claim: the global WinAPI hook
 enters Python for every guest instruction. **The Task 5 gate is open.**
@@ -222,15 +243,16 @@ dispatch behavior.
 
 ### ARM64EC G3: confirmed
 
-Full instrumentation retired 54,047 Release and 51,370 Debug instructions
-(1,801.5 and 1,712.3 instructions/second) without completing a loop. Removing
-coverage raised those rates to 13,886.0 and 11,787.5 instructions/second.
-That diagnostic overlay does not explain the minimal coordinator behavior:
-`HybridCoordinator._run_once` still spans the full 30-second guest interval.
-The minimal profiles invoked the Unicorn binding `emu_start` 584,184 times in
-Release and 476,183 times in Debug. Release completed only `S000`; Debug
-completed no loop.
+The corrected minimal profiles again kept
+`HybridCoordinator._run_once` active for the full 30-second guest interval.
+They invoked the Unicorn binding `emu_start` 593,034 times in Release and
+470,957 times in Debug. Release completed only `S000`; Debug completed no
+loop.
 
 This independently confirms G3's one-instruction-per-Python-iteration
 coordinator cost. The next ARM64EC step is **Task 6 design only**. No
 `HybridCoordinator` edit is authorized by this evidence and none was made.
+
+The profiler contract remains registered in `local-smoke.json`. That
+registration is required for the new fast synthetic test; the no-admission
+boundary applies to guest variants, not tests.

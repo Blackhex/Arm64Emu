@@ -1,0 +1,1886 @@
+{
+  "schema": 1,
+  "task": "Windows ARM64 TSVC throughput Task 4",
+  "result_boundary": {
+    "diagnostic_only": true,
+    "acceptance_or_admission_evidence": false,
+    "guest_seconds_per_run": 30,
+    "profile_binaries_committed": false,
+    "note": "Raw .prof files remain local and uncommitted; receipt/log hashes and representative minimal-profile records preserve attribution."
+  },
+  "source": {
+    "parent_revision_before_correction": "9521bf5056b413da5be9c1108d04e4b805531885",
+    "qiling_initial_profile_revision": "0c39da643e5a98a56efe49c6c44b003dc531f24c",
+    "qiling_corrected_profile_revision": "abf735bc719d1bdc69294f355f5660d485d4ddfa",
+    "sha256": {
+      "Qiling/tests/support/tsvc.py": "5c42c9150bd139c45a921fdd85824f05d3099643b533732a6869d212f22826a8",
+      "Qiling/tests/tools/profile_tsvc.py": "99f4cb2bb9fd7059ba996eeb387f6d0cd3a2f7b2b4f471ec5ffdf6ac427254c0",
+      "Qiling/tests/test_windows_tsvc.py": "e4aa17129cf22ec7010891395a487626d376232df3121c1b4bfed57d6fe4131b"
+    }
+  },
+  "commands": {
+    "profile": "Set PYTHONPATH to Qiling;Unicorn\\bindings\\python and LIBUNICORN_PATH to build\\<Backend>; from Qiling run ..\\.venv\\Scripts\\python.exe -m tests.tools.profile_tsvc --variant <Variant> --backend <Backend> --control <Control> --seconds 30 --output <Receipt>.json --profile <Profile>.prof",
+    "initial_controls": [
+      "full",
+      "no-instruction",
+      "no-audit",
+      "no-coverage",
+      "minimal"
+    ],
+    "corrected_controls": [
+      "full",
+      "no-audit",
+      "minimal"
+    ],
+    "execution": "Every command was bounded and run serially."
+  },
+  "audit_semantics": {
+    "ordinary_runner": "sys.setprofile with previous callback restored",
+    "explicit_profiler": "sys.settrace opt-in keeps cProfile active; callback wrapped with perf_counter_ns",
+    "cprofile_category": "python_crt_audit is unavailable with zero cProfile calls/time because trace callback bodies are not attributed",
+    "direct_measurement_caveat": "Direct callback time includes timer instrumentation; full/no-audit progress differs and is not a substitution estimate."
+  },
+  "verification": {
+    "release_controller": "build/test-runs/qiling/Release-4f1c89687e4841178946e01cf03d60a3",
+    "debug_controller": "build/test-runs/qiling/Debug-a6f6100019ae4957a8c1514ee880af6b",
+    "smoke_manifest_inventory": "build/test-runs/qiling/Release-90290f3ad0fb4fcbaa7521a58269a331"
+  },
+  "conclusions": {
+    "native_G1": "confirmed; Task 5 gate is open",
+    "arm64ec_G3": "confirmed; Task 6 is design-only",
+    "coordinator_changed": false,
+    "local_smoke_registration": "Required fast test registration is retained; no-admission applies to guest variants, not tests."
+  },
+  "records": [
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64-mt-precise",
+      "control": "full",
+      "wall_seconds": 30.012442,
+      "guest_instructions": 228572,
+      "instructions_per_second": 7615.90807,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 49788,
+        "coverage_kernel": 49465,
+        "exit": 0,
+        "instruction": 228572,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 42.210919
+        },
+        "hook_winapi": {
+          "calls": 228572,
+          "cumulative_seconds": 0.322729
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 327825,
+          "cumulative_seconds": 25.821659
+        },
+        "capstone_decode": {
+          "calls": 723366,
+          "cumulative_seconds": 18.492467
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Debug-arm64-mt-precise-full.json",
+      "receipt_sha256": "8460691c2c13d622a1ed894a5e9d2d2ce3739201eba20c432cc2122fbf57a939",
+      "log_sha256": "8460691c2c13d622a1ed894a5e9d2d2ce3739201eba20c432cc2122fbf57a939"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64-mt-precise",
+      "control": "minimal",
+      "wall_seconds": 30.016155,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [
+        "S000",
+        "S111",
+        "S1111",
+        "S112",
+        "S1112",
+        "S113",
+        "S1113",
+        "S114",
+        "S115"
+      ],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 35.973933
+        },
+        "hook_winapi": {
+          "calls": 4271659,
+          "cumulative_seconds": 2.723989
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "capstone_decode": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [
+        {
+          "function": "emu_start",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:735",
+          "calls": 1,
+          "cumulative_seconds": 30.014576
+        },
+        {
+          "function": "__hook_code_cb",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:1048",
+          "calls": 4271659,
+          "cumulative_seconds": 27.003791
+        },
+        {
+          "function": "_hook_trace_cb",
+          "location": "Qiling/qiling/core_hooks.py:216",
+          "calls": 4271659,
+          "cumulative_seconds": 25.146439
+        }
+      ],
+      "receipt": "task-4-Debug-arm64-mt-precise-minimal.json",
+      "receipt_sha256": "250e53fb8f05be94ccbf79ec5a905fadb95f062d2698026bd6697832955a0d68",
+      "log_sha256": "250e53fb8f05be94ccbf79ec5a905fadb95f062d2698026bd6697832955a0d68"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64-mt-precise",
+      "control": "no-audit",
+      "wall_seconds": 30.006082,
+      "guest_instructions": 338979,
+      "instructions_per_second": 11297.009644,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 54521,
+        "coverage_kernel": 54193,
+        "exit": 0,
+        "instruction": 338979,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 39.052016
+        },
+        "hook_winapi": {
+          "calls": 338979,
+          "cumulative_seconds": 0.305143
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 447693,
+          "cumulative_seconds": 26.172039
+        },
+        "capstone_decode": {
+          "calls": 963205,
+          "cumulative_seconds": 17.47995
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Debug-arm64-mt-precise-no-audit.json",
+      "receipt_sha256": "c3da785249b70fc78f14f0741a909a589ebaac18dbf0175526131da09775c4cc",
+      "log_sha256": "c3da785249b70fc78f14f0741a909a589ebaac18dbf0175526131da09775c4cc"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64-mt-precise",
+      "control": "no-coverage",
+      "wall_seconds": 30.017418,
+      "guest_instructions": 2342330,
+      "instructions_per_second": 78032.361078,
+      "loop_prefix": [
+        "S000",
+        "S111",
+        "S1111",
+        "S112",
+        "S1112"
+      ],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 2342330,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 38.327093
+        },
+        "hook_winapi": {
+          "calls": 2342330,
+          "cumulative_seconds": 2.360657
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 2342330,
+          "cumulative_seconds": 0.447179
+        },
+        "capstone_decode": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Debug-arm64-mt-precise-no-coverage.json",
+      "receipt_sha256": "69ebde5fde392d23b851279c49a9ea4abda5de70187dc1eba6a867712b6c351d",
+      "log_sha256": "69ebde5fde392d23b851279c49a9ea4abda5de70187dc1eba6a867712b6c351d"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64-mt-precise",
+      "control": "no-instruction",
+      "wall_seconds": 30.009727,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 50591,
+        "coverage_kernel": 50268,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 42.331157
+        },
+        "hook_winapi": {
+          "calls": 232681,
+          "cumulative_seconds": 0.330896
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 100859,
+          "cumulative_seconds": 26.01721
+        },
+        "capstone_decode": {
+          "calls": 734800,
+          "cumulative_seconds": 18.754697
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Debug-arm64-mt-precise-no-instruction.json",
+      "receipt_sha256": "2184a892cf87c2403028fbca7851b9c417adfa45cea8d867856d58b64b81410d",
+      "log_sha256": "2184a892cf87c2403028fbca7851b9c417adfa45cea8d867856d58b64b81410d"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64ec-mt-precise",
+      "control": "full",
+      "wall_seconds": 30.000649,
+      "guest_instructions": 51370,
+      "instructions_per_second": 1712.296285,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 59035,
+        "coverage_kernel": 58062,
+        "exit": 0,
+        "instruction": 51370,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 57.88218
+        },
+        "hook_winapi": {
+          "calls": 51370,
+          "cumulative_seconds": 0.198806
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000427
+        },
+        "hook_callbacks": {
+          "calls": 168467,
+          "cumulative_seconds": 22.363884
+        },
+        "capstone_decode": {
+          "calls": 538782,
+          "cumulative_seconds": 20.372267
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Debug-arm64ec-mt-precise-full.json",
+      "receipt_sha256": "5061655aaeaabe9d6d222596eaf757a24da91a0573e65e16bda2f45a0da72260",
+      "log_sha256": "5061655aaeaabe9d6d222596eaf757a24da91a0573e65e16bda2f45a0da72260"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64ec-mt-precise",
+      "control": "minimal",
+      "wall_seconds": 30.000105,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 46.882993
+        },
+        "hook_winapi": {
+          "calls": 476183,
+          "cumulative_seconds": 0.638463
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 29.999999
+        },
+        "hook_callbacks": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "capstone_decode": {
+          "calls": 9644,
+          "cumulative_seconds": 0.048733
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [
+        {
+          "function": "_run_once",
+          "location": "Qiling/qiling/os/windows/arm64ec.py:1200",
+          "calls": 1,
+          "cumulative_seconds": 29.999999
+        },
+        {
+          "function": "emu_start",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:735",
+          "calls": 476183,
+          "cumulative_seconds": 17.120446
+        },
+        {
+          "function": "__hook_code_cb",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:1048",
+          "calls": 952366,
+          "cumulative_seconds": 8.577783
+        }
+      ],
+      "receipt": "task-4-Debug-arm64ec-mt-precise-minimal.json",
+      "receipt_sha256": "5060a22f79f977a1a9b03c463e13448d94802acde9f4b61f5ab85c378cb4718b",
+      "log_sha256": "5060a22f79f977a1a9b03c463e13448d94802acde9f4b61f5ab85c378cb4718b"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64ec-mt-precise",
+      "control": "no-audit",
+      "wall_seconds": 30.000353,
+      "guest_instructions": 63257,
+      "instructions_per_second": 2108.541877,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 72003,
+        "coverage_kernel": 71030,
+        "exit": 0,
+        "instruction": 63257,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 50.529641
+        },
+        "hook_winapi": {
+          "calls": 63257,
+          "cumulative_seconds": 0.161516
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000227
+        },
+        "hook_callbacks": {
+          "calls": 206290,
+          "cumulative_seconds": 22.491645
+        },
+        "capstone_decode": {
+          "calls": 638210,
+          "cumulative_seconds": 20.314138
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Debug-arm64ec-mt-precise-no-audit.json",
+      "receipt_sha256": "7b116e79600b36ea2ddcb7efc0114d0e53b508ca616c6028e869a534d1b94ba1",
+      "log_sha256": "7b116e79600b36ea2ddcb7efc0114d0e53b508ca616c6028e869a534d1b94ba1"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64ec-mt-precise",
+      "control": "no-coverage",
+      "wall_seconds": 30.000202,
+      "guest_instructions": 353628,
+      "instructions_per_second": 11787.520788,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 353628,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 53.327922
+        },
+        "hook_winapi": {
+          "calls": 353628,
+          "cumulative_seconds": 0.692324
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000003
+        },
+        "hook_callbacks": {
+          "calls": 353628,
+          "cumulative_seconds": 0.094974
+        },
+        "capstone_decode": {
+          "calls": 9644,
+          "cumulative_seconds": 0.056673
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Debug-arm64ec-mt-precise-no-coverage.json",
+      "receipt_sha256": "77d33f0eabdb4515aa564d67afcc4dba10edeb6fb047b79ea398ccca57363ddc",
+      "log_sha256": "77d33f0eabdb4515aa564d67afcc4dba10edeb6fb047b79ea398ccca57363ddc"
+    },
+    {
+      "phase": "initial",
+      "backend": "Debug",
+      "variant": "arm64ec-mt-precise",
+      "control": "no-instruction",
+      "wall_seconds": 30.000661,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 59032,
+        "coverage_kernel": 58059,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 57.730848
+        },
+        "hook_winapi": {
+          "calls": 51367,
+          "cumulative_seconds": 0.197037
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000435
+        },
+        "hook_callbacks": {
+          "calls": 117091,
+          "cumulative_seconds": 22.415731
+        },
+        "capstone_decode": {
+          "calls": 538764,
+          "cumulative_seconds": 20.431024
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Debug-arm64ec-mt-precise-no-instruction.json",
+      "receipt_sha256": "ad10ca323ae56575f2a356a52fcaf939b27e4885e2f10b8bb8b3169cff6f2c1f",
+      "log_sha256": "ad10ca323ae56575f2a356a52fcaf939b27e4885e2f10b8bb8b3169cff6f2c1f"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64-mt-precise",
+      "control": "full",
+      "wall_seconds": 30.002289,
+      "guest_instructions": 230874,
+      "instructions_per_second": 7695.212727,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 50238,
+        "coverage_kernel": 49915,
+        "exit": 0,
+        "instruction": 230874,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 42.275592
+        },
+        "hook_winapi": {
+          "calls": 230874,
+          "cumulative_seconds": 0.328441
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 331027,
+          "cumulative_seconds": 25.885706
+        },
+        "capstone_decode": {
+          "calls": 729774,
+          "cumulative_seconds": 18.494086
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Release-arm64-mt-precise-full.json",
+      "receipt_sha256": "11e30e2f125bc74662b6aec3f11f6cd5b36e89c32ba4d359f603b130be977e57",
+      "log_sha256": "11e30e2f125bc74662b6aec3f11f6cd5b36e89c32ba4d359f603b130be977e57"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64-mt-precise",
+      "control": "minimal",
+      "wall_seconds": 30.015307,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [
+        "S000",
+        "S111",
+        "S1111",
+        "S112",
+        "S1112",
+        "S113",
+        "S1113",
+        "S114",
+        "S115"
+      ],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 35.993436
+        },
+        "hook_winapi": {
+          "calls": 4385511,
+          "cumulative_seconds": 2.800788
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "capstone_decode": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [
+        {
+          "function": "emu_start",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:735",
+          "calls": 1,
+          "cumulative_seconds": 30.013274
+        },
+        {
+          "function": "__hook_code_cb",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:1048",
+          "calls": 4385511,
+          "cumulative_seconds": 27.36825
+        },
+        {
+          "function": "_hook_trace_cb",
+          "location": "Qiling/qiling/core_hooks.py:216",
+          "calls": 4385511,
+          "cumulative_seconds": 25.487441
+        }
+      ],
+      "receipt": "task-4-Release-arm64-mt-precise-minimal.json",
+      "receipt_sha256": "1f3834969a4e5635e5c1ac9a983cc71f76c72b766d3b80c7ef8311b2c450b556",
+      "log_sha256": "1f3834969a4e5635e5c1ac9a983cc71f76c72b766d3b80c7ef8311b2c450b556"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64-mt-precise",
+      "control": "no-audit",
+      "wall_seconds": 30.012131,
+      "guest_instructions": 347488,
+      "instructions_per_second": 11578.251397,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 54719,
+        "coverage_kernel": 54391,
+        "exit": 0,
+        "instruction": 347488,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 39.079899
+        },
+        "hook_winapi": {
+          "calls": 347488,
+          "cumulative_seconds": 0.322666
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 456598,
+          "cumulative_seconds": 26.258513
+        },
+        "capstone_decode": {
+          "calls": 981025,
+          "cumulative_seconds": 17.379403
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Release-arm64-mt-precise-no-audit.json",
+      "receipt_sha256": "cb66e3d9b342f05bf98a8bae736f5eabff9120d2a9ee2dd6c289469a0a77f78d",
+      "log_sha256": "cb66e3d9b342f05bf98a8bae736f5eabff9120d2a9ee2dd6c289469a0a77f78d"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64-mt-precise",
+      "control": "no-coverage",
+      "wall_seconds": 30.005065,
+      "guest_instructions": 2381831,
+      "instructions_per_second": 79380.963456,
+      "loop_prefix": [
+        "S000",
+        "S111",
+        "S1111",
+        "S112",
+        "S1112"
+      ],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 2381831,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 38.307599
+        },
+        "hook_winapi": {
+          "calls": 2381831,
+          "cumulative_seconds": 2.398541
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 2381831,
+          "cumulative_seconds": 0.474682
+        },
+        "capstone_decode": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Release-arm64-mt-precise-no-coverage.json",
+      "receipt_sha256": "1f66194a4f48283d8e182d38125f4458aa6c1ce21bb7c1f066666c069973c59d",
+      "log_sha256": "1f66194a4f48283d8e182d38125f4458aa6c1ce21bb7c1f066666c069973c59d"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64-mt-precise",
+      "control": "no-instruction",
+      "wall_seconds": 30.006661,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 51022,
+        "coverage_kernel": 50699,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 42.199608
+        },
+        "hook_winapi": {
+          "calls": 235607,
+          "cumulative_seconds": 0.33216
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 101721,
+          "cumulative_seconds": 26.102657
+        },
+        "capstone_decode": {
+          "calls": 742436,
+          "cumulative_seconds": 18.688587
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Release-arm64-mt-precise-no-instruction.json",
+      "receipt_sha256": "f36e63d910bafef2c351117a82085e8babd0eb421369ebb93f8dfdb4155d5943",
+      "log_sha256": "f36e63d910bafef2c351117a82085e8babd0eb421369ebb93f8dfdb4155d5943"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64ec-mt-precise",
+      "control": "full",
+      "wall_seconds": 30.000436,
+      "guest_instructions": 54047,
+      "instructions_per_second": 1801.540472,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 61956,
+        "coverage_kernel": 60983,
+        "exit": 0,
+        "instruction": 54047,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 57.799267
+        },
+        "hook_winapi": {
+          "calls": 54047,
+          "cumulative_seconds": 0.201926
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000205
+        },
+        "hook_callbacks": {
+          "calls": 176986,
+          "cumulative_seconds": 23.099688
+        },
+        "capstone_decode": {
+          "calls": 561188,
+          "cumulative_seconds": 20.820938
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Release-arm64ec-mt-precise-full.json",
+      "receipt_sha256": "747292c45d351ba54344437e6dcb67bb9c0bcff59811a982b178ace6bb98631d",
+      "log_sha256": "747292c45d351ba54344437e6dcb67bb9c0bcff59811a982b178ace6bb98631d"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64ec-mt-precise",
+      "control": "minimal",
+      "wall_seconds": 30.00021,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [
+        "S000"
+      ],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 46.934192
+        },
+        "hook_winapi": {
+          "calls": 584184,
+          "cumulative_seconds": 0.774121
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000086
+        },
+        "hook_callbacks": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "capstone_decode": {
+          "calls": 12794,
+          "cumulative_seconds": 0.062207
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [
+        {
+          "function": "_run_once",
+          "location": "Qiling/qiling/os/windows/arm64ec.py:1200",
+          "calls": 1,
+          "cumulative_seconds": 30.000086
+        },
+        {
+          "function": "emu_start",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:735",
+          "calls": 584184,
+          "cumulative_seconds": 15.028021
+        },
+        {
+          "function": "__hook_code_cb",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:1048",
+          "calls": 1168368,
+          "cumulative_seconds": 10.210641
+        }
+      ],
+      "receipt": "task-4-Release-arm64ec-mt-precise-minimal.json",
+      "receipt_sha256": "7780441e0f51555a3587c1e5bed286e1259b2d3c346a53b0cfbd8ebc15bc2f5b",
+      "log_sha256": "7780441e0f51555a3587c1e5bed286e1259b2d3c346a53b0cfbd8ebc15bc2f5b"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64ec-mt-precise",
+      "control": "no-audit",
+      "wall_seconds": 30.000392,
+      "guest_instructions": 67423,
+      "instructions_per_second": 2247.403982,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 77321,
+        "coverage_kernel": 76348,
+        "exit": 0,
+        "instruction": 67423,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 50.484305
+        },
+        "hook_winapi": {
+          "calls": 67423,
+          "cumulative_seconds": 0.168117
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000256
+        },
+        "hook_callbacks": {
+          "calls": 221092,
+          "cumulative_seconds": 23.342378
+        },
+        "capstone_decode": {
+          "calls": 676138,
+          "cumulative_seconds": 20.918318
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Release-arm64ec-mt-precise-no-audit.json",
+      "receipt_sha256": "da0e62ea6b1fe1357dda5052a057405108dce482de6d1b3048904d6ceffd8194",
+      "log_sha256": "da0e62ea6b1fe1357dda5052a057405108dce482de6d1b3048904d6ceffd8194"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64ec-mt-precise",
+      "control": "no-coverage",
+      "wall_seconds": 30.000345,
+      "guest_instructions": 416585,
+      "instructions_per_second": 13886.006792,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 416585,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 53.31594
+        },
+        "hook_winapi": {
+          "calls": 416585,
+          "cumulative_seconds": 0.796635
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000091
+        },
+        "hook_callbacks": {
+          "calls": 416585,
+          "cumulative_seconds": 0.107915
+        },
+        "capstone_decode": {
+          "calls": 9644,
+          "cumulative_seconds": 0.056219
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Release-arm64ec-mt-precise-no-coverage.json",
+      "receipt_sha256": "a600a529b4a4070bac7be4707cf2c5fb73c67ccc1f54a33d016426757a228214",
+      "log_sha256": "a600a529b4a4070bac7be4707cf2c5fb73c67ccc1f54a33d016426757a228214"
+    },
+    {
+      "phase": "initial",
+      "backend": "Release",
+      "variant": "arm64ec-mt-precise",
+      "control": "no-instruction",
+      "wall_seconds": 30.000306,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 62713,
+        "coverage_kernel": 61740,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0
+      },
+      "direct_python_crt_audit": null,
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 57.711102
+        },
+        "hook_winapi": {
+          "calls": 54741,
+          "cumulative_seconds": 0.20177
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000066
+        },
+        "hook_callbacks": {
+          "calls": 124453,
+          "cumulative_seconds": 23.132597
+        },
+        "capstone_decode": {
+          "calls": 566990,
+          "cumulative_seconds": 20.832269
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "task-4-Release-arm64ec-mt-precise-no-instruction.json",
+      "receipt_sha256": "0d96797864614835d7b15490e1ace2b565c69b5395f016ac154cf209191dde63",
+      "log_sha256": "0d96797864614835d7b15490e1ace2b565c69b5395f016ac154cf209191dde63"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Debug",
+      "variant": "arm64-mt-precise",
+      "control": "full",
+      "wall_seconds": 30.007603,
+      "guest_instructions": 192581,
+      "instructions_per_second": 6417.740155,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 42763,
+        "coverage_kernel": 42440,
+        "exit": 0,
+        "instruction": 192581,
+        "python_crt": 0,
+        "python_crt_audit_calls": 30979252,
+        "python_crt_audit_nanoseconds": 5924115500
+      },
+      "direct_python_crt_audit": {
+        "calls": 30979252,
+        "total_seconds": 5.9241155
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 45.138882
+        },
+        "hook_winapi": {
+          "calls": 192581,
+          "cumulative_seconds": 0.385394
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 277784,
+          "cumulative_seconds": 25.10673
+        },
+        "capstone_decode": {
+          "calls": 623288,
+          "cumulative_seconds": 18.005829
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "fix-round-1/Debug-arm64-mt-precise-full.json",
+      "receipt_sha256": "11ba81d2bd74bff9d9711cc5f4584800d1ae9de78c6697b42e87fba92e3dd829",
+      "log_sha256": "11ba81d2bd74bff9d9711cc5f4584800d1ae9de78c6697b42e87fba92e3dd829"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Debug",
+      "variant": "arm64-mt-precise",
+      "control": "minimal",
+      "wall_seconds": 30.009477,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [
+        "S000",
+        "S111",
+        "S1111",
+        "S112",
+        "S1112",
+        "S113",
+        "S1113",
+        "S114",
+        "S115"
+      ],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0,
+        "python_crt_audit_calls": 0,
+        "python_crt_audit_nanoseconds": 0
+      },
+      "direct_python_crt_audit": {
+        "calls": 0,
+        "total_seconds": 0.0
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 35.98207
+        },
+        "hook_winapi": {
+          "calls": 4264677,
+          "cumulative_seconds": 2.725965
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "capstone_decode": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [
+        {
+          "function": "emu_start",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:735",
+          "calls": 1,
+          "cumulative_seconds": 30.007967
+        },
+        {
+          "function": "__hook_code_cb",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:1048",
+          "calls": 4264677,
+          "cumulative_seconds": 27.010468
+        },
+        {
+          "function": "_hook_trace_cb",
+          "location": "Qiling/qiling/core_hooks.py:216",
+          "calls": 4264677,
+          "cumulative_seconds": 25.169486
+        }
+      ],
+      "receipt": "fix-round-1/Debug-arm64-mt-precise-minimal.json",
+      "receipt_sha256": "470749271b9758245238597d7f1f8ab7986b8bb1517ea8845f4beef0402f3d4c",
+      "log_sha256": "470749271b9758245238597d7f1f8ab7986b8bb1517ea8845f4beef0402f3d4c"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Debug",
+      "variant": "arm64-mt-precise",
+      "control": "no-audit",
+      "wall_seconds": 30.013285,
+      "guest_instructions": 341425,
+      "instructions_per_second": 11375.795638,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 54578,
+        "coverage_kernel": 54250,
+        "exit": 0,
+        "instruction": 341425,
+        "python_crt": 0,
+        "python_crt_audit_calls": 0,
+        "python_crt_audit_nanoseconds": 0
+      },
+      "direct_python_crt_audit": {
+        "calls": 0,
+        "total_seconds": 0.0
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 39.101726
+        },
+        "hook_winapi": {
+          "calls": 341425,
+          "cumulative_seconds": 0.305107
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 450253,
+          "cumulative_seconds": 26.197136
+        },
+        "capstone_decode": {
+          "calls": 968335,
+          "cumulative_seconds": 17.506555
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "fix-round-1/Debug-arm64-mt-precise-no-audit.json",
+      "receipt_sha256": "95a0a998f9542bf5ad2d9132ebe852be6c22cfe4bf105be13cd118bfef733552",
+      "log_sha256": "95a0a998f9542bf5ad2d9132ebe852be6c22cfe4bf105be13cd118bfef733552"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Debug",
+      "variant": "arm64ec-mt-precise",
+      "control": "full",
+      "wall_seconds": 30.00069,
+      "guest_instructions": 44872,
+      "instructions_per_second": 1495.698947,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 51947,
+        "coverage_kernel": 50974,
+        "exit": 0,
+        "instruction": 44872,
+        "python_crt": 0,
+        "python_crt_audit_calls": 44612284,
+        "python_crt_audit_nanoseconds": 8506036100
+      },
+      "direct_python_crt_audit": {
+        "calls": 44612284,
+        "total_seconds": 8.5060361
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 64.968711
+        },
+        "hook_winapi": {
+          "calls": 44872,
+          "cumulative_seconds": 0.234445
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000452
+        },
+        "hook_callbacks": {
+          "calls": 147793,
+          "cumulative_seconds": 22.063701
+        },
+        "capstone_decode": {
+          "calls": 484454,
+          "cumulative_seconds": 20.173738
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "fix-round-1/Debug-arm64ec-mt-precise-full.json",
+      "receipt_sha256": "283baa34ab63652172f5e714f6fb72d65cc2792754370a6ad155d6405581b772",
+      "log_sha256": "283baa34ab63652172f5e714f6fb72d65cc2792754370a6ad155d6405581b772"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Debug",
+      "variant": "arm64ec-mt-precise",
+      "control": "minimal",
+      "wall_seconds": 30.000137,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0,
+        "python_crt_audit_calls": 0,
+        "python_crt_audit_nanoseconds": 0
+      },
+      "direct_python_crt_audit": {
+        "calls": 0,
+        "total_seconds": 0.0
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 47.107424
+        },
+        "hook_winapi": {
+          "calls": 470957,
+          "cumulative_seconds": 0.643685
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000013
+        },
+        "hook_callbacks": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "capstone_decode": {
+          "calls": 9644,
+          "cumulative_seconds": 0.048424
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [
+        {
+          "function": "_run_once",
+          "location": "Qiling/qiling/os/windows/arm64ec.py:1200",
+          "calls": 1,
+          "cumulative_seconds": 30.000013
+        },
+        {
+          "function": "emu_start",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:735",
+          "calls": 470957,
+          "cumulative_seconds": 17.163417
+        }
+      ],
+      "receipt": "fix-round-1/Debug-arm64ec-mt-precise-minimal.json",
+      "receipt_sha256": "d3e34a35dbbcf36dbfcef0d98552174bc5742cc01e7fa4867cdcf659f876c637",
+      "log_sha256": "d3e34a35dbbcf36dbfcef0d98552174bc5742cc01e7fa4867cdcf659f876c637"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Debug",
+      "variant": "arm64ec-mt-precise",
+      "control": "no-audit",
+      "wall_seconds": 30.000486,
+      "guest_instructions": 62966,
+      "instructions_per_second": 2098.832631,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 71686,
+        "coverage_kernel": 70713,
+        "exit": 0,
+        "instruction": 62966,
+        "python_crt": 0,
+        "python_crt_audit_calls": 0,
+        "python_crt_audit_nanoseconds": 0
+      },
+      "direct_python_crt_audit": {
+        "calls": 0,
+        "total_seconds": 0.0
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 50.646309
+        },
+        "hook_winapi": {
+          "calls": 62966,
+          "cumulative_seconds": 0.159347
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000347
+        },
+        "hook_callbacks": {
+          "calls": 205365,
+          "cumulative_seconds": 22.537354
+        },
+        "capstone_decode": {
+          "calls": 635788,
+          "cumulative_seconds": 20.360535
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "fix-round-1/Debug-arm64ec-mt-precise-no-audit.json",
+      "receipt_sha256": "746b6ee4a5167fb8712aadd70c6cbf3c263a3fb784c8c18981088458a7269367",
+      "log_sha256": "746b6ee4a5167fb8712aadd70c6cbf3c263a3fb784c8c18981088458a7269367"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Release",
+      "variant": "arm64-mt-precise",
+      "control": "full",
+      "wall_seconds": 30.005289,
+      "guest_instructions": 193726,
+      "instructions_per_second": 6456.395006,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 42986,
+        "coverage_kernel": 42663,
+        "exit": 0,
+        "instruction": 193726,
+        "python_crt": 0,
+        "python_crt_audit_calls": 31085173,
+        "python_crt_audit_nanoseconds": 5894444200
+      },
+      "direct_python_crt_audit": {
+        "calls": 31085173,
+        "total_seconds": 5.8944442
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 45.063015
+        },
+        "hook_winapi": {
+          "calls": 193726,
+          "cumulative_seconds": 0.388336
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 279375,
+          "cumulative_seconds": 25.171748
+        },
+        "capstone_decode": {
+          "calls": 626470,
+          "cumulative_seconds": 18.014951
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "fix-round-1/Release-arm64-mt-precise-full.json",
+      "receipt_sha256": "c7de647056999dc8aa10be10d4a8ba6f7d0c44ba92ff918de230a1d5dfa525e7",
+      "log_sha256": "c7de647056999dc8aa10be10d4a8ba6f7d0c44ba92ff918de230a1d5dfa525e7"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Release",
+      "variant": "arm64-mt-precise",
+      "control": "minimal",
+      "wall_seconds": 30.011261,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [
+        "S000",
+        "S111",
+        "S1111",
+        "S112",
+        "S1112",
+        "S113",
+        "S1113",
+        "S114",
+        "S115"
+      ],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0,
+        "python_crt_audit_calls": 0,
+        "python_crt_audit_nanoseconds": 0
+      },
+      "direct_python_crt_audit": {
+        "calls": 0,
+        "total_seconds": 0.0
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 36.030665
+        },
+        "hook_winapi": {
+          "calls": 4393653,
+          "cumulative_seconds": 2.809686
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "capstone_decode": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [
+        {
+          "function": "emu_start",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:735",
+          "calls": 1,
+          "cumulative_seconds": 30.009721
+        },
+        {
+          "function": "__hook_code_cb",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:1048",
+          "calls": 4393653,
+          "cumulative_seconds": 27.411658
+        },
+        {
+          "function": "_hook_trace_cb",
+          "location": "Qiling/qiling/core_hooks.py:216",
+          "calls": 4393653,
+          "cumulative_seconds": 25.501769
+        }
+      ],
+      "receipt": "fix-round-1/Release-arm64-mt-precise-minimal.json",
+      "receipt_sha256": "ce19d51d85d95be2b8cb060b9c77cfea48dda71fbd731f6b71268abce4b9add7",
+      "log_sha256": "ce19d51d85d95be2b8cb060b9c77cfea48dda71fbd731f6b71268abce4b9add7"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Release",
+      "variant": "arm64-mt-precise",
+      "control": "no-audit",
+      "wall_seconds": 30.015644,
+      "guest_instructions": 348821,
+      "instructions_per_second": 11621.30662,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 54750,
+        "coverage_kernel": 54422,
+        "exit": 0,
+        "instruction": 348821,
+        "python_crt": 0,
+        "python_crt_audit_calls": 0,
+        "python_crt_audit_nanoseconds": 0
+      },
+      "direct_python_crt_audit": {
+        "calls": 0,
+        "total_seconds": 0.0
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 38.986456
+        },
+        "hook_winapi": {
+          "calls": 348821,
+          "cumulative_seconds": 0.309864
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "hook_callbacks": {
+          "calls": 457993,
+          "cumulative_seconds": 26.285028
+        },
+        "capstone_decode": {
+          "calls": 983815,
+          "cumulative_seconds": 17.40688
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "fix-round-1/Release-arm64-mt-precise-no-audit.json",
+      "receipt_sha256": "cd0f6307e82dce1e827c1132f94b5ca471f5a6add0e28437131ee8982406c45d",
+      "log_sha256": "cd0f6307e82dce1e827c1132f94b5ca471f5a6add0e28437131ee8982406c45d"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Release",
+      "variant": "arm64ec-mt-precise",
+      "control": "full",
+      "wall_seconds": 30.000995,
+      "guest_instructions": 46993,
+      "instructions_per_second": 1566.381397,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 54261,
+        "coverage_kernel": 53288,
+        "exit": 0,
+        "instruction": 46993,
+        "python_crt": 0,
+        "python_crt_audit_calls": 45306954,
+        "python_crt_audit_nanoseconds": 8526048100
+      },
+      "direct_python_crt_audit": {
+        "calls": 45306954,
+        "total_seconds": 8.5260481
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 64.646471
+        },
+        "hook_winapi": {
+          "calls": 46993,
+          "cumulative_seconds": 0.235859
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000757
+        },
+        "hook_callbacks": {
+          "calls": 154542,
+          "cumulative_seconds": 22.721018
+        },
+        "capstone_decode": {
+          "calls": 502198,
+          "cumulative_seconds": 20.570585
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "fix-round-1/Release-arm64ec-mt-precise-full.json",
+      "receipt_sha256": "39402dbc4b7233594da50d8b69f173052b9d34f295d56bca34285e9d202d714d",
+      "log_sha256": "39402dbc4b7233594da50d8b69f173052b9d34f295d56bca34285e9d202d714d"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Release",
+      "variant": "arm64ec-mt-precise",
+      "control": "minimal",
+      "wall_seconds": 30.000129,
+      "guest_instructions": null,
+      "instructions_per_second": null,
+      "loop_prefix": [
+        "S000"
+      ],
+      "hook_events": {
+        "coverage_all_images": 0,
+        "coverage_kernel": 0,
+        "exit": 0,
+        "instruction": 0,
+        "python_crt": 0,
+        "python_crt_audit_calls": 0,
+        "python_crt_audit_nanoseconds": 0
+      },
+      "direct_python_crt_audit": {
+        "calls": 0,
+        "total_seconds": 0.0
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 46.895567
+        },
+        "hook_winapi": {
+          "calls": 593034,
+          "cumulative_seconds": 0.767107
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000029
+        },
+        "hook_callbacks": {
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        },
+        "capstone_decode": {
+          "calls": 12794,
+          "cumulative_seconds": 0.063299
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [
+        {
+          "function": "_run_once",
+          "location": "Qiling/qiling/os/windows/arm64ec.py:1200",
+          "calls": 1,
+          "cumulative_seconds": 30.000029
+        },
+        {
+          "function": "emu_start",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:735",
+          "calls": 593034,
+          "cumulative_seconds": 14.973633
+        },
+        {
+          "function": "__hook_code_cb",
+          "location": "Unicorn/bindings/python/unicorn/unicorn_py3/unicorn.py:1048",
+          "calls": 1186068,
+          "cumulative_seconds": 10.151326
+        }
+      ],
+      "receipt": "fix-round-1/Release-arm64ec-mt-precise-minimal.json",
+      "receipt_sha256": "d998e40d7bb8692ca4262b5416c20e580d3e6087bc1759f5561cb0becf7d9e11",
+      "log_sha256": "d998e40d7bb8692ca4262b5416c20e580d3e6087bc1759f5561cb0becf7d9e11"
+    },
+    {
+      "phase": "corrected-audit",
+      "backend": "Release",
+      "variant": "arm64ec-mt-precise",
+      "control": "no-audit",
+      "wall_seconds": 30.000354,
+      "guest_instructions": 67474,
+      "instructions_per_second": 2249.106801,
+      "loop_prefix": [],
+      "hook_events": {
+        "coverage_all_images": 77389,
+        "coverage_kernel": 76416,
+        "exit": 0,
+        "instruction": 67474,
+        "python_crt": 0,
+        "python_crt_audit_calls": 0,
+        "python_crt_audit_nanoseconds": 0
+      },
+      "direct_python_crt_audit": {
+        "calls": 0,
+        "total_seconds": 0.0
+      },
+      "cprofile_categories": {
+        "_run_tsvc": {
+          "calls": 1,
+          "cumulative_seconds": 50.821177
+        },
+        "hook_winapi": {
+          "calls": 67474,
+          "cumulative_seconds": 0.163069
+        },
+        "HybridCoordinator._run_once": {
+          "calls": 1,
+          "cumulative_seconds": 30.000236
+        },
+        "hook_callbacks": {
+          "calls": 221279,
+          "cumulative_seconds": 23.422964
+        },
+        "capstone_decode": {
+          "calls": 676614,
+          "cumulative_seconds": 20.981378
+        },
+        "python_crt_audit": {
+          "available": false,
+          "calls": 0,
+          "cumulative_seconds": 0.0
+        }
+      },
+      "representative_top_functions": [],
+      "receipt": "fix-round-1/Release-arm64ec-mt-precise-no-audit.json",
+      "receipt_sha256": "33370b0fcda88829c436ce600fddcb3196939b81d747bc910db1d5203318a8f7",
+      "log_sha256": "33370b0fcda88829c436ce600fddcb3196939b81d747bc910db1d5203318a8f7"
+    }
+  ]
+}
