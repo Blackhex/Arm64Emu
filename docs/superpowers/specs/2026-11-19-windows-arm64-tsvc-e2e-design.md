@@ -140,9 +140,12 @@ The work is complete when all of the following hold:
   (`gh repo fork --fork-name tsvc-benchmark-msvc`). The fork is the `origin`
   remote and `peihunglin/TSVC_benchmark` is `upstream`, the same arrangement as
   `Qiling/` and `Unicorn/`.
-- The port branch `windows-arm64` starts at upstream `b0a3153`.
+- The port is committed to `Blackhex/tsvc-benchmark-msvc`'s `main`
+  branch, amended from the earlier `windows-arm64` branch decision by the
+  user's 2026-11-25 execution instruction. That branch starts at upstream
+  `b0a3153`.
 - The parent gains a root submodule `TSVC/` with the fork URL and
-  `branch = windows-arm64` in `.gitmodules`.
+  `branch = main` in `.gitmodules`.
 - Creating the fork and pushing to it are shared-system actions. Each needs
   the user's explicit authorization at the time it happens.
 

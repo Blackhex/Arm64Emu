@@ -4,3 +4,7 @@
 [submodule "Unicorn"]
 	path = Unicorn
 	url = https://github.com/unicorn-engine/unicorn.git
+[submodule "TSVC"]
+	path = TSVC
+	url = https://github.com/Blackhex/tsvc-benchmark-msvc.git
+	branch = main
