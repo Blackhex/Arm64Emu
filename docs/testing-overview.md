@@ -643,7 +643,7 @@ The task definitions are in [../.vscode/tasks.json](../.vscode/tasks.json).
 | `Test/Qiling/{Smoke,Deep,Certification}/{Release,Debug}` | Qiling | Local tier on the selected backend; all three tiers passed at controller level on both backends (see [Final Local Acceptance](#final-local-acceptance)) |
 | `Test/Qiling/Windows ARM64 {C MT,C MD,C++}/{Release,Debug}` | Qiling | Focused Deep domain; its nodes passed in the accepted Deep runs, but the focused task was not run separately |
 | `Test/Qiling/Windows ARM64EC {Exceptions,Foundation,Runtime}/{Release,Debug}` | Qiling | Hybrid Deep domain; its nodes passed in the accepted Deep runs, but the focused task was not run separately |
-| `Test/Qiling/Windows TSVC/{Release,Debug}` | Qiling | TSVC static and host-tool domain. Phase 1 passed 21 Smoke and 29 Deep nodes on each backend; no real guest variant is accepted yet. |
+| `Test/Qiling/Windows TSVC/{Release,Debug}` | Qiling | TSVC Deep; fails closed while isolation is unavailable. The corresponding `/AllowUnisolated` tasks explicitly opt in for trusted local development, with Windows Job supervision. No TSVC guest variant is accepted yet. |
 | `Test/All/{Smoke,Deep,Certification}/{Release,Debug}` | Both packages | Unicorn tasks plus the selected Qiling tier; Smoke/Release is the default. A passing editor run of `Test/All/Smoke/Release/AllowUnisolated` requires a non-packaged PowerShell 7 on VS Code's `PATH` |
 
 The [controller](../.vscode/run-qiling-tests.ps1) supports exact `-Node` and
@@ -654,16 +654,15 @@ unisolated execution retains the limitations described above.
 
 The [TSVC Phase 1 baseline](superpowers/tsvc-phase-1-baseline.md) records the
 canonical 17-output build, both verified private fixtures, the exact
-Release/Debug Smoke and Deep receipts, and all sixteen discovery attempts.
-The static/host selections pass, but every discovery attempt stopped at one of
-two harness prerequisites before useful guest-runtime evidence. Therefore
-`accepted_tsvc_variants()` is empty, the guest nodes are absent from ordinary
-pytest selection, and all eight variants remain CLI discovery-only.
+Release/Debug Smoke and Deep receipts, and the original and post-review
+discovery attempts. `accepted_tsvc_variants()` is empty, the guest nodes are
+absent from ordinary pytest selection, and all eight variants remain CLI
+discovery-only.
 
 Certification hardware freshness was not selected because the real ARM64
 three-run hardware manifest is absent. No hardware evidence, measurement, or
-emulator defect label was synthesized. The linked unblock plan must produce
-runtime receipts before a native-fix plan or ARM64EC design addendum is written.
+emulator defect label was synthesized. A native-fix plan or ARM64EC design
+addendum needs runtime evidence that isolates a specific defect.
 
 ### Retained Verified Results and Their Limits
 

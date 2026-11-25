@@ -1728,7 +1728,7 @@
     },
     {
       "label": "Test/Qiling/Windows TSVC/Release",
-      "detail": "Run the Windows TSVC Deep domain on the Release backend.",
+      "detail": "Run TSVC Deep with isolation required. For trusted local development, use the matching /AllowUnisolated task.",
       "type": "process",
       "command": "pwsh",
       "args": [
@@ -1756,7 +1756,7 @@
     },
     {
       "label": "Test/Qiling/Windows TSVC/Debug",
-      "detail": "Run the Windows TSVC Deep domain on the Debug backend.",
+      "detail": "Run TSVC Deep with isolation required. For trusted local development, use the matching /AllowUnisolated task.",
       "type": "process",
       "command": "pwsh",
       "args": [
@@ -1772,6 +1772,44 @@
         "logical",
         "-Domain",
         "windows_tsvc"
+      ],
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Build/Qiling/Test/Windows TSVC",
+        "Verify/Windows ARM64 TSVC rootfs",
+        "Verify/Windows ARM64EC TSVC rootfs"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/Release/AllowUnisolated",
+      "detail": "Run TSVC Deep on Release without test-data isolation. Trusted local development only.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live",
+        "-FastWorkers", "logical", "-Domain", "windows_tsvc", "-AllowUnisolated"
+      ],
+      "dependsOn": [
+        "Build/Host/Release",
+        "Build/Qiling/Test/Windows TSVC",
+        "Verify/Windows ARM64 TSVC rootfs",
+        "Verify/Windows ARM64EC TSVC rootfs"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/Debug/AllowUnisolated",
+      "detail": "Run TSVC Deep on Debug without test-data isolation. Trusted local development only.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live",
+        "-FastWorkers", "logical", "-Domain", "windows_tsvc", "-AllowUnisolated"
       ],
       "dependsOn": [
         "Build/Host/Debug",

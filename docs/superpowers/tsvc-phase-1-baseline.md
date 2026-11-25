@@ -2,9 +2,9 @@
 
 Date: 2026-11-25
 
-Parent revision: `514133a59a564d6aad54f0559ff7c49d275e7dee`
+Original parent revision: `514133a59a564d6aad54f0559ff7c49d275e7dee`
 
-Qiling revision: `264652d6c5a6419c55c7b1ce62eb642bb07a058e`
+Original Qiling revision: `264652d6c5a6419c55c7b1ce62eb642bb07a058e`
 
 Unicorn revision: `4c3596a6dcd8b78701060242850a0128235c3d4a`
 
@@ -28,12 +28,12 @@ The native and ARM64EC fixture manifest SHA-256 values were respectively
 and `daa21703a66591d39f834789b2870e2df7ba069d8ae376e48016ca1837b2a6ae`.
 These ignored, private fixtures and all guest executables remain untracked.
 
-`accepted_tsvc_variants()` remains empty. No variant reached golden comparison
-or C1/C2 runtime validation on both backends, so no timeout was derived and no
-entry was admitted. All eight variants remain available only through CLI
-discovery. `Qiling/tests/manifests/measurements.json` was not changed.
+`accepted_tsvc_variants()` remains empty. No variant passed the combined golden
+and C1/C2 gates on both backends, so no acceptance timeout was derived and no
+entry was admitted. All eight variants remain CLI discovery-only.
+`Qiling/tests/manifests/measurements.json` was not changed.
 
-## Static and host acceptance
+## Original static and host acceptance
 
 All commands used the live controller with explicit unisolated opt-in,
 `-FastWorkers logical`, and domain `windows_tsvc`.
@@ -56,7 +56,7 @@ Certification was not run because
 freshness node is unsupported until eight real three-run ARM64 hardware records
 are collected; no substitute manifest was created.
 
-## Sixteen-attempt discovery receipt
+## Original sixteen-attempt discovery receipt
 
 The exact commands, run from `Qiling/` with the matching workspace backend,
 were:
@@ -74,12 +74,13 @@ machine summaries are:
 - `.superpowers/sdd/2026-11-25-windows-arm64-tsvc-harness/task-10-baseline-debug.json`
   (SHA-256 `e694ffaa3f027af68bdb6d6ac35dd0f5cfc0b55bbe993133f62d4be125bbd186`)
 
-Every row below is an infrastructure/harness prerequisite, not a reproduced
-emulator defect. The exception result schema does not expose instruction count
-or wall time, so those values are recorded as unavailable rather than inferred
-or edited.
+Every row below records a harness failure, not a reproduced emulator defect.
+The real public-hook regression reproduced the callback failures **during
+execution but pre-completed-loop**; the ARM64EC `/MD` loader failures were
+during construction. The historical exception schema did not expose instruction
+count or wall time. Those fields remain unavailable in the original evidence.
 
-| # | Backend | Variant | Pre-execution blocker | Loops | Mismatches | Instructions / wall time | Coverage | Raw evidence |
+| # | Backend | Variant | Harness failure | Loops | Mismatches | Instructions / wall time | Coverage | Raw evidence |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Release | `arm64-mt-precise` | coverage block callback requires an undelivered `_user_data` argument; empty stdout, no exit, `pc=None` | none | not evaluated | unavailable | not evaluated | Release JSON `results[0]` |
 | 2 | Release | `arm64-mt-fast` | same callback-arity blocker | none | not evaluated | unavailable | not evaluated | Release JSON `results[1]` |
@@ -98,18 +99,86 @@ or edited.
 | 15 | Debug | `arm64ec-md-precise` | staged private root lacks the `windows-manifest.json` required while resolving `vcruntime140.dll` | none | not evaluated | unavailable | not started | Debug JSON `results[6]` |
 | 16 | Debug | `arm64ec-md-fast` | same staged-manifest blocker | none | not evaluated | unavailable | not started | Debug JSON `results[7]` |
 
-## Gap ledger
+## Post-review discovery
 
-No candidate `G1`, `G2`, `G3`, or `G4` is confirmed. No attempt executed far
-enough to provide runtime evidence for dispatch throughput, performance-counter
-behavior, hybrid coordinator throughput, checksums, or instruction forms.
+Review-fix base: `c9b1a98c84661b5a129e1f2f4e3ea497d7e80197`.
+Review-fix Qiling revision: `ea9b60689c16d40fdeb34439a1df434d6a5858ea`.
+The canonical build and both fixture manifest hashes matched the original
+identities above. The public-hook regression passed and the real private
+ARM64EC `/MD` loader regression admitted the staged guest using its verified
+selected closure. The harness now uses the reduced build for C1 and the
+verified matching full build for process-wide C2.
 
-| ID | Affected attempts | Symptom and evidence | Owner | Smallest reproduction candidate | Status |
-| --- | --- | --- | --- | --- | --- |
-| `I1` | Both backends; all four native variants and both ARM64EC `/MT` variants | `collect_tsvc_coverage.<locals>.kernel_block()` is invoked without `_user_data`; see baseline rows 1–6 and 9–14 | Qiling TSVC coverage harness | `python -m tests.tools.tsvc run --variant arm64-mt-precise --backend Release` with the real fixture | Open; blocks runtime evidence |
-| `I2` | Both backends; `arm64ec-md-precise` and `arm64ec-md-fast` | the private staged root omits loader metadata even though the canonical ARM64EC fixture manifest verifies; see rows 7–8 and 15–16 | Qiling TSVC staging / ARM64EC loader contract | `python -m tests.tools.tsvc run --variant arm64ec-md-precise --backend Release` after canonical setup | Open; blocks guest construction |
+The final TSVC Deep domain passed on both backends using the live controller,
+explicit `-AllowUnisolated`, `-FastWorkers logical`, and `-Domain windows_tsvc`:
 
-The next step is the
-[TSVC baseline-unblock plan stub](plans/2026-11-25-windows-arm64-tsvc-baseline-unblock.md).
-It is intentionally a harness-only handoff. A native-fix plan or ARM64EC design
-addendum must be written only after a rerun produces runtime evidence.
+| Backend | Passed / selected | Evidence |
+| --- | ---: | --- |
+| Release | 29/29 | `build/test-runs/qiling/Release-9b3c6c25b9cb4551a2f515b2928b1104` |
+| Debug | 29/29 | `build/test-runs/qiling/Debug-f5f7ed52fb9b489b840db4327bcfa1f9` |
+
+The exact aggregate commands were started again after these fixes. Both were
+stopped after more than five minutes without an aggregate receipt. An initial
+per-variant replay then started all 16 tuples with an external 210-second
+process watchdog. Native attempts reached execution; the ARM64EC attempts
+last reported construction. That replay is retained as
+`final-baseline-matrix.json` (SHA-256
+`19f9b9f3e20de41995065cb3ac8f56e67888d9db48a90b813107b4b1831077b3`),
+separate from the original receipt and the final replay.
+
+A controlled diagnostic moved the existing Python CRT audit's event and
+filename filtering ahead of path parsing. The native guest reached a completed
+`S000` before the configured bound. The final replay uses that harness-only
+change without changing which CRT calls the audit detects.
+
+### Final sixteen-attempt receipt
+
+The final replay invoked the real `run --variant <id> --backend <backend>`
+CLI for each tuple in a separate process, logged phase transitions, and
+sampled guest progress. It used the in-tree Qiling and Unicorn Python
+bindings and the matching `build/Release/unicorn.dll` or
+`build/Debug/unicorn.dll`. It kept the `ARM64_A72` model and 120-second guest
+bound. The external 210-second per-process watchdog did not fire.
+
+All sixteen CLI calls returned 1 with a structured `run`-stage receipt.
+All stopped in the staged `tsvc.exe` without `ExitProcess` or a golden
+comparison. The eight native runs returned at about 120 seconds after
+printing only the first loop (`S000`). The eight ARM64EC runs reported
+`TimeoutError` **during execution but pre-completed-loop** in `#set`, with no
+output header. Neither family completed C1 or C2; the coverage counts below
+describe partial execution, not a static or dynamic coverage regression.
+The recorded PC is the last observed guest instruction.
+
+| Backend | Variant | Instructions / guest wall seconds | PC / symbol | Validated loop prefix | C1 executed/missing; C2 forms missing |
+| --- | --- | ---: | --- | --- | ---: |
+| Release | `arm64-mt-precise` | 598103 / 120.03 | `0x140019868` / `set1d+0x1c8` | 1 (`S000`) | 42/3489; 76 |
+| Release | `arm64-mt-fast` | 598021 / 120.02 | `0x14001ae50` / `set1d+0x260` | 1 (`S000`) | 47/3639; 76 |
+| Release | `arm64-md-precise` | 634985 / 120.01 | `0x140019f28` / `set1d+0x1a8` | 1 (`S000`) | 48/3483; 65 |
+| Release | `arm64-md-fast` | 650755 / 120.02 | `0x14001b660` / `set1d+0x260` | 1 (`S000`) | 46/3642; 75 |
+| Release | `arm64ec-mt-precise` | 106411 / 120.00 | `0x14001d9d0` / `#set+0x170` | 0 | 22/3898; 106 |
+| Release | `arm64ec-mt-fast` | 106443 / 120.00 | `0x14001d1d8` / `#set+0x168` | 0 | 21/3735; 114 |
+| Release | `arm64ec-md-precise` | 115474 / 120.00 | `0x14001d750` / `#set+0x160` | 0 | 17/3893; 115 |
+| Release | `arm64ec-md-fast` | 115837 / 120.00 | `0x14001cf68` / `#set+0x168` | 0 | 17/3729; 122 |
+| Debug | `arm64-mt-precise` | 594571 / 120.01 | `0x140019868` / `set1d+0x1c8` | 1 (`S000`) | 42/3489; 76 |
+| Debug | `arm64-mt-fast` | 594329 / 120.01 | `0x14001ae50` / `set1d+0x260` | 1 (`S000`) | 47/3639; 76 |
+| Debug | `arm64-md-precise` | 628687 / 120.02 | `0x140019f28` / `set1d+0x1a8` | 1 (`S000`) | 48/3483; 65 |
+| Debug | `arm64-md-fast` | 640460 / 120.02 | `0x14001b660` / `set1d+0x260` | 1 (`S000`) | 46/3642; 75 |
+| Debug | `arm64ec-mt-precise` | 101498 / 120.00 | `0x14001d9c0` / `#set+0x160` | 0 | 22/3898; 106 |
+| Debug | `arm64ec-mt-fast` | 101292 / 120.00 | `0x14001d1d4` / `#set+0x164` | 0 | 21/3735; 114 |
+| Debug | `arm64ec-md-precise` | 110165 / 120.00 | `0x14001d758` / `#set+0x168` | 0 | 17/3893; 115 |
+| Debug | `arm64ec-md-fast` | 110120 / 120.00 | `0x14001cf6c` / `#set+0x16c` | 0 | 17/3729; 122 |
+
+Raw receipts and the wrapper are retained at
+`.superpowers/sdd/2026-11-25-windows-arm64-tsvc-harness/`. The final
+`review-baseline-matrix.json` (SHA-256
+`8ce724f57164b4c57aa0574b3de3a0d10d82a250dad2908c4f5ac44567c429f8`)
+lists the sixteen `review-attempt-<backend>-<variant>` CLI JSON,
+checkpoint, and stderr files with hashes. Each CLI JSON includes raw stdout
+in base64 and full C2 form diagnostics. The replay preserves row order.
+
+No `G1`–`G4` root cause is confirmed. The instrumented guests ran concurrently
+with tests. This evidence does not distinguish instrumentation costs from
+emulator dispatch, timer, or hybrid coordination behavior.
+
+See the [baseline-unblock handoff](plans/2026-11-25-windows-arm64-tsvc-baseline-unblock.md)
+for follow-up. No emulator source changed.

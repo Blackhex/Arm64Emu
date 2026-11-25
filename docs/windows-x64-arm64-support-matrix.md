@@ -84,11 +84,11 @@ arrangements and six normal runtime/type identities remain separate regression
 sets. This is bounded workload evidence, not unrestricted parity.
 
 The TSVC Phase 1 harness has passing static and host-tool Smoke/Deep selections
-on both backends, but no TSVC guest-runtime variant is accepted. All sixteen
-baseline attempts stopped at documented harness prerequisites before checksum
-or dynamic coverage evidence. This leaves TSVC compatibility **unverified**;
-it is not evidence that a candidate emulator defect exists or does not exist.
-See the [Phase 1 baseline](superpowers/tsvc-phase-1-baseline.md).
+on both backends, but no TSVC guest-runtime variant is accepted. This leaves
+TSVC compatibility **unverified**. The
+[Phase 1 baseline](superpowers/tsvc-phase-1-baseline.md) distinguishes original
+harness blockers from the post-review discovery evidence; neither establishes
+emulator completeness.
 
 The x64-only selection contains 28 cases, tested on **both Release and Debug**.
 Each configuration produced **26 passes, zero failures or errors, two skips,

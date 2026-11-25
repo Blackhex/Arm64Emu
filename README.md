@@ -128,7 +128,7 @@ reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
 | `Setup/Windows ARM64 TSVC rootfs` / `Verify/Windows ARM64 TSVC rootfs` | Create or verify the private native TSVC fixture and its exact build identities. |
 | `Setup/Windows ARM64EC TSVC rootfs` / `Verify/Windows ARM64EC TSVC rootfs` | Create or verify the private ARM64EC TSVC fixture and selected-view dependency closure. |
 | `Run/Windows TSVC/Release` / `Run/Windows TSVC/Debug` | Run one discovery variant with golden and C1/C2 reporting; unaccepted variants remain CLI-only. |
-| `Test/Qiling/Windows TSVC/Release` / `Test/Qiling/Windows TSVC/Debug` | Select the TSVC domain. The committed accepted-variant tuple is currently empty; see the Phase 1 baseline. |
+| `Test/Qiling/Windows TSVC/{Release,Debug}` | Select TSVC Deep with isolation required (currently fails closed). Use the explicit `Test/Qiling/Windows TSVC/{Release,Debug}/AllowUnisolated` task for trusted local development only. |
 | `Collect/TSVC hardware goldens` | On native Windows ARM64 only, collect three exact runs for every current executable. |
 | `Setup/Windows ARM64EC runtime rootfs` | Regenerate the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime` from the retained static rootfs, pinned UCRT and installed Build Tools VC runtime. Explicit acquisition overrides remain supported. |
 | `Verify/Windows ARM64EC runtime rootfs` | Verify installed runtime identities and dependency closures without original acquisition directories. |
@@ -163,15 +163,37 @@ reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
 
 ### Windows ARM64 TSVC
 
+To collect hardware goldens from a copied build bundle without the source
+machine's MSVC or SDK installation, export a receipt on the original build
+machine and carry its printed SHA-256 through a trusted channel separate from
+the bundle:
+
+```powershell
+& .\.vscode\collect-tsvc-hardware-goldens.ps1 -WriteBuildReceipt build\tsvc-build-receipt.json
+```
+
+On the native Windows ARM64 host, copy the build bundle and receipt into the
+checkout, provision both matching TSVC rootfs fixtures, and run:
+
+```powershell
+$verifiedDigest = '<lowercase SHA-256 received separately>'
+& .\.vscode\collect-tsvc-hardware-goldens.ps1 -BuildReceipt build\tsvc-build-receipt.json -BuildReceiptSha256 $verifiedDigest
+```
+
+Use `-BuildRoot` if the copied bundle is outside `build\guests\tsvc`. The
+relocated path verifies the pinned receipts against the current checkout inputs,
+then hashes the actual build artifacts and app-local VC runtimes. Do not trust
+a digest supplied only by the copied bundle. Do not commit the receipt or the
+build bundle.
+
 The [TSVC Phase 1 baseline](docs/superpowers/tsvc-phase-1-baseline.md) built
 and verified the canonical 17-output matrix and the private native and ARM64EC
 fixtures. The focused domain passed 21 Smoke and 29 Deep nodes on each of the
 Release and Debug backends.
 
-No TSVC guest variant is accepted yet. All sixteen baseline attempts stopped
-at documented harness prerequisites before checksum or dynamic coverage
-evidence, so all eight variants remain CLI discovery-only and no emulator gap
-label is claimed. Certification hardware freshness also remains unavailable
+No TSVC guest variant is accepted yet. The baseline distinguishes the original
+harness failures from the post-review discovery attempts; all eight variants
+remain CLI discovery-only. Certification hardware freshness remains unavailable
 until real three-run ARM64 hardware evidence is collected.
 
 Focused Windows domain tasks retain their build and fixture-verification

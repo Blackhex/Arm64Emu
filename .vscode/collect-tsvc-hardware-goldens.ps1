@@ -4,6 +4,9 @@ param(
     [string]$OutputPath = (Join-Path $PSScriptRoot '..\Qiling\tests\manifests\tsvc-hardware-golden.json'),
     [string]$VisualStudioRoot,
     [string]$WindowsSdkVersion,
+    [string]$WriteBuildReceipt,
+    [string]$BuildReceipt,
+    [string]$BuildReceiptSha256,
     [switch]$LibraryOnly
 )
 
@@ -52,6 +55,20 @@ function Assert-NonEmptyText {
     param([object]$Value, [string]$Label)
     if ($Value -isnot [string] -or [string]::IsNullOrWhiteSpace($Value)) {
         throw "$Label must be non-empty text."
+    }
+}
+
+function Get-TsvcFileSha256 {
+    param([string]$Path)
+    return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Assert-TsvcFileHash {
+    param([string]$Path, [object]$ExpectedSha256, [string]$Label)
+    Assert-Sha256 $ExpectedSha256 "$Label digest"
+    $actual = Get-TsvcFileSha256 $Path
+    if ($actual -cne $ExpectedSha256) {
+        throw "$Label mismatch: expected $ExpectedSha256, got $actual ($Path)."
     }
 }
 
@@ -256,12 +273,25 @@ function Invoke-NativeTsvcRun {
 }
 
 function Read-JsonHashtable {
-    param([Parameter(Mandatory)][string]$Path, [Parameter(Mandatory)][string]$Label)
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][string]$Label,
+        [object]$ExpectedSha256
+    )
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
         throw "$Label is unavailable: $Path"
     }
+    $bytes = [IO.File]::ReadAllBytes((Get-Item -LiteralPath $Path).FullName)
+    if ($PSBoundParameters.ContainsKey('ExpectedSha256')) {
+        Assert-Sha256 $ExpectedSha256 "$Label hash"
+        $actual = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant()
+        if ($actual -cne $ExpectedSha256) {
+            throw "$Label hash mismatch: expected $ExpectedSha256, got $actual ($Path)."
+        }
+    }
     try {
-        $value = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable
+        $value = [Text.Encoding]::UTF8.GetString($bytes).TrimStart([char]0xfeff) |
+            ConvertFrom-Json -AsHashtable
     } catch {
         throw "Invalid $Label at ${Path}: $($_.Exception.Message)"
     }
@@ -495,8 +525,13 @@ function Get-ExpectedTsvcSamples {
 }
 
 function Assert-TsvcBuildIndex {
-    param([string]$Root)
-    $index = Read-JsonHashtable (Join-Path $Root 'samples.json') 'TSVC sample index'
+    param([string]$Root, [object]$ExpectedSha256)
+    $indexPath = Join-Path $Root 'samples.json'
+    $index = if ($PSBoundParameters.ContainsKey('ExpectedSha256')) {
+        Read-JsonHashtable $indexPath 'TSVC sample index' $ExpectedSha256
+    } else {
+        Read-JsonHashtable $indexPath 'TSVC sample index'
+    }
     Assert-ExactKeys $index @('schema', 'sampleSet', 'cpuModel', 'samples') 'TSVC sample index'
     if ($index.schema -ne 1 -or $index.sampleSet -cne 'tsvc' -or
         $index.cpuModel -cne 'ARM64_A72') {
@@ -826,48 +861,90 @@ function Get-TsvcVariantBuild {
         [string]$Root,
         [string]$Variant,
         [Parameter(Mandatory = $true)]
-        [Collections.IDictionary]$TrustedAnchors
+        [Collections.IDictionary]$TrustedAnchors,
+        [object]$ExpectedSha256
     )
     $manifestPath = Join-Path $Root "$Variant\build.json"
-    $manifest = Read-JsonHashtable $manifestPath "TSVC build manifest for $Variant"
+    $manifest = if ($PSBoundParameters.ContainsKey('ExpectedSha256')) {
+        Read-JsonHashtable $manifestPath "TSVC build manifest for $Variant" $ExpectedSha256
+    } else {
+        Read-JsonHashtable $manifestPath "TSVC build manifest for $Variant"
+    }
     Assert-TsvcBuildManifest -Manifest $manifest -Root $Root -Variant $Variant `
         -TrustedAnchors $TrustedAnchors
-    $expectedArchitecture = if ($Variant.StartsWith('arm64ec-')) { 'arm64ec' } else { 'arm64' }
-    $expectedRuntime = if ($Variant.Contains('-md-')) { 'MD' } else { 'MT' }
-    $expectedFloating = if ($Variant.EndsWith('-fast')) { 'fast' } else { 'precise' }
-    $expected = [ordered]@{
-        schema = 1
-        id = $Variant
-        architecture = $expectedArchitecture
-        runtimeLibrary = $expectedRuntime
-        floatingPoint = $expectedFloating
-        sizeMode = 'reduced'
-        cpuModel = 'ARM64_A72'
-    }
-    foreach ($field in $expected.Keys) {
-        if ($manifest[$field] -cne $expected[$field]) {
-            throw "TSVC build manifest mismatch for ${Variant}: $field."
-        }
-    }
-    $executable = [IO.Path]::GetFullPath((Join-Path $Root "$Variant\tsvc.exe"))
-    $output = $manifest.outputs.executable
-    if ($output -isnot [Collections.IDictionary] -or [IO.Path]::GetFullPath([string]$output.path) -cne $executable) {
-        throw "TSVC build manifest executable path mismatch for $Variant."
-    }
-    Assert-Sha256 $output.sha256 "TSVC build manifest executable hash for $Variant"
-    if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-        throw "TSVC executable is unavailable for ${Variant}: $executable"
-    }
-    $actual = (Get-FileHash -LiteralPath $executable -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actual -cne [string]$output.sha256) {
-        throw "TSVC executable hash mismatch for ${Variant}: expected $($output.sha256), got $actual."
-    }
+    return New-TsvcVariantBuild -Root $Root -Variant $Variant -Manifest $manifest
+}
+
+function New-TsvcVariantBuild {
+    param([string]$Root, [string]$Variant, [Collections.IDictionary]$Manifest)
     return [ordered]@{
-        path = $executable
-        sha256 = $actual
-        architecture = $expectedArchitecture
-        runtime = $expectedRuntime
+        path = [IO.Path]::GetFullPath((Join-Path $Root "$Variant\tsvc.exe"))
+        sha256 = [string]$Manifest.outputs.executable.sha256
+        architecture = [string]$Manifest.architecture
     }
+}
+
+function Export-TsvcBuildReceipt {
+    param([string]$Root, [string]$Destination, [Collections.IDictionary]$TrustedAnchors)
+    $indexHash = Get-TsvcFileSha256 (Join-Path $Root 'samples.json')
+    Assert-TsvcBuildIndex -Root $Root -ExpectedSha256 $indexHash
+    $manifests = [ordered]@{}
+    foreach ($variant in $script:TsvcVariants) {
+        $hash = Get-TsvcFileSha256 (Join-Path $Root "$variant\build.json")
+        $null = Get-TsvcVariantBuild -Root $Root -Variant $variant `
+            -TrustedAnchors $TrustedAnchors -ExpectedSha256 $hash
+        $manifests[$variant] = $hash
+    }
+    $receipt = [ordered]@{ schema = 1; index_sha256 = $indexHash; manifests = $manifests }
+    $receipt | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $Destination -Encoding utf8
+    Write-Host "Verified TSVC build receipt SHA-256: $(Get-TsvcFileSha256 $Destination)"
+}
+
+function Import-TsvcBuildReceipt {
+    param([string]$Root, [string]$WorkspaceRoot, [string]$Path, [string]$ExpectedSha256)
+    $receipt = Read-JsonHashtable $Path 'TSVC build receipt' $ExpectedSha256
+    Assert-ExactKeys $receipt @('schema', 'index_sha256', 'manifests') 'TSVC build receipt'
+    if ($receipt.schema -cne 1 -or $receipt.manifests -isnot [Collections.IDictionary]) {
+        throw 'Invalid TSVC build receipt schema or manifests.'
+    }
+    Assert-ExactKeys $receipt.manifests $script:TsvcVariants 'TSVC build receipt manifests'
+    Assert-TsvcBuildIndex -Root $Root -ExpectedSha256 $receipt.index_sha256
+
+    # A trusted export already verified historical tool paths and recipe. Recheck
+    # only live checkout inputs and artifacts here; never open historical paths.
+    $inputPaths = [ordered]@{
+        'tsc.c' = 'TSVC\tsc.c'
+        'dummy.c' = 'TSVC\dummy.c'
+        'tsvc_platform.h' = 'TSVC\tsvc_platform.h'
+        'tsvc_size_min.h' = 'Qiling\examples\src\windows\tsvc\tsvc_size_min.h'
+    }
+    $builds = [ordered]@{}
+    foreach ($variant in $script:TsvcVariants) {
+        $identity = Join-Path $Root $variant
+        $manifest = Read-JsonHashtable (Join-Path $identity 'build.json') `
+            "TSVC build manifest for $variant" $receipt.manifests[$variant]
+        if ($manifest.id -cne $variant -or $manifest.sizeMode -cne 'reduced') {
+            throw "TSVC relocated build identity mismatch for $variant."
+        }
+        foreach ($record in $manifest.inputs) {
+            $localPath = Join-Path $WorkspaceRoot $inputPaths[[string]$record.name]
+            Assert-TsvcFileHash $localPath $record.sha256 "TSVC build input hash for $variant/$($record.name)"
+        }
+        $bound = [string]$manifest.fingerprint | ConvertFrom-Json -AsHashtable
+        $recipe = [string]$bound.recipe | ConvertFrom-Json -AsHashtable
+        Assert-TsvcFileHash (Join-Path $WorkspaceRoot '.vscode\build-windows-arm64.ps1') `
+            $recipe.builder.sha256 "TSVC builder hash for $variant"
+        Assert-TsvcFileHash (Join-Path $WorkspaceRoot '.vscode\tsvc-build-descriptors.ps1') `
+            $recipe.descriptorHelper.sha256 "TSVC descriptor helper hash for $variant"
+        foreach ($file in @('tsvc.exe', 'tsvc.map', 'tsvc.pdb')) {
+            $record = @($manifest.artifacts | Where-Object { $_.file -ceq $file })
+            if ($record.Count -ne 1) { throw "TSVC build manifest for $variant must name $file once." }
+            Assert-TsvcFileHash (Join-Path $identity $file) $record[0].sha256 `
+                "TSVC build output hash for $variant/$file"
+        }
+        $builds[$variant] = New-TsvcVariantBuild -Root $Root -Variant $variant -Manifest $manifest
+    }
+    return $builds
 }
 
 function Get-TsvcVcRuntime {
@@ -883,7 +960,7 @@ function Get-TsvcVcRuntime {
     }
     $required = @($manifest.samples[$Variant].required_dlls)
     $vcNames = @($required | Where-Object {
-        $_ -is [string] -and [IO.Path]::GetFileName([string]$_) -match '^vcruntime.*\.dll$'
+        $_ -is [string] -and $_ -match '^vcruntime[a-z0-9_]*\.dll$'
     } | ForEach-Object { [string]$_ } | Sort-Object)
     if ($vcNames.Count -eq 0) {
         throw "TSVC rootfs manifest has no app-local VC runtime for $Variant."
@@ -918,7 +995,9 @@ function Invoke-TsvcHardwareCollection {
         [string]$Destination,
         [Collections.IDictionary]$TrustedAnchors,
         [string]$VisualStudioRoot,
-        [string]$WindowsSdkVersion
+        [string]$WindowsSdkVersion,
+        [string]$ReceiptPath,
+        [string]$ReceiptSha256
     )
     $hostIsWindows = [Runtime.InteropServices.RuntimeInformation]::IsOSPlatform(
         [Runtime.InteropServices.OSPlatform]::Windows
@@ -927,17 +1006,22 @@ function Invoke-TsvcHardwareCollection {
     Assert-TsvcNativeArm64Host -HostIsWindows $hostIsWindows -Architecture $architecture
 
     $workspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-    if ($null -eq $TrustedAnchors) {
-        $TrustedAnchors = Get-LiveTsvcTrustedAnchors -WorkspaceRoot $workspace `
-            -VisualStudioRoot $VisualStudioRoot `
-            -WindowsSdkVersion $WindowsSdkVersion
-    }
     $rootPath = [IO.Path]::GetFullPath($Root)
-    Assert-TsvcBuildIndex -Root $rootPath
-    $builds = [ordered]@{}
-    foreach ($variant in $script:TsvcVariants) {
-        $builds[$variant] = Get-TsvcVariantBuild -Root $rootPath `
-            -Variant $variant -TrustedAnchors $TrustedAnchors
+    if ($ReceiptPath) {
+        $builds = Import-TsvcBuildReceipt -Root $rootPath -WorkspaceRoot $workspace `
+            -Path $ReceiptPath -ExpectedSha256 $ReceiptSha256
+    } else {
+        if ($null -eq $TrustedAnchors) {
+            $TrustedAnchors = Get-LiveTsvcTrustedAnchors -WorkspaceRoot $workspace `
+                -VisualStudioRoot $VisualStudioRoot `
+                -WindowsSdkVersion $WindowsSdkVersion
+        }
+        Assert-TsvcBuildIndex -Root $rootPath
+        $builds = [ordered]@{}
+        foreach ($variant in $script:TsvcVariants) {
+            $builds[$variant] = Get-TsvcVariantBuild -Root $rootPath `
+                -Variant $variant -TrustedAnchors $TrustedAnchors
+        }
     }
     $systemUcrt = Join-Path $env:SystemRoot 'System32\ucrtbase.dll'
     $ucrt = Get-FileIdentity -Path $systemUcrt -Name 'ucrtbase.dll'
@@ -957,8 +1041,11 @@ function Invoke-TsvcHardwareCollection {
             [void][IO.Directory]::CreateDirectory($runRoot)
             $privateExecutable = Join-Path $runRoot 'tsvc.exe'
             Copy-Item -LiteralPath $build.path -Destination $privateExecutable
+            Assert-TsvcFileHash $privateExecutable $build.sha256 "TSVC staged executable hash for $variant"
             foreach ($item in $runtime) {
-                Copy-Item -LiteralPath $item.source -Destination (Join-Path $runRoot $item.identity.name)
+                $privateRuntime = Join-Path $runRoot $item.identity.name
+                Copy-Item -LiteralPath $item.source -Destination $privateRuntime
+                Assert-TsvcFileHash $privateRuntime $item.identity.sha256 "TSVC staged VC runtime hash for $variant"
             }
             $runs = @(1..3 | ForEach-Object {
                 Invoke-NativeTsvcRun -Executable $privateExecutable -WorkingDirectory $runRoot
@@ -994,6 +1081,18 @@ function Invoke-TsvcHardwareCollection {
 }
 
 if (-not $LibraryOnly) {
-    Invoke-TsvcHardwareCollection -Root $BuildRoot -Destination $OutputPath `
-        -VisualStudioRoot $VisualStudioRoot -WindowsSdkVersion $WindowsSdkVersion
+    if ([bool]$BuildReceipt -ne [bool]$BuildReceiptSha256 -or ($WriteBuildReceipt -and $BuildReceipt)) {
+        throw 'Use -WriteBuildReceipt alone to export, or supply both -BuildReceipt and -BuildReceiptSha256 to collect.'
+    }
+    if ($WriteBuildReceipt) {
+        $workspace = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+        $anchors = Get-LiveTsvcTrustedAnchors -WorkspaceRoot $workspace `
+            -VisualStudioRoot $VisualStudioRoot -WindowsSdkVersion $WindowsSdkVersion
+        Export-TsvcBuildReceipt -Root ([IO.Path]::GetFullPath($BuildRoot)) `
+            -Destination $WriteBuildReceipt -TrustedAnchors $anchors
+    } else {
+        Invoke-TsvcHardwareCollection -Root $BuildRoot -Destination $OutputPath `
+            -VisualStudioRoot $VisualStudioRoot -WindowsSdkVersion $WindowsSdkVersion `
+            -ReceiptPath $BuildReceipt -ReceiptSha256 $BuildReceiptSha256
+    }
 }
