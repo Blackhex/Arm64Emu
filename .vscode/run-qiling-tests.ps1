@@ -2005,6 +2005,9 @@ function Get-WindowsTestEnvironment {
         QL_WINDOWS_ARM64EC_ROOTFS = 'Qiling/examples/rootfs/arm64ec_windows'
         QL_WINDOWS_ARM64EC_RUNTIME_SAMPLES = 'build/guests/arm64ec_windows_runtime/samples.json'
         QL_WINDOWS_ARM64EC_RUNTIME_ROOTFS = 'Qiling/examples/rootfs/arm64ec_windows_runtime'
+        QL_WINDOWS_TSVC_SAMPLES = 'build/guests/tsvc/samples.json'
+        QL_WINDOWS_ARM64_TSVC_ROOTFS = 'Qiling/examples/rootfs/arm64_windows_tsvc'
+        QL_WINDOWS_ARM64EC_TSVC_ROOTFS = 'Qiling/examples/rootfs/arm64ec_windows_tsvc'
         QL_WINDOWS_ROOTFS_ROOT = 'build\qiling-pe-fixtures'
         QL_CORE_ROOTFS_ROOT = 'build\qiling-core-fixtures'
     }
@@ -2199,6 +2202,16 @@ verify_windows_pe(Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
                 $arguments = @('-NoProfile', '-File', $setupScript, '-SampleSet', 'Arm64ECRuntime', '-Rootfs',
                     $environment.QL_WINDOWS_ARM64EC_RUNTIME_ROOTFS, '-SampleManifest', $environment.QL_WINDOWS_ARM64EC_RUNTIME_SAMPLES, '-VerifyOnly')
                 $hint = 'Verify/Windows ARM64EC runtime rootfs'
+            }
+            'arm64_windows_tsvc' {
+                $arguments = @('-NoProfile', '-File', $setupScript, '-SampleSet', 'Tsvc', '-Rootfs',
+                    $environment.QL_WINDOWS_ARM64_TSVC_ROOTFS, '-SampleManifest', $environment.QL_WINDOWS_TSVC_SAMPLES, '-VerifyOnly')
+                $hint = 'Verify/Windows ARM64 TSVC rootfs'
+            }
+            'arm64ec_windows_tsvc' {
+                $arguments = @('-NoProfile', '-File', $setupScript, '-SampleSet', 'TsvcArm64EC', '-Rootfs',
+                    $environment.QL_WINDOWS_ARM64EC_TSVC_ROOTFS, '-SampleManifest', $environment.QL_WINDOWS_TSVC_SAMPLES, '-VerifyOnly')
+                $hint = 'Verify/Windows ARM64EC TSVC rootfs'
             }
             { $_ -in @('x86_windows', 'x8664_windows', 'x86_windows_runtime', 'x8664_windows_runtime') } {
                 $executable = $Python

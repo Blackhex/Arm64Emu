@@ -146,7 +146,8 @@
         "Build/Qiling/Test/Windows ARM64 C MD",
         "Build/Qiling/Test/Windows ARM64 C++",
         "Build/Qiling/Test/Windows ARM64EC Foundation",
-        "Build/Qiling/Test/Windows ARM64EC Runtime"
+        "Build/Qiling/Test/Windows ARM64EC Runtime",
+        "Build/Qiling/Test/Windows TSVC"
       ],
       "dependsOrder": "sequence",
       "group": "build",
@@ -160,7 +161,8 @@
         "Build/Qiling/Test/Windows ARM64 C MD",
         "Build/Qiling/Test/Windows ARM64 C++",
         "Build/Qiling/Test/Windows ARM64EC Foundation",
-        "Build/Qiling/Test/Windows ARM64EC Runtime"
+        "Build/Qiling/Test/Windows ARM64EC Runtime",
+        "Build/Qiling/Test/Windows TSVC"
       ],
       "dependsOrder": "sequence",
       "group": "build",
@@ -208,6 +210,21 @@
         "-File",
         "${workspaceFolder}/.vscode/collect-tsvc-hardware-goldens.ps1"
       ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Build/Qiling/Test/Windows TSVC",
+      "detail": "Build the reduced, full-coverage, and x64-oracle TSVC variant matrix.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/build-windows-arm64.ps1",
+        "-SampleSet",
+        "Tsvc"
+      ],
+      "group": "build",
       "problemMatcher": []
     },
     {
@@ -1558,9 +1575,231 @@
       ],
       "dependsOrder": "sequence",
       "problemMatcher": []
+    },
+    {
+      "label": "Setup/Windows ARM64 TSVC rootfs",
+      "detail": "Collect the native TSVC matrix dependencies into its isolated Windows ARM64 fixture.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-SampleSet",
+        "Tsvc"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify/Windows ARM64 TSVC rootfs",
+      "detail": "Verify the native TSVC fixture and exact build identities without acquiring or repairing it.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-SampleSet",
+        "Tsvc",
+        "-VerifyOnly"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Setup/Windows ARM64EC TSVC rootfs",
+      "detail": "Collect the ARM64EC TSVC matrix dependencies into its isolated Windows fixture.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-SampleSet",
+        "TsvcArm64EC"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Verify/Windows ARM64EC TSVC rootfs",
+      "detail": "Verify the ARM64EC TSVC fixture and exact build identities without acquiring or repairing it.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/setup-windows-arm64-md.ps1",
+        "-SampleSet",
+        "TsvcArm64EC",
+        "-VerifyOnly"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows TSVC/Release",
+      "detail": "Run one selected TSVC variant with the Release backend and print its parsed oracle comparison.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "tests.tools.tsvc",
+        "run",
+        "--variant",
+        "${input:windowsTsvcVariant}",
+        "--backend",
+        "Release"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": [
+        "Build/Host/Release",
+        "Build/Qiling/Test/Windows TSVC",
+        "Verify/Windows ARM64 TSVC rootfs",
+        "Verify/Windows ARM64EC TSVC rootfs"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/Windows TSVC/Debug",
+      "detail": "Run one selected TSVC variant with the Debug backend and print its parsed oracle comparison.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "tests.tools.tsvc",
+        "run",
+        "--variant",
+        "${input:windowsTsvcVariant}",
+        "--backend",
+        "Debug"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}/Qiling",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Build/Qiling/Test/Windows TSVC",
+        "Verify/Windows ARM64 TSVC rootfs",
+        "Verify/Windows ARM64EC TSVC rootfs"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/Release",
+      "detail": "Run the Windows TSVC Deep domain on the Release backend.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Release",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "windows_tsvc"
+      ],
+      "dependsOn": [
+        "Build/Host/Release",
+        "Build/Qiling/Test/Windows TSVC",
+        "Verify/Windows ARM64 TSVC rootfs",
+        "Verify/Windows ARM64EC TSVC rootfs"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/Debug",
+      "detail": "Run the Windows TSVC Deep domain on the Debug backend.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile",
+        "-File",
+        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend",
+        "Debug",
+        "-Tier",
+        "deep",
+        "-Live",
+        "-FastWorkers",
+        "logical",
+        "-Domain",
+        "windows_tsvc"
+      ],
+      "dependsOn": [
+        "Build/Host/Debug",
+        "Build/Qiling/Test/Windows TSVC",
+        "Verify/Windows ARM64 TSVC rootfs",
+        "Verify/Windows ARM64EC TSVC rootfs"
+      ],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
     }
   ],
   "inputs": [
+    {
+      "id": "windowsTsvcVariant",
+      "type": "pickString",
+      "description": "Windows TSVC variant",
+      "default": "arm64-mt-precise",
+      "options": [
+        "arm64-mt-precise",
+        "arm64-mt-fast",
+        "arm64-md-precise",
+        "arm64-md-fast",
+        "arm64ec-mt-precise",
+        "arm64ec-mt-fast",
+        "arm64ec-md-precise",
+        "arm64ec-md-fast"
+      ]
+    },
     {
       "id": "sample",
       "type": "pickString",
