@@ -83,6 +83,13 @@ local backends, for 72 official guest records. The three no-CRT foundation
 arrangements and six normal runtime/type identities remain separate regression
 sets. This is bounded workload evidence, not unrestricted parity.
 
+The TSVC Phase 1 harness has passing static and host-tool Smoke/Deep selections
+on both backends, but no TSVC guest-runtime variant is accepted. All sixteen
+baseline attempts stopped at documented harness prerequisites before checksum
+or dynamic coverage evidence. This leaves TSVC compatibility **unverified**;
+it is not evidence that a candidate emulator defect exists or does not exist.
+See the [Phase 1 baseline](superpowers/tsvc-phase-1-baseline.md).
+
 The x64-only selection contains 28 cases, tested on **both Release and Debug**.
 Each configuration produced **26 passes, zero failures or errors, two skips,
 and no timeouts**. The selected x64 suite passes with the documented skips.
@@ -323,6 +330,10 @@ Recorded application evidence includes:
    handler/unwind ownership, rethrow and cleanup identity, full-width
    checkpoint state, initialization, cache behavior, audit closure and
    qualified exit.
+- TSVC Phase 1 static/build/fixture evidence on Release and Debug: 21 Smoke and
+  29 Deep nodes passed per backend. The eight guest variants remain
+  discovery-only because all sixteen runtime attempts were blocked before
+  execution; no TSVC emulator capability is claimed.
 
 These checks are workload evidence, not exhaustive API or ISA conformance.
 ARM64 broad dynamic-CRT compatibility beyond the verified native C workload,

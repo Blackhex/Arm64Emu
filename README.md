@@ -124,6 +124,12 @@ reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
 | `Build/Qiling/Test/Windows ARM64 C++` | Build all eight ARM64 C++ sample variants under `build/guests/arm64_windows_cpp`, covering `/MT` and `/MD` across the four supported workloads. |
 | `Build/Qiling/Test/Windows ARM64EC Foundation` | Build the no-CRT Windows ARM64EC/x64 foundation sample set under `build/guests/arm64ec_windows`. |
 | `Build/Qiling/Test/Windows ARM64EC Runtime` | Build all six normal C/C++ runtime/type identities under `build/guests/arm64ec_windows_runtime`. |
+| `Build/Qiling/Test/Windows TSVC` | Build the eight reduced and eight full ARM64/ARM64EC TSVC variants plus the x64 golden reference. |
+| `Setup/Windows ARM64 TSVC rootfs` / `Verify/Windows ARM64 TSVC rootfs` | Create or verify the private native TSVC fixture and its exact build identities. |
+| `Setup/Windows ARM64EC TSVC rootfs` / `Verify/Windows ARM64EC TSVC rootfs` | Create or verify the private ARM64EC TSVC fixture and selected-view dependency closure. |
+| `Run/Windows TSVC/Release` / `Run/Windows TSVC/Debug` | Run one discovery variant with golden and C1/C2 reporting; unaccepted variants remain CLI-only. |
+| `Test/Qiling/Windows TSVC/Release` / `Test/Qiling/Windows TSVC/Debug` | Select the TSVC domain. The committed accepted-variant tuple is currently empty; see the Phase 1 baseline. |
+| `Collect/TSVC hardware goldens` | On native Windows ARM64 only, collect three exact runs for every current executable. |
 | `Setup/Windows ARM64EC runtime rootfs` | Regenerate the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime` from the retained static rootfs, pinned UCRT and installed Build Tools VC runtime. Explicit acquisition overrides remain supported. |
 | `Verify/Windows ARM64EC runtime rootfs` | Verify installed runtime identities and dependency closures without original acquisition directories. |
 | `Run/Windows ARM64EC runtime/Release` / `Run/Windows ARM64EC runtime/Debug` | Choose a runtime identity and run explicit hybrid mode with its dedicated profile; defaults to uncached execution. |
@@ -154,6 +160,19 @@ reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
 | `Setup/Windows ARM64EC rootfs` | Collect the ARM64EC foundation dependencies into the isolated `Qiling/examples/rootfs/arm64ec_windows` fixture. |
 | `Verify/Windows ARM64EC rootfs` | Re-validate the installed ARM64EC fixture, sample identities, and dependency closure without requiring original acquisition directories. |
 | `Clean/Release` / `Clean/Debug` | Remove native outputs for that configuration, retaining sources and the Python environment. |
+
+### Windows ARM64 TSVC
+
+The [TSVC Phase 1 baseline](docs/superpowers/tsvc-phase-1-baseline.md) built
+and verified the canonical 17-output matrix and the private native and ARM64EC
+fixtures. The focused domain passed 21 Smoke and 29 Deep nodes on each of the
+Release and Debug backends.
+
+No TSVC guest variant is accepted yet. All sixteen baseline attempts stopped
+at documented harness prerequisites before checksum or dynamic coverage
+evidence, so all eight variants remain CLI discovery-only and no emulator gap
+label is claimed. Certification hardware freshness also remains unavailable
+until real three-run ARM64 hardware evidence is collected.
 
 Focused Windows domain tasks retain their build and fixture-verification
 dependencies. Tier tasks do not build or acquire fixtures. Test aggregates

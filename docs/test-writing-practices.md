@@ -233,6 +233,14 @@ Build success from independent observations:
 | Normal completion | Observed termination with the expected status, not just a default zero exit field or a timeout return |
 | Exception/lifetime semantics | Ordered catch/destructor events, payload and rethrow identity, and cleanup of partially constructed objects |
 
+For TSVC baseline discovery, record every backend/variant tuple even when it
+fails before execution. A pre-execution result names the prerequisite and raw
+evidence path; fields the receipt did not measure stay explicitly unavailable.
+Do not infer a candidate throughput, API, hybrid-coordinator, or exact-answer
+emulator gap from an empty stdout, fixture error, callback error, or other
+harness failure. Admit a variant to normal pytest only after golden and C1/C2
+pass on both backends.
+
 The [static-C success predicate](../Qiling/tests/support/windows_pe.py#L57) requires output,
 visited native symbols, observed termination and the exit code. The
 [C++ exception acceptance test](../Qiling/tests/test_windows_arm64_cpp_exceptions.py#L820)
