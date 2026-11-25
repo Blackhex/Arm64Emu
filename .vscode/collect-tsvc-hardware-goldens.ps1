@@ -63,6 +63,183 @@ function Get-TsvcFileSha256 {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
 }
 
+function Initialize-TsvcPathIdentityNative {
+    if ($null -ne ('Arm64EmuTsvcPathIdentityNative' -as [type])) {
+        return
+    }
+    Add-Type -TypeDefinition @'
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+public static class Arm64EmuTsvcPathIdentityNative
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileTime
+    {
+        public uint Low;
+        public uint High;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ByHandleFileInformation
+    {
+        public uint FileAttributes;
+        public FileTime CreationTime;
+        public FileTime LastAccessTime;
+        public FileTime LastWriteTime;
+        public uint VolumeSerialNumber;
+        public uint FileSizeHigh;
+        public uint FileSizeLow;
+        public uint NumberOfLinks;
+        public uint FileIndexHigh;
+        public uint FileIndexLow;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern SafeFileHandle CreateFileW(
+        string path,
+        uint desiredAccess,
+        uint shareMode,
+        IntPtr securityAttributes,
+        uint creationDisposition,
+        uint flagsAndAttributes,
+        IntPtr templateFile);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetFinalPathNameByHandleW(
+        SafeFileHandle handle,
+        StringBuilder path,
+        uint pathLength,
+        uint flags);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetFileInformationByHandle(
+        SafeFileHandle handle,
+        out ByHandleFileInformation information);
+
+    public static string[] Resolve(string path)
+    {
+        const uint ShareReadWriteDelete = 0x7;
+        const uint OpenExisting = 3;
+        const uint FileFlagBackupSemantics = 0x02000000;
+        const uint VolumeNameGuid = 0x1;
+        using (SafeFileHandle handle = CreateFileW(
+            path,
+            0,
+            ShareReadWriteDelete,
+            IntPtr.Zero,
+            OpenExisting,
+            FileFlagBackupSemantics,
+            IntPtr.Zero))
+        {
+            if (handle.IsInvalid)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            StringBuilder buffer = new StringBuilder(1024);
+            uint length = GetFinalPathNameByHandleW(
+                handle, buffer, (uint)buffer.Capacity, VolumeNameGuid);
+            if (length == 0)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            if (length >= buffer.Capacity)
+            {
+                buffer = new StringBuilder((int)length + 1);
+                length = GetFinalPathNameByHandleW(
+                    handle, buffer, (uint)buffer.Capacity, VolumeNameGuid);
+                if (length == 0)
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+
+            ByHandleFileInformation information;
+            if (!GetFileInformationByHandle(handle, out information))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            ulong fileIndex =
+                ((ulong)information.FileIndexHigh << 32) |
+                information.FileIndexLow;
+            string fileId =
+                information.VolumeSerialNumber.ToString("x8") + ":" +
+                fileIndex.ToString("x16");
+            return new string[] { buffer.ToString(), fileId };
+        }
+    }
+}
+'@
+}
+
+function Get-TsvcFilesystemIdentity {
+    param([string]$Path, [switch]$AllowMissing)
+    $fullPath = [IO.Path]::GetFullPath($Path)
+    if ([IO.File]::Exists($fullPath) -or [IO.Directory]::Exists($fullPath)) {
+        Initialize-TsvcPathIdentityNative
+        $resolved = [Arm64EmuTsvcPathIdentityNative]::Resolve($fullPath)
+        return [pscustomobject]@{
+            exists = $true
+            canonical_path = [string]$resolved[0]
+            file_id = [string]$resolved[1]
+        }
+    }
+    if (-not $AllowMissing) {
+        throw "TSVC filesystem identity path is unavailable: $fullPath"
+    }
+
+    $components = [Collections.Generic.List[string]]::new()
+    $ancestor = $fullPath
+    while (-not [IO.Directory]::Exists($ancestor)) {
+        if ([IO.File]::Exists($ancestor)) {
+            throw "TSVC receipt destination ancestor is not a directory: $ancestor"
+        }
+        try {
+            $attributes = [IO.File]::GetAttributes($ancestor)
+            if (($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "TSVC receipt destination has an unresolved reparse ancestor: $ancestor"
+            }
+        } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+        }
+        $trimmed = $ancestor.TrimEnd('\', '/')
+        $leaf = [IO.Path]::GetFileName($trimmed)
+        $parent = [IO.Path]::GetDirectoryName($trimmed)
+        if ([string]::IsNullOrEmpty($leaf) -or
+            [string]::IsNullOrEmpty($parent) -or $parent -ceq $ancestor) {
+            throw "TSVC receipt destination has no resolvable ancestor: $fullPath"
+        }
+        $components.Insert(0, $leaf)
+        $ancestor = $parent
+    }
+
+    $ancestorIdentity = Get-TsvcFilesystemIdentity -Path $ancestor
+    $canonicalPath = [string]$ancestorIdentity.canonical_path
+    foreach ($component in $components) {
+        $canonicalPath = [IO.Path]::Combine($canonicalPath, $component)
+    }
+    return [pscustomobject]@{
+        exists = $false
+        canonical_path = $canonicalPath
+        file_id = $null
+    }
+}
+
+function Resolve-TsvcReceiptPathIdentity {
+    param(
+        [string]$Path,
+        [switch]$AllowMissing,
+        [scriptblock]$IdentityResolver
+    )
+    $identity = if ($null -eq $IdentityResolver) {
+        Get-TsvcFilesystemIdentity -Path $Path -AllowMissing:$AllowMissing
+    } else {
+        & $IdentityResolver -Path $Path -AllowMissing:$AllowMissing
+    }
+    if ($null -eq $identity -or
+        [string]::IsNullOrWhiteSpace([string]$identity.canonical_path) -or
+        ($identity.exists -and
+            [string]::IsNullOrWhiteSpace([string]$identity.file_id))) {
+        throw "Invalid TSVC filesystem identity for path: $Path"
+    }
+    return $identity
+}
+
 function Assert-TsvcFileHash {
     param([string]$Path, [object]$ExpectedSha256, [string]$Label)
     Assert-Sha256 $ExpectedSha256 "$Label digest"
@@ -885,20 +1062,39 @@ function New-TsvcVariantBuild {
 }
 
 function Assert-TsvcBuildReceiptDestination {
-    param([string]$Root, [string]$Destination, [string[]]$ValidatedPaths)
+    param(
+        [string]$Root,
+        [string]$Destination,
+        [string[]]$ValidatedPaths,
+        [scriptblock]$IdentityResolver
+    )
+    $rootIdentity = Resolve-TsvcReceiptPathIdentity -Path $Root `
+        -IdentityResolver $IdentityResolver
+    $destinationIdentity = Resolve-TsvcReceiptPathIdentity -Path $Destination `
+        -AllowMissing -IdentityResolver $IdentityResolver
     $rootPath = [IO.Path]::TrimEndingDirectorySeparator(
-        [IO.Path]::GetFullPath($Root))
-    $destinationPath = [IO.Path]::GetFullPath($Destination)
+        [string]$rootIdentity.canonical_path)
+    $destinationPath = [IO.Path]::TrimEndingDirectorySeparator(
+        [string]$destinationIdentity.canonical_path)
     $comparison = [StringComparison]::OrdinalIgnoreCase
-    if ($destinationPath.Equals($rootPath, $comparison) -or
+    if (($destinationIdentity.exists -and
+            [string]$destinationIdentity.file_id -ceq
+            [string]$rootIdentity.file_id) -or
+        $destinationPath.Equals($rootPath, $comparison) -or
         $destinationPath.StartsWith(
             $rootPath + [IO.Path]::DirectorySeparatorChar, $comparison)) {
-        throw 'TSVC build receipt destination must be outside the validated build root.'
+        throw 'TSVC build receipt destination resolves inside the validated build root.'
     }
     foreach ($path in $ValidatedPaths) {
-        $validatedPath = [IO.Path]::GetFullPath($path)
-        if ($destinationPath.Equals($validatedPath, $comparison)) {
-            throw "TSVC build receipt destination collides with a validated file: $validatedPath"
+        $validatedIdentity = Resolve-TsvcReceiptPathIdentity -Path $path `
+            -IdentityResolver $IdentityResolver
+        $validatedPath = [IO.Path]::TrimEndingDirectorySeparator(
+            [string]$validatedIdentity.canonical_path)
+        if (($destinationIdentity.exists -and
+                [string]$destinationIdentity.file_id -ceq
+                [string]$validatedIdentity.file_id) -or
+            $destinationPath.Equals($validatedPath, $comparison)) {
+            throw "TSVC build receipt destination collides with a validated filesystem identity: $validatedPath"
         }
     }
     return $destinationPath
