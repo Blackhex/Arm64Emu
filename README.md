@@ -58,13 +58,17 @@ archive certification evidence or private fixture inputs that are not present
 in another source of truth.
 
 After a clean, run `.vscode/setup.ps1`, initialize the rootfs submodule with
-`Setup/Qiling rootfs`, rebuild the required host and guest tasks, and restore
-the private static Windows ARM64 `System32` and registry inputs with
-`Setup/Windows ARM64 rootfs`. Restore the pinned UCRT from the URL documented
-below if `build/` was removed. The dynamic and ARM64EC setup tasks can then
-rebuild their closures from retained static/root inputs and installed Build
-Tools. `Verify/... rootfs` tasks only verify installed fixtures; they do not
-replace missing private acquisitions or deleted historical evidence.
+`Setup/Qiling rootfs`, and recreate the derived PE fixture tree with
+`.venv\Scripts\python.exe -m tests.tools.core_fixtures prepare-windows-pe` from
+`Qiling/`. Restore or recollect the private x86 and x86-64 DLLs and registry
+hives into `build\qiling-pe-fixtures`; `Setup/Qiling rootfs` alone does not
+populate this ignored runtime tree. Rebuild the required host and guest tasks,
+then restore the private static Windows ARM64 `System32` and registry inputs
+with `Setup/Windows ARM64 rootfs`. Restore the pinned UCRT from the URL
+documented below if `build/` was removed. The dynamic and ARM64EC setup tasks
+can then rebuild their closures from retained static/root inputs and installed
+Build Tools. `Verify/... rootfs` tasks only verify installed fixtures; they do
+not replace missing private acquisitions or deleted historical evidence.
 
 ## Tasks
 
