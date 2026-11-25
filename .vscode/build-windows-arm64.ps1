@@ -1491,11 +1491,6 @@ if ($SampleSet -eq 'Tsvc') {
             } else {
                 $tsvcToolPaths.arm64Linker
             }
-            $machine = @{
-                arm64 = 'ARM64'
-                arm64ec = 'ARM64EC'
-                x64 = 'X64'
-            }[$build.Architecture]
             $identityDirectory = Get-NormalizedPath -Path (Join-Path $tsvcRoot $build.Id)
             $workDirectory = Get-NormalizedPath -Path (
                 Join-Path $tsvcRoot ".work/$($build.Id.Replace('/', '-'))")
@@ -1504,100 +1499,37 @@ if ($SampleSet -eq 'Tsvc') {
             $mapFile = Join-Path $identityDirectory 'tsvc.map'
             $programPdb = Join-Path $identityDirectory 'tsvc.pdb'
 
-            $commonCompilerArguments = @(
-                '/nologo', '/W4', '/O2', '/GL-', '/Zi', '/TC', '/std:c17', '/Brepro',
-                "/fp:$($build.FloatingPoint)", "/$($build.RuntimeLibrary)",
-                "/pathmap:$workspaceRoot=."
-            )
-            if ($build.Architecture -eq 'arm64ec') {
-                $commonCompilerArguments += @('/arm64EC', '/arch:armv8.0')
-            } elseif ($build.Architecture -eq 'arm64') {
-                $commonCompilerArguments += '/arch:armv8.0'
-            }
-            foreach ($directory in @($tsvcSourceDirectory, $tsvcToolsetInclude) + $tsvcSdkIncludes) {
-                $commonCompilerArguments += "/I$directory"
-            }
-            if ($build.SizeMode -eq 'reduced') {
-                $commonCompilerArguments += "/DTSVC_CONFIG=`"$tsvcConfig`""
-            }
-
-            $plannedObjects = @()
-            foreach ($sourceName in @('tsc.c', 'dummy.c')) {
-                $baseName = [System.IO.Path]::GetFileNameWithoutExtension($sourceName)
-                $sourcePath = Get-NormalizedPath -Path (Join-Path $tsvcSourceDirectory $sourceName)
-                $objectPath = Join-Path $workDirectory "$baseName.obj"
-                $compilerPdb = Join-Path $workDirectory "$baseName.pdb"
-                $arguments = @($commonCompilerArguments) + @(
-                    "/Fo$objectPath", "/Fd$compilerPdb", '/c', $sourcePath)
-                $plannedObjects += [pscustomobject]@{
-                    Name = $baseName
-                    Source = $sourceName
-                    Path = $objectPath
-                    CompilerPdb = $compilerPdb
-                    Arguments = $arguments
-                }
-            }
-
-            $linkArguments = @(
-                '/nologo', "/MACHINE:$machine", '/SUBSYSTEM:CONSOLE', '/INCREMENTAL:NO',
-                '/DEBUG:FULL', '/OPT:NOICF', '/Brepro', '/PDBALTPATH:%_PDB%', '/VERBOSE:LIB',
-                "/MAP:$mapFile", "/PDB:$programPdb", "/OUT:$executable"
-            )
-            $linkArguments += @($plannedObjects | ForEach-Object { $_.Path })
-            foreach ($directory in @($tsvcLibraryDirectories[$targetArchitecture])) {
-                $linkArguments += "/LIBPATH:$directory"
-            }
-
             $toolRecords = @(
                 [ordered]@{ role = 'compiler'; path = $compiler; sha256 = Get-FileSha256 -Path $compiler },
                 [ordered]@{ role = 'linker'; path = $linker; sha256 = Get-FileSha256 -Path $linker }
             )
-            $fingerprintInputs = @($tsvcInputRecords | ForEach-Object {
-                [ordered]@{
-                    name = $_.name
-                    path = $_.path
-                    sha256 = $_.sha256
-                    consumed = $(if ($_.name -eq 'tsvc_size_min.h') {
-                        $build.SizeMode -eq 'reduced'
-                    } else { $true })
-                }
-            })
-            $fingerprint = [ordered]@{
-                schema = 1
-                builder = [ordered]@{
+            $recipePlan = New-TsvcBuildRecipePlan -Build $build `
+                -WorkspaceRoot $workspaceRoot `
+                -Builder ([ordered]@{
                     path = Get-NormalizedPath -Path $PSCommandPath
                     sha256 = Get-FileSha256 -Path $PSCommandPath
-                }
-                descriptorHelper = [ordered]@{
+                }) `
+                -DescriptorHelper ([ordered]@{
                     path = $tsvcDescriptorHelper
                     sha256 = Get-FileSha256 -Path $tsvcDescriptorHelper
-                }
-                id = $build.Id
-                architecture = $build.Architecture
-                runtimeLibrary = $build.RuntimeLibrary
-                floatingPoint = $build.FloatingPoint
-                sizeMode = $build.SizeMode
-                cpuModel = $build.CpuModel
-                inputs = $fingerprintInputs
-                toolsetDirectory = $tsvcToolsetDirectory
-                toolsetVersion = $tsvcToolset.Version.ToString()
-                windowsSdkRoot = $tsvcSdkRoot
-                windowsSdkVersion = $tsvcSdk.Version
-                tools = $toolRecords
-                includeDirectories = @($tsvcSourceDirectory, $tsvcToolsetInclude) + $tsvcSdkIncludes
-                libraryDirectories = @($tsvcLibraryDirectories[$targetArchitecture])
-                artifacts = @('tsvc.exe', 'tsvc.map', 'tsvc.pdb')
-                objects = @($plannedObjects | ForEach-Object {
-                    [ordered]@{
-                        name = $_.Name
-                        source = $_.Source
-                        compiler = $compiler
-                        arguments = $_.Arguments
-                    }
-                })
-                module = [ordered]@{ linker = $linker; arguments = $linkArguments }
-            }
-            $fingerprintText = $fingerprint | ConvertTo-Json -Depth 16 -Compress
+                }) `
+                -InputRecords $tsvcInputRecords `
+                -ToolsetDirectory $tsvcToolsetDirectory `
+                -ToolsetVersion $tsvcToolset.Version.ToString() `
+                -WindowsSdkRoot $tsvcSdkRoot `
+                -WindowsSdkVersion $tsvcSdk.Version `
+                -ToolRecords $toolRecords `
+                -IncludeDirectories (@($tsvcSourceDirectory, $tsvcToolsetInclude) + $tsvcSdkIncludes) `
+                -LibraryDirectories @($tsvcLibraryDirectories[$targetArchitecture]) `
+                -SourceDirectory $tsvcSourceDirectory `
+                -ConfigPath $tsvcConfig `
+                -IdentityDirectory $identityDirectory `
+                -WorkDirectory $workDirectory
+            $plannedObjects = @($recipePlan.PlannedObjects)
+            $linkArguments = @($recipePlan.LinkArguments)
+            $fingerprintInputs = @($recipePlan.FingerprintInputs)
+            $fingerprint = $recipePlan.Recipe
+            $fingerprintText = $recipePlan.FingerprintText
 
             $existing = $null
             if (Test-Path -LiteralPath $manifestFile -PathType Leaf) {

@@ -18,6 +18,12 @@ $script:TsvcVariants = @(
     'arm64ec-md-precise',
     'arm64ec-md-fast'
 )
+$script:TsvcDescriptorHelper = [IO.Path]::GetFullPath(
+    (Join-Path $PSScriptRoot 'tsvc-build-descriptors.ps1'))
+if (-not (Test-Path -LiteralPath $script:TsvcDescriptorHelper -PathType Leaf)) {
+    throw "TSVC build descriptor helper is unavailable: $script:TsvcDescriptorHelper"
+}
+. $script:TsvcDescriptorHelper
 
 function Assert-ExactKeys {
     param(
@@ -570,46 +576,128 @@ function Assert-TsvcBuildManifest {
     if ((Get-CanonicalJson @($bound.libraries)) -cne (Get-CanonicalJson $libraries)) {
         throw "TSVC build manifest fingerprint libraries mismatch for $Variant."
     }
-    Assert-ExactKeys $recipe @(
-        'schema', 'builder', 'descriptorHelper', 'id', 'architecture',
-        'runtimeLibrary', 'floatingPoint', 'sizeMode', 'cpuModel', 'inputs',
-        'toolsetDirectory', 'toolsetVersion', 'windowsSdkRoot',
-        'windowsSdkVersion', 'tools', 'includeDirectories',
-        'libraryDirectories', 'artifacts', 'objects', 'module'
-    ) "TSVC build manifest fingerprint recipe for $Variant"
-    foreach ($recordName in @('builder', 'descriptorHelper')) {
-        if ($recipe[$recordName] -isnot [Collections.IDictionary]) {
-            throw "TSVC build manifest fingerprint $recordName for $Variant must be an object."
-        }
-        Assert-ExactKeys $recipe[$recordName] @('path', 'sha256') "TSVC build manifest fingerprint $recordName for $Variant"
-        Assert-LiveFileRecord $recipe[$recordName] "TSVC build manifest fingerprint $recordName for $Variant"
+
+    $build = @(Get-TsvcBuildDescriptors | Where-Object { $_.Id -ceq $Variant })
+    if ($build.Count -ne 1) {
+        throw "TSVC build manifest has no trusted Task 2 descriptor for $Variant."
     }
-    foreach ($field in $expectedIdentity.Keys) {
-        if ($recipe[$field] -cne $expectedIdentity[$field]) {
-            throw "TSVC build manifest fingerprint identity mismatch for $Variant/$field."
+    $workspaceRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+    $builderPath = [IO.Path]::GetFullPath(
+        (Join-Path $PSScriptRoot 'build-windows-arm64.ps1'))
+    $builderRecord = [ordered]@{
+        path = $builderPath
+        sha256 = (Get-FileHash -LiteralPath $builderPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    $descriptorRecord = [ordered]@{
+        path = $script:TsvcDescriptorHelper
+        sha256 = (Get-FileHash -LiteralPath $script:TsvcDescriptorHelper -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+
+    $toolsetDirectory = [IO.Path]::GetFullPath([string]$toolchain.toolsetDirectory)
+    $sdkRoot = [IO.Path]::GetFullPath([string]$toolchain.windowsSdkRoot)
+    $sdkVersion = [string]$toolchain.windowsSdkVersion
+    $toolArchitecture = if ($expectedArchitecture -ceq 'x64') { 'x64' } else { 'arm64' }
+    $expectedTools = @(
+        [ordered]@{
+            role = 'compiler'
+            path = [IO.Path]::GetFullPath(
+                (Join-Path $toolsetDirectory "bin\Hostx64\$toolArchitecture\cl.exe"))
+            sha256 = ''
+        },
+        [ordered]@{
+            role = 'linker'
+            path = [IO.Path]::GetFullPath(
+                (Join-Path $toolsetDirectory "bin\Hostx64\$toolArchitecture\link.exe"))
+            sha256 = ''
+        }
+    )
+    foreach ($tool in $expectedTools) {
+        if (-not (Test-Path -LiteralPath $tool.path -PathType Leaf)) {
+            throw "TSVC build manifest trusted Task 2 tool is unavailable for ${Variant}: $($tool.path)"
+        }
+        $tool.sha256 = (
+            Get-FileHash -LiteralPath $tool.path -Algorithm SHA256
+        ).Hash.ToLowerInvariant()
+    }
+
+    $sourceDirectory = [IO.Path]::GetDirectoryName(
+        [IO.Path]::GetFullPath([string]$inputs[0].path))
+    foreach ($sourceInput in @($inputs[0], $inputs[1], $inputs[2])) {
+        if ([IO.Path]::GetDirectoryName(
+            [IO.Path]::GetFullPath([string]$sourceInput.path)) -cne $sourceDirectory) {
+            throw "TSVC build manifest trusted Task 2 source set mismatch for $Variant."
         }
     }
-    $recipeBindings = [ordered]@{
-        inputs = $inputs
-        toolsetDirectory = $toolchain.toolsetDirectory
-        toolsetVersion = $toolchain.toolsetVersion
-        windowsSdkRoot = $toolchain.windowsSdkRoot
-        windowsSdkVersion = $toolchain.windowsSdkVersion
-        tools = $tools
-        includeDirectories = @($toolchain.includeDirectories)
-        libraryDirectories = @($toolchain.libraryDirectories)
-        artifacts = @('tsvc.exe', 'tsvc.map', 'tsvc.pdb')
-        objects = $objects
-        module = [ordered]@{
-            linker = $Manifest.module.linker
-            arguments = @($Manifest.module.arguments)
+    $expectedIncludes = @(
+        $sourceDirectory,
+        [IO.Path]::GetFullPath((Join-Path $toolsetDirectory 'include')),
+        [IO.Path]::GetFullPath((Join-Path $sdkRoot "Include\$sdkVersion\ucrt")),
+        [IO.Path]::GetFullPath((Join-Path $sdkRoot "Include\$sdkVersion\shared")),
+        [IO.Path]::GetFullPath((Join-Path $sdkRoot "Include\$sdkVersion\um"))
+    )
+    $baseLibraryDirectories = @(
+        [IO.Path]::GetFullPath(
+            (Join-Path $toolsetDirectory "lib\$toolArchitecture")),
+        [IO.Path]::GetFullPath(
+            (Join-Path $sdkRoot "Lib\$sdkVersion\ucrt\$toolArchitecture")),
+        [IO.Path]::GetFullPath(
+            (Join-Path $sdkRoot "Lib\$sdkVersion\um\$toolArchitecture"))
+    )
+    $expectedLibraryDirectories = if ($expectedArchitecture -ceq 'arm64ec') {
+        @([IO.Path]::GetFullPath((Join-Path $toolsetDirectory 'lib\arm64ec'))) +
+            $baseLibraryDirectories
+    } else {
+        $baseLibraryDirectories
+    }
+    if ((Get-CanonicalJson @($toolchain.tools)) -cne
+        (Get-CanonicalJson $expectedTools) -or
+        (Get-CanonicalJson @($toolchain.includeDirectories)) -cne
+        (Get-CanonicalJson $expectedIncludes) -or
+        (Get-CanonicalJson @($toolchain.libraryDirectories)) -cne
+        (Get-CanonicalJson $expectedLibraryDirectories)) {
+        throw "TSVC build manifest does not match the trusted Task 2 toolchain recipe for $Variant."
+    }
+
+    $libraryPaths = @{}
+    foreach ($library in $libraries) {
+        $libraryPath = [IO.Path]::GetFullPath([string]$library.path)
+        if ($libraryPaths.ContainsKey($libraryPath)) {
+            throw "TSVC build manifest repeats a trusted Task 2 library for $Variant."
+        }
+        $libraryPaths[$libraryPath] = $true
+        $libraryParent = [IO.Path]::GetDirectoryName($libraryPath)
+        if ($libraryParent -cnotin $expectedLibraryDirectories) {
+            throw "TSVC build manifest library is outside the trusted Task 2 directories for ${Variant}: $libraryPath"
         }
     }
-    foreach ($field in $recipeBindings.Keys) {
-        if ((Get-CanonicalJson $recipe[$field]) -cne
-            (Get-CanonicalJson $recipeBindings[$field])) {
-            throw "TSVC build manifest fingerprint binding mismatch for $Variant/$field."
-        }
+
+    $trustedPlan = New-TsvcBuildRecipePlan -Build $build[0] `
+        -WorkspaceRoot $workspaceRoot `
+        -Builder $builderRecord `
+        -DescriptorHelper $descriptorRecord `
+        -InputRecords $inputs `
+        -ToolsetDirectory $toolsetDirectory `
+        -ToolsetVersion ([string]$toolchain.toolsetVersion) `
+        -WindowsSdkRoot $sdkRoot `
+        -WindowsSdkVersion $sdkVersion `
+        -ToolRecords $expectedTools `
+        -IncludeDirectories $expectedIncludes `
+        -LibraryDirectories $expectedLibraryDirectories `
+        -SourceDirectory $sourceDirectory `
+        -ConfigPath $configPath `
+        -IdentityDirectory $identityDirectory `
+        -WorkDirectory ([IO.Path]::GetFullPath(
+            (Join-Path $Root ".work\$($Variant.Replace('/', '-'))")))
+    if ([string]$bound.recipe -cne [string]$trustedPlan.FingerprintText -or
+        (Get-CanonicalJson $objects) -cne
+            (Get-CanonicalJson @($trustedPlan.Recipe.objects)) -or
+        (Get-CanonicalJson $Manifest.module) -cne
+            (Get-CanonicalJson ([ordered]@{
+                file = 'tsvc.exe'
+                linker = $trustedPlan.Recipe.module.linker
+                arguments = @($trustedPlan.Recipe.module.arguments)
+            }))) {
+        throw "TSVC build manifest does not match the trusted Task 2 recipe for $Variant."
     }
 }
 
