@@ -4,7 +4,7 @@ param(
     [string]$WindowsSdkVersion,
     [ValidateSet('MT', 'MD')]
     [string]$RuntimeLibrary = 'MT',
-    [ValidateSet('C', 'Cpp', 'Arm64EC', 'Arm64ECRuntime')]
+    [ValidateSet('C', 'Cpp', 'Arm64EC', 'Arm64ECRuntime', 'Tsvc')]
     [string]$SampleSet = 'C',
     # ARM64EC only: decide reuse for every identity read-only and refuse any identity
     # that is not reusable, instead of deleting and rebuilding a verified foundation.
@@ -1216,6 +1216,103 @@ function Get-Arm64ECRuntimeSelectedKind {
     return 'arm64ec'
 }
 
+function Test-TsvcReusableBuild {
+    param(
+        [object]$Existing,
+
+        [Parameter(Mandatory = $true)][string]$Fingerprint,
+
+        [Parameter(Mandatory = $true)][string]$IdentityDirectory
+    )
+
+    try {
+        if (-not $Existing -or [int]$Existing.schema -ne 1) { return $false }
+        $binding = [string]$Existing.fingerprint | ConvertFrom-Json -AsHashtable -Depth 24
+        if ($null -eq $binding -or @($binding.Keys).Count -ne 2 -or
+            -not $binding.Contains('recipe') -or -not $binding.Contains('libraries')) {
+            return $false
+        }
+        if ([string]$binding['recipe'] -cne $Fingerprint) { return $false }
+        $recipe = $Fingerprint | ConvertFrom-Json -AsHashtable -Depth 24
+
+        foreach ($field in @('id', 'architecture', 'runtimeLibrary', 'floatingPoint', 'sizeMode')) {
+            if ([string]$Existing.$field -cne [string]$recipe[$field]) { return $false }
+        }
+        if ([string]$Existing.outputDirectory -cne $IdentityDirectory) { return $false }
+        if ((@($Existing.inputs) | ConvertTo-Json -Depth 16 -Compress) -cne
+            (@($recipe['inputs']) | ConvertTo-Json -Depth 16 -Compress)) {
+            return $false
+        }
+        if ([string]$Existing.toolchain.toolsetDirectory -cne [string]$recipe['toolsetDirectory'] -or
+            [string]$Existing.toolchain.toolsetVersion -cne [string]$recipe['toolsetVersion'] -or
+            [string]$Existing.toolchain.windowsSdkRoot -cne [string]$recipe['windowsSdkRoot'] -or
+            [string]$Existing.toolchain.windowsSdkVersion -cne [string]$recipe['windowsSdkVersion']) {
+            return $false
+        }
+        if ((@($Existing.toolchain.tools) | ConvertTo-Json -Depth 16 -Compress) -cne
+            (@($recipe['tools']) | ConvertTo-Json -Depth 16 -Compress) -or
+            (@($Existing.toolchain.includeDirectories) | ConvertTo-Json -Compress) -cne
+            (@($recipe['includeDirectories']) | ConvertTo-Json -Compress) -or
+            (@($Existing.toolchain.libraryDirectories) | ConvertTo-Json -Compress) -cne
+            (@($recipe['libraryDirectories']) | ConvertTo-Json -Compress) -or
+            (@($Existing.objects) | ConvertTo-Json -Depth 16 -Compress) -cne
+            (@($recipe['objects']) | ConvertTo-Json -Depth 16 -Compress)) {
+            return $false
+        }
+        $expectedModule = [ordered]@{
+            file = 'tsvc.exe'
+            linker = [string]$recipe['module']['linker']
+            arguments = @($recipe['module']['arguments'])
+        }
+        if (($Existing.module | ConvertTo-Json -Depth 16 -Compress) -cne
+            ($expectedModule | ConvertTo-Json -Depth 16 -Compress)) {
+            return $false
+        }
+
+        $plannedArtifacts = @('tsvc.exe', 'tsvc.map', 'tsvc.pdb')
+        if (-not (Test-Arm64ECRecordedArtifacts -Existing $Existing -PlannedNames $plannedArtifacts `
+            -IdentityDirectory $IdentityDirectory)) {
+            return $false
+        }
+        $expectedEntries = @('build.json', 'tsvc.exe', 'tsvc.map', 'tsvc.pdb')
+        if ((@($expectedEntries | Sort-Object) -join '|') -cne
+            (@(Get-Arm64ECIdentityEntries -IdentityDirectory $IdentityDirectory) -join '|')) {
+            return $false
+        }
+
+        $libraries = @($Existing.toolchain.libraries)
+        if ($libraries.Count -eq 0) { return $false }
+        if (($libraries | ConvertTo-Json -Depth 16 -Compress) -cne
+            (@($binding['libraries']) | ConvertTo-Json -Depth 16 -Compress)) {
+            return $false
+        }
+        foreach ($library in $libraries) {
+            $path = [string]$library.path
+            if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $false }
+            if ((Get-FileSha256 -Path $path) -cne [string]$library.sha256) { return $false }
+        }
+
+        $artifacts = @{}
+        foreach ($artifact in @($Existing.artifacts)) {
+            $artifacts[[string]$artifact.file] = [string]$artifact.sha256
+        }
+        foreach ($output in @(
+            @{ Field = 'executable'; Name = 'tsvc.exe' },
+            @{ Field = 'map'; Name = 'tsvc.map' },
+            @{ Field = 'pdb'; Name = 'tsvc.pdb' }
+        )) {
+            $record = $Existing.outputs.($output.Field)
+            if ([string]$record.path -cne (Join-Path $IdentityDirectory $output.Name) -or
+                [string]$record.sha256 -cne $artifacts[$output.Name]) {
+                return $false
+            }
+        }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
 # Guard: Cpp mode rejects a single RuntimeLibrary override
 $workspaceRoot = Split-Path -Parent $PSScriptRoot
 if ($SampleSet -eq 'Cpp' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
@@ -1227,8 +1324,425 @@ if ($SampleSet -eq 'Arm64EC' -and $PSBoundParameters.ContainsKey('RuntimeLibrary
 if ($SampleSet -eq 'Arm64ECRuntime' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
     throw 'Arm64ECRuntime builds both MT and MD; RuntimeLibrary applies only to the C sample.'
 }
-if ($VerifyOnly -and $SampleSet -ne 'Arm64EC') {
-    throw 'VerifyOnly applies only to the ARM64EC foundation.'
+if ($SampleSet -eq 'Tsvc' -and $PSBoundParameters.ContainsKey('RuntimeLibrary')) {
+    throw 'Tsvc builds both MT and MD; RuntimeLibrary applies only to the C sample.'
+}
+if ($VerifyOnly -and $SampleSet -notin @('Arm64EC', 'Tsvc')) {
+    throw 'VerifyOnly applies only to the ARM64EC foundation or TSVC matrix.'
+}
+
+if ($SampleSet -eq 'Tsvc') {
+    $tsvcRoot = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'build/guests/tsvc')
+    $tsvcSourceDirectory = Get-NormalizedPath -Path (Join-Path $workspaceRoot 'TSVC')
+    $tsvcConfig = Get-NormalizedPath -Path (
+        Join-Path $workspaceRoot 'Qiling/examples/src/windows/tsvc/tsvc_size_min.h')
+    $tsvcSourceNames = @('tsc.c', 'dummy.c', 'tsvc_platform.h')
+    foreach ($name in $tsvcSourceNames) {
+        Assert-File -Path (Join-Path $tsvcSourceDirectory $name)
+    }
+    Assert-File -Path $tsvcConfig
+
+    # Validate the complete cross- and host-toolchain before touching build/guests/tsvc.
+    $tsvcToolsetLibraries = @(
+        'libcmt.lib', 'msvcrt.lib', 'libvcruntime.lib', 'vcruntime.lib', 'oldnames.lib')
+    $tsvcToolset = Get-ValidatedToolsetDirectory -RequestedRoot $VisualStudioRoot `
+        -CrtLibraryName 'libcmt.lib' -RequiredLibraries $tsvcToolsetLibraries `
+        -RequiredTools @(
+            'bin/Hostx64/arm64/cl.exe', 'bin/Hostx64/arm64/link.exe',
+            'bin/Hostx64/x64/cl.exe', 'bin/Hostx64/x64/link.exe'
+        )
+    $tsvcToolsetDirectory = Get-NormalizedPath -Path $tsvcToolset.Directory
+    $tsvcSdk = Get-ValidatedWindowsSdk -RequestedVersion $WindowsSdkVersion `
+        -RequiredUmArchitectures @('arm64', 'x64')
+    $tsvcSdkRoot = Get-NormalizedPath -Path $tsvcSdk.Root
+    $tsvcToolsetInclude = Get-NormalizedPath -Path (Join-Path $tsvcToolsetDirectory 'include')
+    $tsvcSdkIncludes = @(
+        (Get-NormalizedPath -Path $tsvcSdk.UcrtInclude),
+        (Get-NormalizedPath -Path $tsvcSdk.SharedInclude),
+        (Get-NormalizedPath -Path $tsvcSdk.UmInclude)
+    )
+    $tsvcToolPaths = [ordered]@{
+        arm64Compiler = Get-NormalizedPath -Path (
+            Join-Path $tsvcToolsetDirectory 'bin/Hostx64/arm64/cl.exe')
+        arm64Linker = Get-NormalizedPath -Path (
+            Join-Path $tsvcToolsetDirectory 'bin/Hostx64/arm64/link.exe')
+        x64Compiler = Get-NormalizedPath -Path (
+            Join-Path $tsvcToolsetDirectory 'bin/Hostx64/x64/cl.exe')
+        x64Linker = Get-NormalizedPath -Path (
+            Join-Path $tsvcToolsetDirectory 'bin/Hostx64/x64/link.exe')
+    }
+    foreach ($path in $tsvcToolPaths.Values) { Assert-File -Path $path }
+    foreach ($path in @($tsvcToolsetInclude) + $tsvcSdkIncludes) { Assert-Directory -Path $path }
+
+    $tsvcLibraryDirectories = [ordered]@{}
+    foreach ($architecture in @('arm64', 'x64')) {
+        $directories = @(
+            (Get-NormalizedPath -Path (Join-Path $tsvcToolsetDirectory "lib/$architecture")),
+            (Get-NormalizedPath -Path (
+                Join-Path $tsvcSdkRoot "Lib/$($tsvcSdk.Version)/ucrt/$architecture")),
+            (Get-NormalizedPath -Path (
+                Join-Path $tsvcSdkRoot "Lib/$($tsvcSdk.Version)/um/$architecture"))
+        )
+        foreach ($path in $directories) { Assert-Directory -Path $path }
+        foreach ($library in $tsvcToolsetLibraries) {
+            Assert-File -Path (Join-Path $directories[0] $library)
+        }
+        foreach ($library in @('libucrt.lib', 'ucrt.lib')) {
+            Assert-File -Path (Join-Path $directories[1] $library)
+        }
+        Assert-File -Path (Join-Path $directories[2] 'kernel32.lib')
+        $tsvcLibraryDirectories[$architecture] = $directories
+    }
+
+    $tsvcInputRecords = @()
+    foreach ($name in $tsvcSourceNames) {
+        $path = Get-NormalizedPath -Path (Join-Path $tsvcSourceDirectory $name)
+        $tsvcInputRecords += [ordered]@{
+            name = $name
+            path = $path
+            sha256 = Get-FileSha256 -Path $path
+            consumed = $true
+        }
+    }
+    $tsvcInputRecords += [ordered]@{
+        name = 'tsvc_size_min.h'
+        path = $tsvcConfig
+        sha256 = Get-FileSha256 -Path $tsvcConfig
+        consumed = $true
+    }
+
+    $tsvcVariants = @(
+        [pscustomobject]@{ Id = 'arm64-mt-precise'; Architecture = 'arm64'; RuntimeLibrary = 'MT'; FloatingPoint = 'precise' },
+        [pscustomobject]@{ Id = 'arm64-mt-fast'; Architecture = 'arm64'; RuntimeLibrary = 'MT'; FloatingPoint = 'fast' },
+        [pscustomobject]@{ Id = 'arm64-md-precise'; Architecture = 'arm64'; RuntimeLibrary = 'MD'; FloatingPoint = 'precise' },
+        [pscustomobject]@{ Id = 'arm64-md-fast'; Architecture = 'arm64'; RuntimeLibrary = 'MD'; FloatingPoint = 'fast' },
+        [pscustomobject]@{ Id = 'arm64ec-mt-precise'; Architecture = 'arm64ec'; RuntimeLibrary = 'MT'; FloatingPoint = 'precise' },
+        [pscustomobject]@{ Id = 'arm64ec-mt-fast'; Architecture = 'arm64ec'; RuntimeLibrary = 'MT'; FloatingPoint = 'fast' },
+        [pscustomobject]@{ Id = 'arm64ec-md-precise'; Architecture = 'arm64ec'; RuntimeLibrary = 'MD'; FloatingPoint = 'precise' },
+        [pscustomobject]@{ Id = 'arm64ec-md-fast'; Architecture = 'arm64ec'; RuntimeLibrary = 'MD'; FloatingPoint = 'fast' }
+    )
+    $tsvcBuilds = @()
+    foreach ($variant in $tsvcVariants) {
+        $tsvcBuilds += [pscustomobject]@{
+            Id = $variant.Id
+            Architecture = $variant.Architecture
+            RuntimeLibrary = $variant.RuntimeLibrary
+            FloatingPoint = $variant.FloatingPoint
+            SizeMode = 'reduced'
+        }
+    }
+    foreach ($variant in $tsvcVariants) {
+        $tsvcBuilds += [pscustomobject]@{
+            Id = "full/$($variant.Id)"
+            Architecture = $variant.Architecture
+            RuntimeLibrary = $variant.RuntimeLibrary
+            FloatingPoint = $variant.FloatingPoint
+            SizeMode = 'full'
+        }
+    }
+    $tsvcBuilds += [pscustomobject]@{
+        Id = 'host-x64'
+        Architecture = 'x64'
+        RuntimeLibrary = 'MT'
+        FloatingPoint = 'precise'
+        SizeMode = 'reduced'
+    }
+
+    $tsvcEnvironmentNames = @('CL', '_CL_', 'LINK', '_LINK_', 'INCLUDE', 'LIB', 'LIBPATH', 'PATH')
+    $tsvcPreviousEnvironment = @{}
+    foreach ($name in $tsvcEnvironmentNames) {
+        $tsvcPreviousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
+    }
+
+    $tsvcSamples = @()
+    $tsvcVerifyFailures = @()
+    try {
+        foreach ($name in @('CL', '_CL_', 'LINK', '_LINK_', 'INCLUDE', 'LIB', 'LIBPATH')) {
+            [Environment]::SetEnvironmentVariable($name, $null, 'Process')
+        }
+        $env:PATH = "$(Split-Path -Parent $tsvcToolPaths.arm64Compiler);" +
+            "$(Split-Path -Parent $tsvcToolPaths.x64Compiler);$($tsvcPreviousEnvironment['PATH'])"
+
+        foreach ($build in $tsvcBuilds) {
+            $targetArchitecture = if ($build.Architecture -eq 'x64') { 'x64' } else { 'arm64' }
+            $compiler = if ($build.Architecture -eq 'x64') {
+                $tsvcToolPaths.x64Compiler
+            } else {
+                $tsvcToolPaths.arm64Compiler
+            }
+            $linker = if ($build.Architecture -eq 'x64') {
+                $tsvcToolPaths.x64Linker
+            } else {
+                $tsvcToolPaths.arm64Linker
+            }
+            $machine = @{
+                arm64 = 'ARM64'
+                arm64ec = 'ARM64EC'
+                x64 = 'X64'
+            }[$build.Architecture]
+            $identityDirectory = Get-NormalizedPath -Path (Join-Path $tsvcRoot $build.Id)
+            $workDirectory = Get-NormalizedPath -Path (
+                Join-Path $tsvcRoot ".work/$($build.Id.Replace('/', '-'))")
+            $manifestFile = Join-Path $identityDirectory 'build.json'
+            $executable = Join-Path $identityDirectory 'tsvc.exe'
+            $mapFile = Join-Path $identityDirectory 'tsvc.map'
+            $programPdb = Join-Path $identityDirectory 'tsvc.pdb'
+
+            $commonCompilerArguments = @(
+                '/nologo', '/W4', '/O2', '/GL-', '/Zi', '/TC', '/std:c17', '/Brepro',
+                "/fp:$($build.FloatingPoint)", "/$($build.RuntimeLibrary)",
+                "/pathmap:$workspaceRoot=."
+            )
+            if ($build.Architecture -eq 'arm64ec') {
+                $commonCompilerArguments += @('/arm64EC', '/arch:armv8.0')
+            } elseif ($build.Architecture -eq 'arm64') {
+                $commonCompilerArguments += '/arch:armv8.0'
+            }
+            foreach ($directory in @($tsvcSourceDirectory, $tsvcToolsetInclude) + $tsvcSdkIncludes) {
+                $commonCompilerArguments += "/I$directory"
+            }
+            if ($build.SizeMode -eq 'reduced') {
+                $commonCompilerArguments += "/DTSVC_CONFIG=`"$tsvcConfig`""
+            }
+
+            $plannedObjects = @()
+            foreach ($sourceName in @('tsc.c', 'dummy.c')) {
+                $baseName = [System.IO.Path]::GetFileNameWithoutExtension($sourceName)
+                $sourcePath = Get-NormalizedPath -Path (Join-Path $tsvcSourceDirectory $sourceName)
+                $objectPath = Join-Path $workDirectory "$baseName.obj"
+                $compilerPdb = Join-Path $workDirectory "$baseName.pdb"
+                $arguments = @($commonCompilerArguments) + @(
+                    "/Fo$objectPath", "/Fd$compilerPdb", '/c', $sourcePath)
+                $plannedObjects += [pscustomobject]@{
+                    Name = $baseName
+                    Source = $sourceName
+                    Path = $objectPath
+                    CompilerPdb = $compilerPdb
+                    Arguments = $arguments
+                }
+            }
+
+            $linkArguments = @(
+                '/nologo', "/MACHINE:$machine", '/SUBSYSTEM:CONSOLE', '/INCREMENTAL:NO',
+                '/DEBUG:FULL', '/OPT:NOICF', '/Brepro', '/PDBALTPATH:%_PDB%', '/VERBOSE:LIB',
+                "/MAP:$mapFile", "/PDB:$programPdb", "/OUT:$executable"
+            )
+            $linkArguments += @($plannedObjects | ForEach-Object { $_.Path })
+            foreach ($directory in @($tsvcLibraryDirectories[$targetArchitecture])) {
+                $linkArguments += "/LIBPATH:$directory"
+            }
+
+            $toolRecords = @(
+                [ordered]@{ role = 'compiler'; path = $compiler; sha256 = Get-FileSha256 -Path $compiler },
+                [ordered]@{ role = 'linker'; path = $linker; sha256 = Get-FileSha256 -Path $linker }
+            )
+            $fingerprintInputs = @($tsvcInputRecords | ForEach-Object {
+                [ordered]@{
+                    name = $_.name
+                    path = $_.path
+                    sha256 = $_.sha256
+                    consumed = $(if ($_.name -eq 'tsvc_size_min.h') {
+                        $build.SizeMode -eq 'reduced'
+                    } else { $true })
+                }
+            })
+            $fingerprint = [ordered]@{
+                schema = 1
+                builder = Get-FileSha256 -Path $PSCommandPath
+                id = $build.Id
+                architecture = $build.Architecture
+                runtimeLibrary = $build.RuntimeLibrary
+                floatingPoint = $build.FloatingPoint
+                sizeMode = $build.SizeMode
+                inputs = $fingerprintInputs
+                toolsetDirectory = $tsvcToolsetDirectory
+                toolsetVersion = $tsvcToolset.Version.ToString()
+                windowsSdkRoot = $tsvcSdkRoot
+                windowsSdkVersion = $tsvcSdk.Version
+                tools = $toolRecords
+                includeDirectories = @($tsvcSourceDirectory, $tsvcToolsetInclude) + $tsvcSdkIncludes
+                libraryDirectories = @($tsvcLibraryDirectories[$targetArchitecture])
+                artifacts = @('tsvc.exe', 'tsvc.map', 'tsvc.pdb')
+                objects = @($plannedObjects | ForEach-Object {
+                    [ordered]@{
+                        name = $_.Name
+                        source = $_.Source
+                        compiler = $compiler
+                        arguments = $_.Arguments
+                    }
+                })
+                module = [ordered]@{ linker = $linker; arguments = $linkArguments }
+            }
+            $fingerprintText = $fingerprint | ConvertTo-Json -Depth 16 -Compress
+
+            $existing = $null
+            if (Test-Path -LiteralPath $manifestFile -PathType Leaf) {
+                try {
+                    $existing = Get-Content -LiteralPath $manifestFile -Raw -Encoding utf8 |
+                        ConvertFrom-Json
+                } catch {
+                    $existing = $null
+                }
+            }
+            $reusable = Test-TsvcReusableBuild -Existing $existing -Fingerprint $fingerprintText `
+                -IdentityDirectory $identityDirectory
+
+            if ($VerifyOnly) {
+                if ($reusable) {
+                    Write-Host "Reusing verified TSVC identity $($build.Id)"
+                } else {
+                    Write-Host "TSVC identity is not reusable: $($build.Id)"
+                    $tsvcVerifyFailures += $build.Id
+                }
+                continue
+            }
+
+            if ($reusable) {
+                Write-Host "Reusing verified TSVC identity $($build.Id)"
+                $tsvcSamples += $build
+                continue
+            }
+
+            if (Test-Path -LiteralPath $identityDirectory -PathType Container) {
+                Remove-Item -LiteralPath $identityDirectory -Recurse -Force
+            }
+            if (Test-Path -LiteralPath $workDirectory -PathType Container) {
+                Remove-Item -LiteralPath $workDirectory -Recurse -Force
+            }
+            New-Item -ItemType Directory -Path $identityDirectory -Force | Out-Null
+            New-Item -ItemType Directory -Path $workDirectory -Force | Out-Null
+
+            try {
+                $objectRecords = @()
+                foreach ($object in $plannedObjects) {
+                    $compileResult = Invoke-Arm64ECCapturedTool -FilePath $compiler `
+                        -Arguments $object.Arguments -WorkingDirectory $workDirectory
+                    if ($compileResult.ExitCode -ne 0) {
+                        throw "Compiling TSVC $($object.Source) for '$($build.Id)' failed with exit code $($compileResult.ExitCode).$([Environment]::NewLine)$($compileResult.StandardOutput)$($compileResult.StandardError)"
+                    }
+                    Assert-File -Path $object.Path
+                    $objectRecords += [ordered]@{
+                        name = $object.Name
+                        source = $object.Source
+                        compiler = $compiler
+                        arguments = $object.Arguments
+                    }
+                }
+
+                $linkResult = Invoke-Arm64ECCapturedTool -FilePath $linker `
+                    -Arguments $linkArguments -WorkingDirectory $workDirectory
+                if ($linkResult.ExitCode -ne 0) {
+                    throw "Linking TSVC '$($build.Id)' failed with exit code $($linkResult.ExitCode).$([Environment]::NewLine)$($linkResult.StandardOutput)$($linkResult.StandardError)"
+                }
+                foreach ($path in @($executable, $mapFile, $programPdb)) { Assert-File -Path $path }
+                $searchedLibraries = Get-Arm64ECRuntimeSearchedLibraries `
+                    -LinkOutput ($linkResult.StandardOutput + $linkResult.StandardError) `
+                    -ModuleName $build.Id
+                $libraryRecords = @($searchedLibraries | ForEach-Object {
+                    [ordered]@{ path = $_; sha256 = Get-FileSha256 -Path $_ }
+                })
+                $artifactRecords = @(
+                    [ordered]@{ file = 'tsvc.exe'; sha256 = Get-FileSha256 -Path $executable },
+                    [ordered]@{ file = 'tsvc.map'; sha256 = Get-FileSha256 -Path $mapFile },
+                    [ordered]@{ file = 'tsvc.pdb'; sha256 = Get-FileSha256 -Path $programPdb }
+                )
+                $boundFingerprint = [ordered]@{
+                    recipe = $fingerprintText
+                    libraries = $libraryRecords
+                } | ConvertTo-Json -Depth 16 -Compress
+                $manifest = [ordered]@{
+                    schema = 1
+                    id = $build.Id
+                    architecture = $build.Architecture
+                    runtimeLibrary = $build.RuntimeLibrary
+                    floatingPoint = $build.FloatingPoint
+                    sizeMode = $build.SizeMode
+                    outputDirectory = $identityDirectory
+                    inputs = $fingerprintInputs
+                    toolchain = [ordered]@{
+                        toolsetDirectory = $tsvcToolsetDirectory
+                        toolsetVersion = $tsvcToolset.Version.ToString()
+                        windowsSdkRoot = $tsvcSdkRoot
+                        windowsSdkVersion = $tsvcSdk.Version
+                        tools = $toolRecords
+                        includeDirectories = @($tsvcSourceDirectory, $tsvcToolsetInclude) +
+                            $tsvcSdkIncludes
+                        libraryDirectories = @($tsvcLibraryDirectories[$targetArchitecture])
+                        libraries = $libraryRecords
+                    }
+                    objects = $objectRecords
+                    module = [ordered]@{
+                        file = 'tsvc.exe'
+                        linker = $linker
+                        arguments = $linkArguments
+                    }
+                    artifacts = $artifactRecords
+                    outputs = [ordered]@{
+                        executable = [ordered]@{
+                            path = $executable
+                            sha256 = Get-FileSha256 -Path $executable
+                        }
+                        map = [ordered]@{
+                            path = $mapFile
+                            sha256 = Get-FileSha256 -Path $mapFile
+                        }
+                        pdb = [ordered]@{
+                            path = $programPdb
+                            sha256 = Get-FileSha256 -Path $programPdb
+                        }
+                    }
+                    fingerprint = $boundFingerprint
+                }
+                Write-Arm64ECJsonIfChanged -Path $manifestFile -Value $manifest -Depth 16
+                $presentEntries = @(Get-Arm64ECIdentityEntries -IdentityDirectory $identityDirectory)
+                $expectedEntries = @('build.json', 'tsvc.exe', 'tsvc.map', 'tsvc.pdb')
+                if ((@($expectedEntries | Sort-Object) -join '|') -cne ($presentEntries -join '|')) {
+                    throw "$($build.Id): generated an unexpected identity entry: $($presentEntries -join ', ')"
+                }
+            } finally {
+                if (Test-Path -LiteralPath $workDirectory -PathType Container) {
+                    Remove-Item -LiteralPath $workDirectory -Recurse -Force
+                }
+            }
+            $tsvcSamples += $build
+        }
+    } finally {
+        foreach ($name in $tsvcEnvironmentNames) {
+            [Environment]::SetEnvironmentVariable($name, $tsvcPreviousEnvironment[$name], 'Process')
+        }
+        $workRoot = Join-Path $tsvcRoot '.work'
+        if (-not $VerifyOnly -and (Test-Path -LiteralPath $workRoot -PathType Container) -and
+            -not (Get-ChildItem -LiteralPath $workRoot -Force)) {
+            Remove-Item -LiteralPath $workRoot -Force
+        }
+    }
+
+    if ($VerifyOnly) {
+        if ($tsvcVerifyFailures.Count -gt 0) {
+            throw "TSVC verification refused reuse for: $($tsvcVerifyFailures -join ', ')"
+        }
+        Write-Host 'Verified TSVC matrix reuse; no output was written.'
+        exit 0
+    }
+
+    $tsvcIndex = [ordered]@{
+        schema = 1
+        sampleSet = 'tsvc'
+        samples = @($tsvcSamples | ForEach-Object {
+            [ordered]@{
+                id = $_.Id
+                architecture = $_.Architecture
+                runtimeLibrary = $_.RuntimeLibrary
+                floatingPoint = $_.FloatingPoint
+                sizeMode = $_.SizeMode
+                manifest = "$($_.Id)/build.json"
+            }
+        })
+    }
+    New-Item -ItemType Directory -Path $tsvcRoot -Force | Out-Null
+    Write-Arm64ECJsonIfChanged -Path (Join-Path $tsvcRoot 'samples.json') `
+        -Value $tsvcIndex -Depth 8
+    exit 0
 }
 
 if ($SampleSet -eq 'Arm64ECRuntime') {
