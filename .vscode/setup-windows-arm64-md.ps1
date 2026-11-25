@@ -7,7 +7,7 @@ param(
     [string]$Rootfs,
     [switch]$VerifyOnly,
     [switch]$Overwrite,
-    [ValidateSet('C', 'Cpp', 'Arm64EC', 'Arm64ECRuntime')]
+    [ValidateSet('C', 'Cpp', 'Arm64EC', 'Arm64ECRuntime', 'Tsvc', 'TsvcArm64EC')]
     [string]$SampleSet = 'C',
     [string]$SampleManifest
 )
@@ -145,6 +145,24 @@ function Read-Arm64ECSampleSet {
     return (($output -join [Environment]::NewLine) | ConvertFrom-Json -AsHashtable)
 }
 
+function Read-TsvcSampleSet {
+    param(
+        [Parameter(Mandatory = $true)][string]$IndexPath,
+        [Parameter(Mandatory = $true)][ValidateSet('arm64', 'arm64ec')][string]$Architecture,
+        [switch]$FixtureOnly
+    )
+
+    $workspace = Split-Path -Parent $PSScriptRoot
+    $validator = Join-Path $workspace 'Qiling/examples/scripts/arm64ec_build_contract.py'
+    $arguments = @($validator, '--index', $IndexPath, '--tsvc-architecture', $Architecture, '--json')
+    if ($FixtureOnly) { $arguments += '--fixture-only' }
+    $output = @(& $script:python @arguments 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "TSVC sample manifest did not satisfy the Task 2 build contract: $($output -join [Environment]::NewLine)"
+    }
+    return (($output -join [Environment]::NewLine) | ConvertFrom-Json -AsHashtable)
+}
+
 function Assert-Arm64ECRuntimeSourceSignatures {
     param(
         [Parameter(Mandatory = $true)][string]$Interpreter,
@@ -200,6 +218,56 @@ print(json.dumps(sorted({str(Path(item.source_path)) for item in files})))
     }
 }
 
+function Assert-TsvcNativeSourceSignatures {
+    param(
+        [Parameter(Mandatory = $true)][string]$Interpreter,
+        [Parameter(Mandatory = $true)][string]$CollectorPath,
+        [Parameter(Mandatory = $true)][string]$System32Path,
+        [Parameter(Mandatory = $true)][object[]]$Samples,
+        [string[]]$Overrides = @()
+    )
+
+    $closure = @'
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+import dllscollector
+
+system32 = Path(sys.argv[2])
+samples = {}
+overrides = {}
+rest = sys.argv[3:]
+while rest:
+    kind, name, value = rest[0], rest[1], rest[2]
+    rest = rest[3:]
+    if kind == 'sample':
+        samples[name] = Path(value)
+    else:
+        overrides[name] = Path(value)
+
+files = dllscollector.collect_arm64_sample_set(
+    system32, samples, dll_overrides=overrides, architecture='arm64',
+    allow_existing_overrides=True)[0]
+print(json.dumps(sorted({str(Path(item.source_path)) for item in files})))
+'@
+
+    $bridge = @('-c', $closure, (Split-Path -Parent $CollectorPath), $System32Path)
+    foreach ($entry in $Samples) { $bridge += @('sample', [string]$entry['Id'], [string]$entry['Path']) }
+    for ($position = 0; $position -lt $Overrides.Count; $position += 2) {
+        $bridge += @('override', $Overrides[$position], $Overrides[$position + 1])
+    }
+
+    $output = @(& $Interpreter @bridge 2>&1)
+    if ($LASTEXITCODE -ne 0) {
+        throw "TSVC native source closure could not be resolved: $($output -join [Environment]::NewLine)"
+    }
+    foreach ($source in @(($output -join [Environment]::NewLine) | ConvertFrom-Json)) {
+        Assert-MicrosoftSignature -Path $source
+    }
+}
+
 $workspace = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $workspace '.venv/Scripts/python.exe'
 $collector = Join-Path $workspace 'Qiling/examples/scripts/dllscollector.py'
@@ -209,12 +277,14 @@ $cppRoot = Join-Path $workspace 'Qiling/examples/rootfs/arm64_windows_cpp'
 $x64Root = Join-Path $workspace 'Qiling/examples/rootfs/x8664_windows'
 $foundationRoot = Join-Path $workspace 'Qiling/examples/rootfs/arm64ec_windows'
 $runtimeRoot = Join-Path $workspace 'Qiling/examples/rootfs/arm64ec_windows_runtime'
+$tsvcRoot = Join-Path $workspace 'Qiling/examples/rootfs/arm64_windows_tsvc'
+$tsvcArm64ECRoot = Join-Path $workspace 'Qiling/examples/rootfs/arm64ec_windows_tsvc'
 # The runtime identities are fixed by the Stage 2 build contract.
 $runtimeIdentities = @(foreach ($linkage in @('MT', 'MD')) {
     foreach ($workload in @('c-hello', 'cpp-hello', 'cpp-types')) { "${linkage}/${workload}" }
 })
 
-if ($SampleSet -in @('Cpp', 'Arm64EC', 'Arm64ECRuntime') -and $Sample) { throw 'Sample applies only to the C fixture.' }
+if ($SampleSet -in @('Cpp', 'Arm64EC', 'Arm64ECRuntime', 'Tsvc', 'TsvcArm64EC') -and $Sample) { throw 'Sample applies only to the C fixture.' }
 if ($SampleSet -eq 'C' -and $SampleManifest) { throw 'SampleManifest applies only to sample-set fixtures.' }
 if ($SampleSet -eq 'Arm64EC' -and ($PSBoundParameters.ContainsKey('Ucrt') -or $PSBoundParameters.ContainsKey('VcRuntimeDirectory'))) {
     throw 'ARM64EC foundation setup does not accept UCRT or VC runtime overrides.'
@@ -223,7 +293,7 @@ $runtimeDefaultUcrt = $false
 if (-not $VerifyOnly) {
     if ($SampleSet -in @('C', 'Cpp') -and -not $PSBoundParameters.ContainsKey('VcRuntimeDirectory')) {
         $VcRuntimeDirectory = Get-DefaultVcRuntimeDirectory
-    } elseif ($SampleSet -eq 'Arm64ECRuntime') {
+    } elseif ($SampleSet -in @('Arm64ECRuntime', 'Tsvc', 'TsvcArm64EC')) {
         if (-not $PSBoundParameters.ContainsKey('Ucrt')) {
             $retainedUcrt = Join-Path $workspace 'build/windows11-arm64-23h2-ucrt/ucrtbase.dll'
             if (Test-Path -LiteralPath $retainedUcrt -PathType Leaf) {
@@ -269,6 +339,18 @@ if ($SampleSet -eq 'Cpp') {
         (($observedIdentities | Sort-Object) -join ',') -cne (($runtimeIdentities | Sort-Object) -join ',')) {
         throw 'ARM64EC runtime sample IDs do not match the required matrix.'
     }
+} elseif ($SampleSet -in @('Tsvc', 'TsvcArm64EC')) {
+    $tsvcArchitecture = if ($SampleSet -eq 'Tsvc') { 'arm64' } else { 'arm64ec' }
+    if (-not $Rootfs) {
+        $Rootfs = if ($SampleSet -eq 'Tsvc') { $tsvcRoot } else { $tsvcArm64ECRoot }
+    }
+    if (-not $SampleManifest) { $SampleManifest = Join-Path $workspace 'build/guests/tsvc/samples.json' }
+    $tsvcBuilds = if ($VerifyOnly) {
+        Read-TsvcSampleSet -IndexPath $SampleManifest -Architecture $tsvcArchitecture -FixtureOnly
+    } else {
+        Read-TsvcSampleSet -IndexPath $SampleManifest -Architecture $tsvcArchitecture
+    }
+    $tsvcSamples = @($tsvcBuilds.Samples)
 } else {
     if (-not $Rootfs) { $Rootfs = $dynamicCRoot }
     if (-not $Sample) { $Sample = Join-Path $workspace 'build/guests/arm64_windows_md/hello.exe' }
@@ -286,6 +368,13 @@ if ($SampleSet -eq 'Arm64ECRuntime') {
     if ($Registry) { $protectedRoots += $Registry }
     if ($Ucrt) { $protectedRoots += $Ucrt }
     if ($VcRuntimeDirectory) { $protectedRoots += $VcRuntimeDirectory }
+} elseif ($SampleSet -in @('Tsvc', 'TsvcArm64EC')) {
+    $protectedRoots += @($dynamicCRoot, $cppRoot, $x64Root, $foundationRoot, $runtimeRoot)
+    $protectedRoots += if ($SampleSet -eq 'Tsvc') { $tsvcArm64ECRoot } else { $tsvcRoot }
+    if ($System32) { $protectedRoots += $System32 }
+    if ($Registry) { $protectedRoots += $Registry }
+    if ($Ucrt) { $protectedRoots += $Ucrt }
+    if ($VcRuntimeDirectory) { $protectedRoots += $VcRuntimeDirectory }
 } else {
     $protectedRoots += $runtimeRoot
     if ($SampleSet -in @('C', 'Cpp') -and $VcRuntimeDirectory) { $protectedRoots += $VcRuntimeDirectory }
@@ -298,6 +387,7 @@ foreach ($protected in $protectedRoots) {
         if ($SampleSet -eq 'Cpp') { throw 'C++ output must not overlap an existing C fixture.' }
         if ($SampleSet -eq 'Arm64EC') { throw 'ARM64EC foundation fixture must not overlap an existing fixture.' }
         if ($SampleSet -eq 'Arm64ECRuntime') { throw 'ARM64EC runtime fixture must not overlap an existing fixture.' }
+        if ($SampleSet -in @('Tsvc', 'TsvcArm64EC')) { throw 'TSVC fixture must not overlap an existing fixture.' }
         throw 'Dynamic output must not overlap the static fixture.'
     }
 }
@@ -333,15 +423,18 @@ function Assert-UcrtPin {
     Assert-MicrosoftSignature -Path $Path
 }
 
-$collectorArch = if ($SampleSet -in @('Arm64EC', 'Arm64ECRuntime')) { 'arm64ec' } else { 'arm64' }
+$collectorArch = if ($SampleSet -in @('Arm64EC', 'Arm64ECRuntime', 'TsvcArm64EC')) { 'arm64ec' } else { 'arm64' }
 $verificationArguments = @($collector, '--arch', $collectorArch, '--rootfs', $root)
-if ($SampleSet -eq 'Arm64ECRuntime') {
+if ($SampleSet -in @('Arm64ECRuntime', 'TsvcArm64EC')) {
     $verificationArguments += @('--arm64ec-runtime-index', $SampleManifest)
-    foreach ($entry in $runtimeSamples) { $verificationArguments += @('--sample-set', $entry['Id'], $entry['Path']) }
+    $selectedRuntimeSamples = if ($SampleSet -eq 'Arm64ECRuntime') { $runtimeSamples } else { $tsvcSamples }
+    foreach ($entry in $selectedRuntimeSamples) { $verificationArguments += @('--sample-set', $entry['Id'], $entry['Path']) }
 } elseif ($SampleSet -eq 'Arm64EC') {
     foreach ($entry in $hybridSamples) { $verificationArguments += @('--sample-set', $entry['Id'], $entry['Path']) }
 } elseif ($SampleSet -eq 'Cpp') {
     foreach ($entry in $cppSamples) { $verificationArguments += @('--sample-set', $entry.Id, $entry.Path) }
+} elseif ($SampleSet -eq 'Tsvc') {
+    foreach ($entry in $tsvcSamples) { $verificationArguments += @('--sample-set', $entry['Id'], $entry['Path']) }
 } else {
     $verificationArguments += @('--sample', $Sample)
 }
@@ -361,11 +454,15 @@ if ($VerifyOnly) {
         foreach ($peer in $hybridPeers) {
             $arguments += @('--dll-override', $peer['name'], $peer['path'])
         }
-    } elseif ($SampleSet -eq 'Arm64ECRuntime') {
+    } elseif ($SampleSet -in @('Arm64ECRuntime', 'TsvcArm64EC')) {
         # Reuse retained defaults when available, while preserving explicitly supplied inputs.
         $runtimeOverrides = @()
         if ($Ucrt) {
-            if ($runtimeDefaultUcrt) { Assert-UcrtPin -Path $Ucrt } else { Assert-MicrosoftSignature -Path $Ucrt }
+            if ($SampleSet -eq 'TsvcArm64EC' -or $runtimeDefaultUcrt) {
+                Assert-UcrtPin -Path $Ucrt
+            } else {
+                Assert-MicrosoftSignature -Path $Ucrt
+            }
             $runtimeOverrides += @('ucrtbase.dll', $Ucrt)
         }
         if ($VcRuntimeDirectory) {
@@ -384,7 +481,8 @@ if ($VerifyOnly) {
         # itself - is checked before the collector process can write anything.
         Assert-Arm64ECRuntimeSourceSignatures -Interpreter $python -CollectorPath $collector `
             -IndexPath $SampleManifest -System32Path $System32 `
-            -Samples $runtimeSamples -Overrides $runtimeOverrides
+            -Samples $(if ($SampleSet -eq 'Arm64ECRuntime') { $runtimeSamples } else { $tsvcSamples }) `
+            -Overrides $runtimeOverrides
         for ($position = 0; $position -lt $runtimeOverrides.Count; $position += 2) {
             $arguments += @('--dll-override', $runtimeOverrides[$position], $runtimeOverrides[$position + 1])
         }
@@ -392,6 +490,7 @@ if ($VerifyOnly) {
         if (-not $Ucrt) { $Ucrt = Join-Path $workspace 'build/windows11-arm64-23h2-ucrt/ucrtbase.dll' }
         Assert-UcrtPin -Path $Ucrt
         $arguments += @('--dll-override', 'ucrtbase.dll', $Ucrt)
+        $nativeOverrides = @('ucrtbase.dll', $Ucrt)
 
         $runtimeNames = @('vcruntime140.dll', 'vcruntime140_1.dll', 'vcruntime140_threads.dll')
         if ($SampleSet -eq 'Cpp') {
@@ -403,7 +502,12 @@ if ($VerifyOnly) {
             $source = Join-Path $VcRuntimeDirectory $name
             if (Test-Path -LiteralPath $source -PathType Leaf) {
                 $arguments += @('--dll-override', $name, $source)
+                $nativeOverrides += @($name, $source)
             }
+        }
+        if ($SampleSet -eq 'Tsvc') {
+            Assert-TsvcNativeSourceSignatures -Interpreter $python -CollectorPath $collector `
+                -System32Path $System32 -Samples $tsvcSamples -Overrides $nativeOverrides
         }
     }
 
@@ -421,15 +525,16 @@ if ($VerifyOnly) {
             cpu = 'ARM64_A72'
             view_schema = 1
         }
-    } elseif ($SampleSet -ne 'Arm64ECRuntime') {
+    } elseif ($SampleSet -notin @('Arm64ECRuntime', 'TsvcArm64EC')) {
         $manifest.runtime = @{
             ucrt_release = 'Windows 11 23H2'
             ucrt_sha256 = $expectedHash
             ucrt_source = [IO.Path]::GetFullPath($Ucrt)
             ucrt_download_uri = 'https://msdl.microsoft.com/download/symbols/ucrtbase.dll/15FCE4811f3000/ucrtbase.dll'
         }
-        if ($SampleSet -eq 'Cpp') {
+        if ($SampleSet -in @('Cpp', 'Tsvc')) {
             $manifest.runtime.sample_set = 'Cpp'
+            if ($SampleSet -eq 'Tsvc') { $manifest.runtime.sample_set = 'Tsvc' }
             $manifest.runtime.linkages = @('MT', 'MD')
         } else {
             $manifest.runtime.linkage = 'MD'
@@ -471,10 +576,11 @@ if ($SampleSet -eq 'Arm64EC') {
         $foundation['cpu'] -cne 'ARM64_A72' -or $foundation['view_schema'] -ne 1) {
         throw 'ARM64EC foundation manifest does not match the selected contract.'
     }
-} elseif ($SampleSet -eq 'Arm64ECRuntime') {
+} elseif ($SampleSet -in @('Arm64ECRuntime', 'TsvcArm64EC')) {
     $runtime = $manifest['runtime']
+    $runtimeSampleSet = if ($SampleSet -eq 'Arm64ECRuntime') { 'arm64ec-runtime' } else { 'tsvc-arm64ec' }
     if ($manifest.ContainsKey('foundation') -or $runtime['schema'] -ne 1 -or
-        $runtime['sample_set'] -cne 'arm64ec-runtime' -or
+        $runtime['sample_set'] -cne $runtimeSampleSet -or
         (@($runtime['linkages']) -join ',') -cne 'MT,MD' -or
         $runtime['cpu'] -cne 'ARM64_A72' -or $runtime['view_schema'] -ne 1 -or
         $runtime['policy'] -cne 'arm64ec-runtime-v1') {
@@ -487,9 +593,10 @@ if ($SampleSet -eq 'Arm64EC') {
         throw 'Runtime manifest UCRT pin does not match the selected contract.'
     }
 }
-if ($SampleSet -eq 'Cpp') {
-    if ($runtime['sample_set'] -cne 'Cpp' -or (@($runtime['linkages']) -join ',') -cne 'MT,MD') {
-        throw 'C++ runtime manifest does not match the selected contract.'
+if ($SampleSet -in @('Cpp', 'Tsvc')) {
+    $expectedSampleSet = if ($SampleSet -eq 'Cpp') { 'Cpp' } else { 'Tsvc' }
+    if ($runtime['sample_set'] -cne $expectedSampleSet -or (@($runtime['linkages']) -join ',') -cne 'MT,MD') {
+        throw "$SampleSet runtime manifest does not match the selected contract."
     }
 } elseif ($SampleSet -eq 'C' -and $runtime['linkage'] -cne 'MD') {
     throw 'Dynamic runtime manifest does not match the selected contract.'
@@ -497,7 +604,7 @@ if ($SampleSet -eq 'Cpp') {
 
 foreach ($entry in $manifest.required_dlls) {
     # A manifest claiming guest-built origin is not authority to skip a signature.
-    if ($SampleSet -eq 'Arm64ECRuntime' -or
+    if ($SampleSet -in @('Arm64ECRuntime', 'TsvcArm64EC') -or
         -not $entry.ContainsKey('origin_kind') -or $entry['origin_kind'] -ne 'guest-built') {
         Assert-MicrosoftSignature -Path (Join-Path $root ('Windows/System32/' + $entry.path))
     }
