@@ -371,6 +371,12 @@ if ($SampleSet -eq 'Arm64ECRuntime') {
 } elseif ($SampleSet -in @('Tsvc', 'TsvcArm64EC')) {
     $protectedRoots += @($dynamicCRoot, $cppRoot, $x64Root, $foundationRoot, $runtimeRoot)
     $protectedRoots += if ($SampleSet -eq 'Tsvc') { $tsvcArm64ECRoot } else { $tsvcRoot }
+    $sampleManifestFull = [IO.Path]::GetFullPath($SampleManifest)
+    $protectedRoots += @($sampleManifestFull, (Split-Path -Parent $sampleManifestFull))
+    foreach ($entry in $tsvcSamples) {
+        $samplePath = [IO.Path]::GetFullPath([string]$entry['Path'])
+        $protectedRoots += @($samplePath, (Split-Path -Parent $samplePath))
+    }
     if ($System32) { $protectedRoots += $System32 }
     if ($Registry) { $protectedRoots += $Registry }
     if ($Ucrt) { $protectedRoots += $Ucrt }
