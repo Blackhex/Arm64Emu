@@ -271,3 +271,8 @@ memory generations, deadline handling, cache/telemetry contracts, and a
 deterministic minimal-control performance decision. It makes no Qiling or
 Unicorn implementation claim, changes no throughput target, and admits no TSVC
 variant.
+
+The final clarification preserves the coordinator's actual order-dependent
+compound-stop behavior, pins zero/interior/instruction-active timeout cases
+and first-stop cleanup masking, and requires paired scalar/candidate receipts
+for native `arm64-md-precise` full/minimal validation.

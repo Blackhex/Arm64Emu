@@ -196,7 +196,13 @@ the current `_pending` scalar instruction and retain their existing checks:
 
 - the request occurs while the correct engine is running at a decoded,
   executable instruction boundary;
-- only one of call, stop, exit, or continuation owns that boundary;
+- `schedule_call()` and continuation requests reject an already-owned
+  boundary: a scheduled call rejects an existing stop reason or queued
+  continuation, and a continuation rejects an existing stop reason or queued
+  continuation;
+- `request_stop()` and `request_exit()` do not perform that ownership check:
+  each overwrites the current stop reason, and `request_exit()` additionally
+  clears any queued continuation before setting `exit`;
 - TEB identity, stack bounds/alignment, context groups, target ISA and PC,
   retained `HandoffFrame` prefix, and executable target validation are
   unchanged;
@@ -371,9 +377,10 @@ Current scalar ownership is retained explicitly:
 
 | Request source | Current scalar effect | Block rule |
 | --- | --- | --- |
-| `schedule_call()` from address/generic code policy | sets `stop_reason='call'`; `count=1` permits the current body, then no next instruction enters | callback address is scalar |
-| `request_stop()` / `request_exit()` | sets reason and calls `emu_stop`; private hook already counted the boundary | callback address is scalar |
-| `request_continue_context()` / unwind | validates `_pending`, queues continuation, sets `continue`, calls `emu_stop` before the body | callback address is scalar |
+| `schedule_call()` from address/generic code policy | rejects an existing stop reason or continuation; otherwise sets `stop_reason='call'`; `count=1` permits the current body, then no next instruction enters | callback address is scalar |
+| `request_continue_context()` / unwind | rejects an existing stop reason or continuation; otherwise validates `_pending`, queues continuation, sets `continue`, and calls `emu_stop` before the body | callback address is scalar |
+| `request_stop()` | overwrites any current stop reason with `pause`, does not clear a queued continuation, and calls `emu_stop`; the private hook already counted the boundary | callback address is scalar |
+| `request_exit()` | records status, clears a queued continuation, overwrites any current stop reason with `exit`, and calls `emu_stop`; the private hook already counted the boundary | callback address is scalar |
 | public address then generic code hooks | address hooks retain Task 5 precedence; live-list removal/addition keeps current Qiling behavior | exact address and every overlapping generic range are scalar |
 | public memory or exception hook | may handle, stop, raise, or change PC during the body/fault | entire run is scalar |
 
@@ -384,6 +391,13 @@ live-list semantics for the rest of that same boundary. The incremented hook
 generation applies before the next plan lookup. No block implementation may
 snapshot a hook list and thereby resurrect a removed hook or defer a newly
 registered exact boundary.
+
+The block design preserves this order-dependent scalar behavior exactly,
+including stop/exit overwrites and exit cancellation of a continuation. It
+does not normalize the requests to single-owner semantics. Any proposal to
+reject those overwrites, remove a queued call after an overwrite, or otherwise
+change compound-stop behavior requires separately approved semantic-change
+tests and review outside this throughput design.
 
 Hook add/delete/clear also has an active-block mutation barrier. It increments
 the hook generation and requests `emu_stop` before changing engine
@@ -432,13 +446,15 @@ exception type/message, active ISA, fault PC, plan id, instruction index,
 entered/completed prefixes, and cleanup outcome before clearing its private
 cursor in `finally`.
 
-Current `_run_once` catches `Exception`, assigns `failed`, calls `emu_stop()` on
-both engines without guarding cleanup, and re-raises. A cleanup exception can
-therefore mask the propagated exception while `failed` still names the
-original; a `BaseException` bypasses that handler and only executes the
-`running=False` `finally`. The throughput implementation must not silently
-change either behavior. Its private plan/cursor is cleared in `finally`, while
-failure latching and engine cleanup continue through the existing handler.
+Current `_run_once` catches `Exception`, assigns `failed`, and iterates the
+engines, calling `emu_stop()` without guarding each cleanup call, before
+re-raising. A cleanup exception can therefore mask the propagated exception
+while `failed` still names the original. If the first `emu_stop()` raises,
+iteration aborts and the second engine is not attempted. A `BaseException`
+bypasses that handler and only executes the `running=False` `finally`. The
+throughput implementation must not silently change any of these behaviors.
+Its private plan/cursor is cleared in `finally`, while failure latching and
+engine cleanup continue through the existing handler.
 
 Changing the handler to catch `BaseException`, suppress cleanup failures, or
 preserve a different primary exception would be a separate semantic fix with
@@ -516,9 +532,16 @@ emu_start_calls.total = emu_start_calls.scalar + emu_start_calls.block
 reconciliation failure. Otherwise it is an exact object with `outcome`,
 `exception_type`, `exception_message`, `cleanup_exception_type`,
 `cleanup_exception_message`, `isa`, `pc`, `plan_id`, `instruction_index`,
-`entered_prefix`, and `completed_prefix`; nullable exception fields remain
-present. This is diagnostic provenance and does not replace the coordinator's
-existing `failed` object.
+`entered_prefix`, `completed_prefix`, `cleanup_stop_attempted_isas`,
+`cleanup_stop_completed_isas`, and `propagated_exception_source`; nullable
+exception fields remain present. The ordered attempted list appends an ISA
+immediately before its `emu_stop()` call and the completed list appends it only
+after a normal return. If the first cleanup `emu_stop()` raises, its exception
+is recorded as the masking cleanup exception,
+`propagated_exception_source` is `cleanup`, and neither list implies that the
+second engine was attempted. If cleanup completes and the original exception
+is re-raised, the source is `original`. This is diagnostic provenance and does
+not replace the coordinator's existing `failed` object.
 
 The enclosing profile receipt retains source revision/hashes, backend,
 variant, control, instrumentation switches, guest seconds, wall seconds,
@@ -612,11 +635,12 @@ it makes a TSVC number larger.
 These phases are a design sequence, not a claim that work has begun.
 
 1. **Contract tests and instrumentation.** Add synthetic Release/Debug tests
-   for planning, partial stops, count/deadline accounting, helper/sentinel/ISA
-   boundaries, hook ordering, executable writes, repeated strings, and
-   continuation. Add the schema-1 telemetry receipt and assert exact
-   entered/completed, flow, PC, provenance, fallback, and scalar/block
-   engine-entry counts.
+   for planning, partial stops, zero-prefix timeout, interior timeout stop,
+   timer-during-instruction behavior, count/deadline accounting,
+   helper/sentinel/ISA boundaries, hook ordering, executable writes, repeated
+   strings, compound stop ownership, and continuation. Add the schema-1
+   telemetry receipt and assert exact entered/completed, flow, PC, provenance,
+   fallback, and scalar/block engine-entry counts.
 2. **Pure planner.** Build bounded plans without changing execution. Require
    byte/range/page/hook generations and compare the predicted stop with scalar
    traces. Implement bounded cache invalidation but do not execute plans.
@@ -672,15 +696,15 @@ Run focused tests on both `Release` and `Debug`:
 | Area | Required equivalence |
 | --- | --- |
 | Straight-line blocks | Final PC/registers/memory, exact entered/completed prefixes, scalar instruction count/flow record, scalar fallback reason |
-| Count and deadline | One public budget across segments; exact remaining native timeout; normal, zero-prefix, interior-timeout, and non-boundary-PC outcomes |
+| Count and deadline | One public budget across segments; exact remaining native timeout; normal, zero-prefix, interior stop, timer-during-instruction, postcheck-timeout, and non-boundary-PC outcomes |
 | Helper/sentinel | Helpers serviced once in ARM64EC only; sentinel is never executed; scheduled-call return value and state unchanged |
 | ISA handoff | No block crosses an owner range; entry/exit frames, stack phase, overlay, modeled return, and rollback unchanged |
-| Hooks | Address-before-generic order, live-list add/remove, scheduled-call current-body behavior, pre-body stop/continue, public block fallback, and no next instruction after any stop |
+| Hooks/stops | Address-before-generic order, live-list add/remove, scheduled-call current-body behavior, pre-body stop/continue, stop+exit overwrite, continuation+exit cancellation, call ownership conflict, public block fallback, and no next instruction after any stop |
 | Faults | Faulting instruction counted but not completed; PC/flow/provenance exact; public exception hooks remain scalar |
 | x64 repeat | Validated move/store iteration behavior and unsupported repeated forms remain scalar/fail-closed |
 | Context | Same-ISA continue, cross-ISA continue, unwind prefix, queued callback, suspension, rollback, and poison behavior |
 | Memory/cache | Host and guest executable writes, protect/unmap, dirty translation-cache flush, generation invalidation, LRU close/failure, and no replay |
-| Cleanup | Existing `Exception`/`BaseException` and `emu_stop` masking behavior is characterized; no bundled semantic fix |
+| Cleanup | Existing `Exception`/`BaseException` behavior, first-stop cleanup masking, exact attempted/completed engine-stop lists, and no implied second attempt after the first `emu_stop` raises; no bundled semantic fix |
 
 ### ARM64EC compound-exception certification
 
@@ -733,8 +757,12 @@ Run from the same source and fixture identities on both `Release` and `Debug`:
 3. The same five controls for native `arm64-mt-precise` as a non-hybrid
    control, proving the Task 5 dispatch path and TSVC instrumentation have not
    changed.
-4. A focused `arm64ec-md-precise` full/minimal pair to exercise dynamically
-   linked loader/helper/initializer behavior.
+4. A focused native `arm64-md-precise` full/minimal validation using explicit
+   paired scalar/candidate receipts for each control. Both receipts remain
+   non-hybrid; the pair verifies that selecting the candidate does not change
+   native dynamically linked loader/initializer behavior.
+5. A focused `arm64ec-md-precise` full/minimal scalar/candidate receipt pair to
+   exercise dynamically linked hybrid loader/helper/initializer behavior.
 
 Compare loop prefix, stdout prefix, exception/stage, last PC, guest
 instructions where counted, `emu_start` calls, `_run_once` time, hook/decode
