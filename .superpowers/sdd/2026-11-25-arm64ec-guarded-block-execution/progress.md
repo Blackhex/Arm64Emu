@@ -38,6 +38,7 @@ All task self-checks match their tests to the code they produce. No task mandate
   - Focused coordinator/exception cohort: 134/134 Release and 134/134 Debug.
 - Task 2: complete (hook and memory generation barriers).
   - Qiling commit: `144c1f17a18f564665d9d8aee0103b1bfc6b3ae7`.
+  - Fix round 1 Qiling commit: `308d703c9800989030c350da5c9507e634bdd5db`.
   - Report: `task-2-report.md`.
   - Exact barrier nodes: 12/12 Release and 12/12 Debug.
   - Focused hook/memory/loader/coordinator cohort: 113/113 Release and 113/113 Debug.

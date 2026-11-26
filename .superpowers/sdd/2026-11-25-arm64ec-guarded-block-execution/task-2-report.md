@@ -81,3 +81,57 @@ logical`. The receipts record the explicit test-data-isolation opt-out.
   `_run_block` path nor a private execution switch was added.
 - `git diff --check` and VS Code diagnostics were clean before commit.
 - Preserved the pre-existing untracked `Qiling/examples/rootfs` state.
+
+## Fix round 1
+
+### Findings addressed
+
+1. Consecutive overlapping mutations re-entered `_abort_active_plan`, called
+   `emu_stop()` again, and replaced the first mutation provenance.
+2. `mapping_generation` advanced only after successful map, protect, and unmap
+   operations, so a native failure left plans carrying the old mapping identity.
+
+`_abort_active_plan` now treats any recorded stop provenance as authoritative.
+Later overlapping mutations still advance affected page or mapping generations
+and invalidate cached plans, but cannot replace the active stop source or issue
+a second stop. Map, protect, and unmap now advance `mapping_generation` after
+validation and mutation notification but before the first native operation.
+The existing partial native state, dirty flags, stored permissions, and failed
+address-space latch remain unchanged.
+
+### RED
+
+Four focused selectors covered failed native map/protect/unmap and consecutive
+overlapping mutations. All four failed for the intended defects on both
+backends:
+
+- Release: `build/test-runs/qiling/Release-e0f6a077fdc742539899b34f80bd88c3`
+- Debug: `build/test-runs/qiling/Debug-5e50b3830c434d4685b0ad3a4b50e7fb`
+
+The mapping cases observed stale generations. The consecutive-mutation case
+observed two `emu_stop()` calls.
+
+### GREEN
+
+The same four selectors passed:
+
+- Release: `build/test-runs/qiling/Release-351415b293a6471b8bf8ee6802e34fc0`
+- Debug: `build/test-runs/qiling/Debug-0acfe9d0ccc049d2804dd5e3078bc18f`
+
+The exact 12 expanded barrier nodes passed:
+
+- Release: `build/test-runs/qiling/Release-53250f3a412e4f22b72324290949ae74`
+- Debug: `build/test-runs/qiling/Debug-93c20345418c45708970c5795740e521`
+
+The unchanged 113-node hook, memory, loader, coordinator, and repeated-string
+cohort passed:
+
+- Release: `build/test-runs/qiling/Release-64ec7658395b438281c3a0b4d15cb1bd`
+- Debug: `build/test-runs/qiling/Debug-48c9825894df4e11b0a8cc571ded704b`
+
+All runs used `-Tier deep -Live -AllowUnisolated -FastWorkers logical`.
+`git diff --check` and VS Code diagnostics were clean before commit.
+
+Qiling fix commit:
+`308d703c9800989030c350da5c9507e634bdd5db`
+(`fix: preserve ARM64EC mutation stop provenance`).
