@@ -85,3 +85,82 @@ resident limits as expected for the explicit opt-out.
 - `git diff --check` and VS Code diagnostics were clean before the Qiling
   commit. No unresolved self-review findings remain.
 - Preserved the pre-existing untracked `Qiling/examples/rootfs` state.
+
+## Fix round 1
+
+### Findings addressed
+
+1. Planning had validated only each candidate's start address. The x64 decoder
+   could therefore admit an instruction whose tail crossed a page, while an
+   owner-limited range decode raised `QlErrorArch` instead of returning a
+   scalar fallback.
+2. Cache validation covered only admitted prefix fingerprints. It omitted the
+   decoded instruction that caused control-flow, repeat, stack-write, range,
+   or page fallback, and Python's `all(())` made an empty prefix appear valid.
+
+The planner now decodes a candidate without treating its current owner end as
+permission to admit it, then checks the full `[address, address + size)` extent
+against owner identity, ISA, page, count cap, and one executable non-writable
+engine region before adding it. Cross-range and cross-page x64 instructions
+produce named `range` and `page` scalar fallbacks.
+
+`HybridBlockPlan.stop_fingerprint` records the decoded stopping instruction or
+a boundary sentinel. Cache validation checks it alongside every prefix byte.
+A non-count plan without a stopping fingerprint fails closed, so a zero-prefix
+plan cannot pass cache validation vacuously.
+
+### RED
+
+An initial Release attempt used pre-mapped fixture address `0x7000` and failed
+three times in test setup with `invalid or overlapping hybrid mapping`; it was
+discarded as invalid evidence:
+
+- `build/test-runs/qiling/Release-a194b724dc314a219fb4016eb0e83d17`
+
+After moving the synthetic inputs to unused pages, all three affected selectors
+failed for the intended production defects on both backends:
+
+- Release: page crossing returned `short`, range crossing raised
+  `QlErrorArch`, and `stop_fingerprint` was absent; evidence
+  `build/test-runs/qiling/Release-1d97da036c5542e7838328b77b47057e`
+- Debug: the same three failures; evidence
+  `build/test-runs/qiling/Debug-081e3fec2e2d4b46a3c58ad91c55cec4`
+
+### GREEN
+
+The same three selectors passed first:
+
+- Release: 3/3; `build/test-runs/qiling/Release-f016cd4b818f45ab8347902f601f9226`
+- Debug: 3/3; `build/test-runs/qiling/Debug-42152806d379448185d637a067b0fda5`
+
+The required unchanged 18-node planner selection then passed:
+
+- Release: 18/18; `build/test-runs/qiling/Release-5a17ab2f4335453e8581db1275093a16`
+- Debug: 18/18; `build/test-runs/qiling/Debug-ef9ea1d5397c4f6f84ed0ca68b54fbf6`
+
+The required 134-node coordinator, repeated-string, and exception selection
+also passed:
+
+- Release: 134/134; `build/test-runs/qiling/Release-248f94162ad04a2dbab47184ac320da3`
+- Debug: 134/134; `build/test-runs/qiling/Debug-43a9efb26aeb487695da8e51ef958071`
+
+Every run used `-Live -AllowUnisolated -FastWorkers logical`; all final receipts
+report `outcome: passed`, Windows lane exit zero, and no skipped selected node.
+
+### Tests and review
+
+- Extended the existing range/ISA node with an x64 two-byte instruction whose
+  extent crosses its `CodeRange`.
+- Extended the existing page node with an x64 two-byte instruction beginning at
+  the final byte of a page.
+- Extended the cache-byte node with an eligible x64 prefix ending at `ret`,
+  then rewrote `ret` to `nop` and required a `bytes` rejection before replan.
+- Also pinned invalidation of the existing exact range-boundary sentinel.
+- Confirmed the count-cap check remains ahead of candidate decode, and scalar
+  `_run_once` was not modified.
+- `git diff --check` and VS Code diagnostics were clean before commit.
+- Preserved the pre-existing untracked `Qiling/examples/rootfs`.
+
+Qiling fix commit:
+`19ef942f5e3115896bab769cf3c449b59cc63659`
+(`fix: harden ARM64EC block plan boundaries`).

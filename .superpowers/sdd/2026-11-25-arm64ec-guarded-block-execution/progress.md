@@ -32,6 +32,7 @@ All task self-checks match their tests to the code they produce. No task mandate
 - Base: `9e40a126072f099fa059bb5e2088e38117713e1e`.
 - Task 1: complete.
   - Qiling commit: `8754bbe0a97b916935dfb3bcdb8434ed2e3c2a64`.
+  - Fix round 1 Qiling commit: `19ef942f5e3115896bab769cf3c449b59cc63659`.
   - Report: `task-1-report.md`.
   - Planner nodes: 18/18 Release and 18/18 Debug.
   - Focused coordinator/exception cohort: 134/134 Release and 134/134 Debug.
