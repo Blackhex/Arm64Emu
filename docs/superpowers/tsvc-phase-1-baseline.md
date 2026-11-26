@@ -265,5 +265,9 @@ It records the exact Task 4 evidence, the current scalar coordinator
 invariants, three strategies, the selected guarded block-granular design, and
 the Release/Debug exception and TSVC validation gates.
 
-The addendum is awaiting approval. It makes no Qiling or Unicorn implementation
-claim, changes no throughput target, and admits no TSVC variant.
+The addendum is awaiting approval. Its review revision specifies exact
+entered/completed reconciliation, scalar hook/continuation guards, executable
+memory generations, deadline handling, cache/telemetry contracts, and a
+deterministic minimal-control performance decision. It makes no Qiling or
+Unicorn implementation claim, changes no throughput target, and admits no TSVC
+variant.
