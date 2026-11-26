@@ -36,6 +36,20 @@ All task self-checks match their tests to the code they produce. No task mandate
   - Report: `task-1-report.md`.
   - Planner nodes: 18/18 Release and 18/18 Debug.
   - Focused coordinator/exception cohort: 134/134 Release and 134/134 Debug.
+- Task 2: complete (commits 2b7d55a..3834b37, review clean after fix round 1).
+  Hook/mapping/page generations invalidate before mutations; active plans stop
+  once with first provenance and clean/partial fallback semantics. Barrier
+  nodes 12/12 and focused cohort 113/113 pass on both backends.
+- Task 3: complete (commits 3834b37..345117d, review clean after fix round 1).
+  Shadow plans compare immutable predicted/actual scalar boundaries, with
+  stack state captured per activation; 23 shadow and 273 focused nodes pass on
+  each backend.
+- Task 4: complete.
+  - Qiling commit: `77c70cd2de3b34db7f6a946991b85b69229f5d1b`.
+  - Report: `task-4-report.md`.
+  - Guarded block nodes: 32/32 Release and 32/32 Debug.
+  - Focused coordinator/context/exception cohort: 305/305 Release and 305/305
+    Debug.
 - Task 2: complete (hook and memory generation barriers).
   - Qiling commit: `144c1f17a18f564665d9d8aee0103b1bfc6b3ae7`.
   - Fix round 1 Qiling commit: `308d703c9800989030c350da5c9507e634bdd5db`.
