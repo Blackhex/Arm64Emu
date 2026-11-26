@@ -97,3 +97,75 @@ All controller runs used
 - Confirmed existing cleanup order and cleanup-exception masking are unchanged.
 - `git diff --check`, Python compilation, and VS Code diagnostics were clean.
 - Preserved the pre-existing untracked `Qiling/examples/rootfs`.
+
+## Fix round 1
+
+### Findings addressed
+
+Native timeout reconciliation previously replaced the private cursor with the
+PC boundary and recorded `entered == completed == boundary`. If the private
+code hook had already entered `I[k]` and the watchdog stopped during its body,
+that lost the entered instruction, its scalar-equivalent flow, and its timeout
+provenance.
+
+Timeout reconciliation now takes `entered_prefix` from the private cursor and
+`completed_prefix` from the architectural PC boundary. It accepts only the two
+valid shapes: a clean completed boundary (`entered == boundary`) or an entered
+current body (`entered == boundary + 1`). The timeout error and flow use the
+last entered instruction. The stopped PC is retained and no instruction is
+replayed.
+
+The former mocked timeout after a raw `emu_stop()` was replaced with the real
+native watchdog. Focused coverage now distinguishes:
+
+- a clean completed interior boundary;
+- a true zero-prefix timeout before the private code hook;
+- private-hook entry before an unexecuted body;
+- an interior timer interruption during a memory-reading instruction body,
+  including Unicorn's applied load effect without reaching the next boundary.
+
+### RED
+
+The production watchdog cases observed cursor prefixes `(1, 0)` and `(2, 1)`,
+but the old reconciler reported zero and `boundary` respectively:
+
+- Release: `build/test-runs/qiling/Release-5e9d3a3ee8324ce8977a6499bb04bf2a`
+- Debug: `build/test-runs/qiling/Debug-2f5075fe50a147158024ffcb3f8bc7ae`
+
+### GREEN
+
+The four exact timeout cases passed:
+
+- Release:
+  `build/test-runs/qiling/Release-b69c395f7e994a43a28597906b378e6e`
+- Debug:
+  `build/test-runs/qiling/Debug-22a54e412fa04fa29d1815e0c38b11c7`
+
+The original 32 guarded nodes plus two new watchdog cases passed:
+
+- Release: 34/34;
+  `build/test-runs/qiling/Release-4b090e4a6e014644861790831e0b9d2f`
+- Debug: 34/34;
+  `build/test-runs/qiling/Debug-98f98efc8085451d8a229ddf7ab44886`
+
+The requested 305-node focused cohort passed with the renamed production
+zero-prefix case:
+
+- Release: 305/305;
+  `build/test-runs/qiling/Release-db855fd3588344d5adbe0561c5bd96ce`
+- Debug: 305/305;
+  `build/test-runs/qiling/Debug-efe431cfef5f4542aa3675f7e2dfbdff`
+
+The expanded cohort including both new watchdog nodes also passed 307/307:
+
+- Release:
+  `build/test-runs/qiling/Release-59fbce65507f4e79824ee3334afb0297`
+- Debug:
+  `build/test-runs/qiling/Debug-8c2d3ed7fdf147798ee95758999e0f71`
+
+All runs used
+`-Tier deep -Live -AllowUnisolated -FastWorkers logical`.
+
+Qiling fix commit:
+`d5195944d1399846034be0dd83c287a7a476daff`
+(`fix: reconcile ARM64EC block timeouts`).

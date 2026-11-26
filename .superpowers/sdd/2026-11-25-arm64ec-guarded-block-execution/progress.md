@@ -46,8 +46,9 @@ All task self-checks match their tests to the code they produce. No task mandate
   each backend.
 - Task 4: complete.
   - Qiling commit: `77c70cd2de3b34db7f6a946991b85b69229f5d1b`.
+  - Fix round 1 Qiling commit: `d5195944d1399846034be0dd83c287a7a476daff`.
   - Report: `task-4-report.md`.
-  - Guarded block nodes: 32/32 Release and 32/32 Debug.
+  - Guarded block nodes: 34/34 Release and 34/34 Debug after fix round 1.
   - Focused coordinator/context/exception cohort: 305/305 Release and 305/305
     Debug.
 - Task 2: complete (hook and memory generation barriers).
