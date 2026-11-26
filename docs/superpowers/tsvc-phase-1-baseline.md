@@ -256,3 +256,14 @@ coordinator cost. The next ARM64EC step is **Task 6 design only**. No
 The profiler contract remains registered in `local-smoke.json`. That
 registration is required for the new fast synthetic test; the no-admission
 boundary applies to guest variants, not tests.
+
+## Throughput Task 6 ARM64EC design gate
+
+G3's design-only follow-up is
+[`2026-11-25-arm64ec-tsvc-throughput-design.md`](specs/2026-11-25-arm64ec-tsvc-throughput-design.md).
+It records the exact Task 4 evidence, the current scalar coordinator
+invariants, three strategies, the selected guarded block-granular design, and
+the Release/Debug exception and TSVC validation gates.
+
+The addendum is awaiting approval. It makes no Qiling or Unicorn implementation
+claim, changes no throughput target, and admits no TSVC variant.
