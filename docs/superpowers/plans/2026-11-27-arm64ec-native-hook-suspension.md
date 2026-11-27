@@ -514,6 +514,83 @@ Commit observer and witness changes, then update the parent gitlink.
 
 ---
 
+### Task 5S: Startup-scale hook publication
+
+**Files:**
+- Modify: `Qiling/qiling/core_hooks.py`
+- Modify: `Qiling/qiling/loader/pe.py`
+- Modify: `Qiling/tests/test_windows_arm64ec.py`
+- Modify: `Qiling/tests/test_windows_arm64.py`
+
+**Interfaces:**
+- `QlCoreHooks.hook_addresses(callback, addresses) -> Mapping[int, HookRet]`
+  registers all absent exact-address dispatchers in one public hook transaction.
+- `QlLoaderPE.publish_winapi_dispatches(entries)` publishes one mapping of
+  current loader bindings, retaining `publish_winapi_dispatch` for single
+  callers.
+- Loader import publication and hybrid alias publication each compose their
+  exact-address additions before committing native inventory.
+
+**Root-cause contract:**
+
+- Adding `n` unique page-distinct addresses must call `_stage_native` once,
+  rebuild each engine's native inventory once, and increment the public hook
+  generation once.
+- Bulk failure must restore every logical hook registration, exact-address
+  entry, region entry, and HookRet ownership state; committed inventory and
+  generation remain byte-for-byte unchanged.
+- Coalesced 64 KiB dispatchers, address-before-code order, HookRet removal,
+  existing alias rollback, and candidate-disabled/scalar behavior are
+  unchanged.
+
+- [ ] **Step 1: Add failing bulk publication tests**
+
+Add focused tests proving 128 page-distinct additions stage exactly once and
+publish exactly one generation; same-page additions still share one native
+dispatcher; bulk native failure restores the exact committed inventory; loader
+bulk publication preserves each address entry and supports later single remove.
+
+- [ ] **Step 2: Verify RED**
+
+Run the new tests on Release and Debug. Expected: missing
+`hook_addresses`/`publish_winapi_dispatches`, while existing single publication
+controls remain green.
+
+- [ ] **Step 3: Implement atomic bulk exact hooks**
+
+Register all HookAddr logical records, mutate a copied logical state once, run
+one transaction, and return exact address -> HookRet mappings. On any failure,
+forget all new logical records and leave the committed snapshot unchanged.
+
+- [ ] **Step 4: Batch loader publication**
+
+Publish all `import_symbols` addresses and all hybrid alias bodies per DLL in
+one bulk call. Preserve rollback when alias metadata or native publication
+fails. Keep `publish_winapi_dispatch` as the single-address compatibility
+surface.
+
+- [ ] **Step 5: Verify focused throughput contract**
+
+Run the bulk/inventory/loader regressions on Release and Debug, plus the
+existing hook and WinAPI publication lifecycle selections. Expected: exact
+operation counts pass, no semantic/lifecycle regression, no skip.
+
+- [ ] **Step 6: Retry the unchanged one-identity gate**
+
+Rerun the Task 5 `MT/Od/mixed-image-uncached` Release and Debug one-identity
+pair under the unchanged 600-second limit. The scalar row must produce the
+historical 184-event record; the candidate row must equal it and include one
+qualified suspension witness with a block length of at least 8 and zero
+private code callbacks while suspended.
+
+- [ ] **Step 7: Commit and report**
+
+Commit in Qiling, update the parent gitlink, and append a Task 5S report.
+If the unchanged gate still times out or produces no witness, document the
+new root-cause evidence and keep Task 5 blocked; do not start Task 6.
+
+---
+
 ### Task 6: Full 144-row certification and TSVC gate
 
 **Files:**
