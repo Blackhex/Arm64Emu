@@ -591,6 +591,72 @@ new root-cause evidence and keep Task 5 blocked; do not start Task 6.
 
 ---
 
+### Task 5U: Count-bounded nested translation blocks
+
+**Files:**
+- Modify: `Unicorn/uc.c`
+- Create: `Unicorn/qemu/include/exec/tb-cflags.h`
+- Modify: `Unicorn/qemu/include/exec/exec-all.h`
+- Modify: `Unicorn/tests/unit/test_arm64.c`
+
+**Interfaces:**
+- A finite `uc_emu_start(..., count=n)` may not reuse a translated block whose
+  compile-flags count bound differs from `n`.
+- Nested count-bounded starts retain their own exact `until` and instruction
+  limit when called from an active outer translation.
+
+**Root cause:**
+
+The live ARM64EC candidate begins a nested two-instruction engine entry while
+an outer block is translated for a longer run. `uc->emu_count` is used by the
+native count hook but is absent from `CF_COUNT_MASK`, so TB lookup reuses the
+outer block. Its block callback reports 32 bytes for an 8-byte plan even though
+engine, ISA, token and hook identity all match.
+
+- [ ] **Step 1: Add nested ARM64 regression**
+
+Register an ARM64 A72 `UC_HOOK_BLOCK` callback around sixteen NOPs. In the
+first outer block callback, suspend a separate code hook, call nested
+`uc_emu_start(code_start, code_start + 8, 0, 2)`, and retain the inner block
+callback's start/size. Stop the outer run after the nested return.
+
+Assert:
+
+- the inner block starts at `code_start`;
+- its size is exactly 8 bytes;
+- nested PC is `code_start + 8`;
+- outer and inner invocations are distinguished and bounded;
+- hook suspension/restoration remains observable.
+
+- [ ] **Step 2: Verify RED on Release and Debug**
+
+Rebuild `test_arm64.exe`, select the registered test, and run it on both
+backends. Expected before implementation: the inner block reports the
+outer 64-byte extent, so the 8-byte assertion fails.
+
+- [ ] **Step 3: Key bounded TB translation by finite count**
+
+Before nested or ordinary finite-count execution, set the requested
+`count` in `cflags_next_tb` (bounded by `CF_COUNT_MASK`) while preserving the
+existing CPU/cflags flags. The next lookup must not reuse a TB compiled with a
+different finite bound. No hook deletion, TB flush, count-hook order change, or
+Qiling witness relaxation is allowed.
+
+- [ ] **Step 4: Verify native suites**
+
+Run the focused ARM64 case and full `test_arm64.exe` on Release and Debug, then
+the existing Unicorn focused Python hook selection. Retry the Qiling one-
+identity Release pair and then Debug pair under the unchanged 600-second bound.
+
+- [ ] **Step 5: Commit and hand off**
+
+Commit in Unicorn, update the parent Unicorn gitlink, append a Task 5U report,
+and request review. Only a fresh exact 184-event match plus qualified candidate
+witness on both backends can complete Task 5; do not start Task 6 from a
+native-only pass.
+
+---
+
 ### Task 6: Full 144-row certification and TSVC gate
 
 **Files:**
