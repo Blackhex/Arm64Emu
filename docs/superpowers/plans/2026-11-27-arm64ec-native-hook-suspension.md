@@ -357,6 +357,102 @@ switch off by default.
 
 ---
 
+### Task 4R: Cleanup failure precedence and resource teardown
+
+**Files:**
+- Modify: `Qiling/tests/support/windows_arm64ec.py`
+- Modify: `Qiling/qiling/core.py`
+- Modify: `Qiling/tests/test_windows_arm64ec_integration.py`
+- Modify: `Qiling/tests/test_windows_arm64ec.py`
+
+**Interfaces:**
+- Consumes the Task 4 coordinator close contract: close may retain and raise
+  a restoration failure, and `_close_complete` remains false on failed
+  restoration.
+- Produces error-preserving audit cleanup: an active body/execution exception
+  remains primary while a close exception is retained as a secondary failure.
+- Produces complete process cleanup: selected-view, coordinator, and shared
+  resources each receive one cleanup attempt; the first cleanup error remains
+  primary and later cleanup errors are attached as secondary failures.
+
+- [ ] **Step 1: Write audit cleanup regressions**
+
+Add a fast test beside the existing hybrid-audit cleanup tests which makes the
+body raise `RuntimeError('guest boom')`, makes the registered hybrid close raise
+`RuntimeError('restore boom')`, and proves:
+
+- `_run_with_hybrid_audit` raises the exact `guest boom` object;
+- the exact `restore boom` object is retained on that primary error;
+- the profiler is restored.
+
+Also retain the existing case where close is the only failure and must be the
+primary raised error.
+
+- [ ] **Step 2: Write complete process-cleanup regressions**
+
+Add construction-cleanup tests which inject coordinator close failure and
+prove that:
+
+- `SharedMemory.close` is still called once;
+- every selected view and shared resource receives its cleanup attempt;
+- the coordinator close error remains primary when shared close also fails;
+- the shared close error is retained as a secondary failure;
+- repeated cleanup does not omit shared teardown because coordinator close
+  retained the same error.
+
+- [ ] **Step 3: Run focused cleanup tests to verify red**
+
+Run the new audit and construction-cleanup nodes on Release and Debug:
+
+```powershell
+pwsh -NoProfile -File .\.vscode\run-qiling-tests.ps1 `
+  -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical `
+  -Node @(
+    'tests/test_windows_arm64ec_integration.py::TestHybridAcceptance::test_hybrid_audit_preserves_guest_failure_when_close_also_fails',
+    'tests/test_windows_arm64ec.py::TestHybridConstructionCleanup::test_cleanup_attempts_shared_after_coordinator_failure',
+    'tests/test_windows_arm64ec.py::TestHybridConstructionCleanup::test_cleanup_preserves_coordinator_failure_when_shared_also_fails'
+  )
+```
+
+Repeat with `-Backend Debug`. Expected: the audit helper raises the close
+error instead of the active body error, and `SharedMemory.close` is not called
+after coordinator close failure.
+
+- [ ] **Step 4: Preserve audit error precedence**
+
+Change `_run_with_hybrid_audit` so an active body/constructor exception is
+captured before cleanup. If hybrid close also fails, retain that close error
+as a secondary failure on the active exception and raise the active exception.
+If there is no active exception, raise the close error normally. Restore the
+previous profiler in all cases.
+
+- [ ] **Step 5: Make process cleanup exhaustive**
+
+Change `Qiling._close_hybrid_process` to attempt selected-view cleanup,
+coordinator cleanup, and shared-memory cleanup independently. Each phase runs
+even after an earlier phase raises. Raise the first cleanup error after all
+phases have run, retaining later errors as secondary failures.
+
+- [ ] **Step 6: Run focused Task 4 and Task 4R suites**
+
+Run the exact Task 4R nodes, then the complete 95-node Task 4 selection, on
+Release and Debug. Expected:
+
+- active execution/construction errors remain primary;
+- cleanup errors are retained as secondary failures;
+- shared close is attempted despite coordinator close failure;
+- all Task 4 scalar and candidate nodes remain green;
+- no focused test is skipped.
+
+- [ ] **Step 7: Commit the breaker-extension repair**
+
+Commit Qiling changes with the required Copilot co-author trailer, update the
+parent Qiling gitlink, append a `Task 4R` report to the active SDD ledger, and
+request a fresh scoped review. Mark Task 4 complete only after that review is
+clean. Do not start Task 5 from an open Task 4R review.
+
+---
+
 ### Task 5: Exact observer migration and one-identity witness
 
 **Files:**
