@@ -555,6 +555,11 @@
         "-FastWorkers",
         "logical"
       ],
+      "options": {
+        "env": {
+          "QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_EXECUTION_MODE": "scalar"
+        }
+      },
       "problemMatcher": []
     },
     {
@@ -676,6 +681,11 @@
         "-FastWorkers",
         "logical"
       ],
+      "options": {
+        "env": {
+          "QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_EXECUTION_MODE": "scalar"
+        }
+      },
       "problemMatcher": []
     },
     {
