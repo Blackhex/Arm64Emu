@@ -657,6 +657,72 @@ native-only pass.
 
 ---
 
+### Task 5V: General nested and bounded Unicorn execution correctness
+
+User decision: generalize Unicorn rather than scope its contract to Qiling's
+sequential usage. Task 5U commits `d25020b5`, `b1e7c9be` and `5059445c` are the
+base. This task closes every remaining finding from the Task 5U reviews.
+
+**Files:**
+- Modify: `Unicorn/uc.c`
+- Modify: `Unicorn/include/uc_priv.h`
+- Modify: `Unicorn/qemu/accel/tcg/cpu-exec.c`
+- Modify: `Unicorn/qemu/accel/tcg/tcg-runtime.c`
+- Modify: `Unicorn/qemu/accel/tcg/translate-all.c`
+- Modify: `Unicorn/qemu/include/tcg/tcg-op.h`
+- Modify: `Unicorn/tests/unit/test_arm64.c`
+- Modify: `Unicorn/tests/unit/test_x86.c` (exact one-instruction retry only)
+
+**Contract:**
+
+1. While a finite count is active, every guest instruction is entered only
+   through a TB looked up with the active invocation's remaining-count bound.
+   This covers dispatcher lookups, patched direct jumps and indirect
+   `lookup_tb_ptr` jumps, including at exhaustion.
+2. An explicit exact `cflags_next_tb` request (for example x86 precise SMC)
+   is never widened, in the dispatcher or in `uc_gen_tb`.
+3. Count exhaustion stops before any further block callback, through generic
+   and inline dispatch, including combined `UC_HOOK_BLOCK | UC_HOOK_CODE`
+   registrations.
+4. Timeouts belong to the invocation that armed them. A child timeout ends
+   only the child; an ancestor timeout that fires during a child also stops
+   the ancestor after the child returns. Each invocation's timer is joined
+   promptly when it completes. Parent stop, CPU exit and decrementer state are
+   restored exactly after a normal child return.
+5. Changing exits during emulation retranslates the active TB without
+   charging a count for an instruction that is restarted, and invalidation
+   never leaks a fault, error or stop into the run.
+6. Exits remain part of TB identity; jump-buffer depth stays bounded.
+
+- [ ] **Step 1: Add one failing native regression per contract item**
+
+Required cases (ARM64 A72 unless noted):
+
+- child count < until and child until < count, each asserting exact PC,
+  inner block extent and post-restoration parent callback;
+- a linked two-instruction loop and an indirect `br` loop with a finite count,
+  asserting exact retired instructions via a register side effect;
+- exhaustion with two block hooks (generic path) and with one combined
+  `UC_HOOK_BLOCK | UC_HOOK_CODE` hook;
+- a timed child that times out inside an untimed parent, which then completes
+  its own bounded run; the existing outer-timeout case stays green;
+- a `count=1` run whose code hook changes the exit list, asserting the first
+  instruction still executes;
+- installing an exit at an unmapped address from a hook leaves the run
+  successful;
+- x86 self-modifying code inside one TB under a finite count, asserting exact
+  retirement and final state.
+
+- [ ] **Step 2: Verify RED on Release and Debug**
+- [ ] **Step 3: Implement the contract with no full TB flush**
+- [ ] **Step 4: Run all native Unicorn suites (CTest) on Release and Debug,
+  plus the Python hook-suspension selection**
+- [ ] **Step 5: Rerun the Task 5 one-identity pair on Release and Debug under
+  the unchanged 600-second limit**
+- [ ] **Step 6: Commit in Unicorn, update the parent gitlink, report, review**
+
+---
+
 ### Task 6: Full 144-row certification and TSVC gate
 
 **Files:**
