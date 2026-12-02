@@ -723,6 +723,74 @@ Required cases (ARM64 A72 unless noted):
 
 ---
 
+### Task 6A: Windows section protections and VirtualProtect
+
+The first Task 6 run (Qiling `4d8de410`, parent `08e1289`) certified all
+144 rows but failed the TSVC gate. Every TSVC candidate plan fell back with
+`writable-exec`, because the PE loader maps images with default (RWX)
+permissions. The user chose to make the loader match Windows rather than
+relax admission.
+
+**Files:**
+- Modify: `Qiling/qiling/loader/pe.py` (image and DLL mapping, after
+  relocation/import/ARM64EC fixups)
+- Modify: `Qiling/qiling/os/windows/dlls/kernel32/memoryapi.py`
+  (`VirtualProtect`, `VirtualQuery`), and the ntdll protect API if present
+- Test: the nearest existing Qiling Windows loader/memory unittest modules
+
+**Contract:**
+- After loading completes, each mapped PE image (main and DLLs) has
+  page protections derived from its section characteristics:
+  - `IMAGE_SCN_MEM_EXECUTE`, `_READ` and `_WRITE` map to Unicorn
+    execute, read and write permissions.
+  - Headers are read-only.
+  - A page shared by several sections gets the union of their permissions.
+  - Gaps get no access, or read-only if Windows maps them that way.
+- Host-side Qiling writes (`ql.mem.write`, hooks, patching) keep working on
+  protected pages.
+- `VirtualProtect` changes the page permissions, writes the previous
+  `PAGE_*` value to `lpflOldProtect`, and fails with the Windows error for
+  unmapped or invalid ranges. `VirtualQuery` reports the real protection.
+- Guest writes to non-writable pages fault exactly as on Windows.
+- No TSVC, fixture, golden, timeout or CPU-model change.
+- Existing Windows suites stay green on Release and Debug.
+
+- [ ] **Step 1: Write failing tests**
+  - section protections for an ARM64 and an ARM64EC image and one DLL;
+  - `VirtualProtect` round trip and `lpflOldProtect`;
+  - a guest write to `.text` faulting, then succeeding after `VirtualProtect`.
+- [ ] **Step 2: Verify RED on Release and Debug**
+- [ ] **Step 3: Implement**
+- [ ] **Step 4: Run focused tests, then the repository Windows selections on
+  Release and Debug; triage every new failure to root cause**
+- [ ] **Step 5: Commit in Qiling, update the parent gitlink, report, review**
+
+### Task 6B: Cached ARM64EC fallback decisions
+
+The candidate planner rebuilds an uncached plan at every instruction it
+cannot suspend. This costs about 30% against scalar.
+
+**Contract:**
+- Fallback decisions are cached under the same invalidation identity as
+  admitted plans: page permissions, code generation, and hook inventory.
+- Any change to that identity re-evaluates admission. For example, a
+  `VirtualProtect` from RWX to RX makes the address admissible.
+- Witness, restoration and fatality semantics are unchanged; scalar stays
+  the default.
+
+- [ ] **Step 1: Write failing tests**
+  - a repeated fallback is computed once;
+  - each invalidation source causes re-evaluation.
+- [ ] **Step 2: Verify RED, then implement**
+- [ ] **Step 3: Run focused tests and the Task 5 one-identity pair on Release
+  and Debug**
+- [ ] **Step 4: Commit, report, review**
+
+After Tasks 6A and 6B are review-clean, rerun Task 6 from Step 2. All 144
+rows and the TSVC controls from the first run are stale.
+
+---
+
 ### Task 6: Full 144-row certification and TSVC gate
 
 **Files:**
