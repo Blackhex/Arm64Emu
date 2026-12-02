@@ -751,7 +751,14 @@ relax admission.
 - `VirtualProtect` changes the page permissions, writes the previous
   `PAGE_*` value to `lpflOldProtect`, and fails with the Windows error for
   unmapped or invalid ranges. `VirtualQuery` reports the real protection.
-- Guest writes to non-writable pages fault exactly as on Windows.
+- Guest writes to non-writable pages stop emulation with
+  `UC_ERR_WRITE_PROT`, consistent with Qiling's existing unmapped-access
+  handling. Delivering them as `STATUS_ACCESS_VIOLATION` through SEH is out
+  of scope (Qiling has no memory-fault-to-SEH path; the exception matrix uses
+  only C++ throw/catch).
+- `VirtualAlloc` returns page-granular regions, so `VirtualProtect` and
+  `VirtualFree` never affect unrelated allocations. `PAGE_EXECUTE` and
+  execute-only sections stay readable, as on Windows.
 - No TSVC, fixture, golden, timeout or CPU-model change.
 - Existing Windows suites stay green on Release and Debug.
 
