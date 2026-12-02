@@ -789,6 +789,35 @@ cannot suspend. This costs about 30% against scalar.
 After Tasks 6A and 6B are review-clean, rerun Task 6 from Step 2. All 144
 rows and the TSVC controls from the first run are stale.
 
+### Task 6C: Prompt Unicorn timeout wake-up
+
+With 6A in place, candidate blocks are admitted, but each bounded entry
+costs about one Windows timer tick (~12–15 ms).
+- `_timeout_fn` (`Unicorn/uc.c`) polls `level_done[level]` with
+  `usleep(TIMEOUT_STEP)`, and Windows rounds that up to a scheduler tick.
+- `uc_emu_start` then joins the thread, so it waits that long.
+- The Task 5 one-identity candidate row now hits its 300 s guest timeout.
+
+**Contract:**
+- Each level's timer waits on a per-level wake primitive, using a timed wait
+  that ends at the deadline. The invocation signals that primitive when it
+  finishes, so the join returns promptly.
+- Timeout semantics are unchanged: per-level ownership, ancestor
+  propagation, `UC_QUERY_TIMEOUT`, and the Task 5V tests.
+- No change to Qiling's watchdog contract.
+
+- [ ] **Step 1: Write the failing native test.** Run 200 bounded
+  `uc_emu_start` calls, each with a 1-second timeout and a few
+  instructions. Assert the total wall time is below a bound that fails with
+  tick-rounded polling (for example under 1 s, versus ~3 s on Windows).
+- [ ] **Step 2: Verify RED on Release and Debug, implement, then run all
+  native suites, CTest and the Python tests**
+- [ ] **Step 3: Commit in Unicorn, update the parent gitlink, report, and
+  review**
+
+All of 6A, 6B and 6C must be review-clean before the Task 5 one-identity
+pair and the Task 6 rerun.
+
 ---
 
 ### Task 6: Full 144-row certification and TSVC gate
