@@ -1,0 +1,2761 @@
+{
+  "backends": {
+    "Debug": {
+      "unicorn_dll_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea"
+    },
+    "Release": {
+      "unicorn_dll_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e"
+    }
+  },
+  "blocker": {
+    "cause": "Every candidate block plan in the TSVC guests fell back with writable-exec: the TSVC PE image pages are mapped writable and executable, and candidate admission accepts only non-writable executable pages. Candidate runs therefore entered zero suspended blocks, issued one Unicorn emu_start and one private code callback per instruction like scalar, and paid per-instruction planning overhead, lowering median entered instructions per guest second.",
+    "evidence": {
+      "Debug": {
+        "candidate_block_instructions_entered": 0,
+        "candidate_fallback_writable_exec_plans": 1997213,
+        "candidate_other_fallback_reasons": []
+      },
+      "Release": {
+        "candidate_block_instructions_entered": 0,
+        "candidate_fallback_writable_exec_plans": 2262395,
+        "candidate_other_fallback_reasons": []
+      }
+    },
+    "failed_gates": {
+      "Debug": [
+        "structural",
+        "throughput"
+      ],
+      "Release": [
+        "structural",
+        "throughput"
+      ]
+    },
+    "gate": "TSVC paired throughput (arm64ec-mt-precise minimal)"
+  },
+  "certification": {
+    "controller_receipts": {
+      "candidate": {
+        "Debug": "Debug-c57bfd91c0d84c46957ada940f5852e1",
+        "Release": "Release-9d8270ca207c4a57a237a32247b8113b"
+      },
+      "scalar": {
+        "Debug": "Debug-b1f60524fa5349b284eb36337bfea922",
+        "Release": "Release-5e54ae95bce04a32b562158e02502aac"
+      }
+    },
+    "matrix_build_root": "build/windows-arm64ec-exception-matrix/task5-898a2551-full",
+    "observation": "exact coordinator checkpoints for both scalar and candidate rows",
+    "pairs": {
+      "Debug": {
+        "candidate_rows": 36,
+        "event_counts": [
+          184
+        ],
+        "manifest": "build/task6-cert/pairs-Debug.json",
+        "manifest_sha256": "73690fc481a3e23f4a1ffeb213e24d1c2c8d274796f0f511df4602a80bb02d7d",
+        "pairs": 36,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "source_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "source_sha256": "f0b90e5f9dd6937948c82f8c7382e92476b4c25b7a6204d5f5976cc5b314aca8",
+          "source_tree_clean": true,
+          "support_sha256": "93497f7437eda661ef9d2d30cac6f95d1c9cd5927e3b5ea2958cc5d23b03f300",
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "rows": [
+          {
+            "candidate_record_sha256": "840a3600e2bf24350f6f266e0057738ff49bb4f731257266624c0fa1c09fb6a0",
+            "key": [
+              "Debug",
+              "MT/Od/mixed-image",
+              "uncached"
+            ],
+            "pair_id": "7e31d4beb59255528a6a17c9e0980c551a8c1dcd1fbfb52e96333b7b154c41f3",
+            "raw_log_sha256": "1bec3293a5e34590cf185705f1f5c09b07049dc4f40b85593dac28aabda31dc5",
+            "scalar_record_sha256": "f1e550655f96ce311aa651e01fa5d3c0325aafa8067506af20099b2cc19aaea5",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "10dc179135928d2583837e4e4cc199bbfbad0ee2c69350d8fad668c853310ea4",
+            "key": [
+              "Debug",
+              "MT/Od/mixed-image",
+              "cold"
+            ],
+            "pair_id": "78d38f68336e8b60cfa62ae6c7df9c0d634ad038b4e4932e992a1bc303fe9799",
+            "raw_log_sha256": "1bec3293a5e34590cf185705f1f5c09b07049dc4f40b85593dac28aabda31dc5",
+            "scalar_record_sha256": "65b3b3e882efacbe41783aa6c748d2aab846413727f4c2362961ebb43f669664",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "e8bc4cfd3e61686d4e731f200f526c2107956ff34134dbe4abea58643ae2dcac",
+            "key": [
+              "Debug",
+              "MT/Od/mixed-image",
+              "warm"
+            ],
+            "pair_id": "baf71a2ad7724483114a4cee6afb2fd6b67a9e366357ecff97c22cafa533caf2",
+            "raw_log_sha256": "1bec3293a5e34590cf185705f1f5c09b07049dc4f40b85593dac28aabda31dc5",
+            "scalar_record_sha256": "116f22781318ee2300662de58c6140d623bf00b589b8f9a5e65887958c91fead",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "95e02adc48141a72e39753043cf4ee440acad4b99a8cc83e934eb6fbb56d8937",
+            "key": [
+              "Debug",
+              "MT/Od/ec-exe-x64-dll",
+              "uncached"
+            ],
+            "pair_id": "b434779212a8949a34a480260ae79dc0631278fc87703df65f77f068459ed43c",
+            "raw_log_sha256": "08471d47a27ddcb3bbfb77c2dc060630411ece0bb134c28aab2a1c0c32451e7f",
+            "scalar_record_sha256": "00a400baf9858c357366bc5ed0fe6297389f0dc0b9daff2b35ae61bc50285d54",
+            "witness_isa": "arm64ec",
+            "witness_plan_length": 12
+          },
+          {
+            "candidate_record_sha256": "e4b1ff8d3e28212c68e568eeafcba8ba27603eb5d5c69440a610114672e756eb",
+            "key": [
+              "Debug",
+              "MT/Od/ec-exe-x64-dll",
+              "cold"
+            ],
+            "pair_id": "321ce2a7199e9be79c4be68a94f25498af18ac2732e6059515b1cc953a684bef",
+            "raw_log_sha256": "08471d47a27ddcb3bbfb77c2dc060630411ece0bb134c28aab2a1c0c32451e7f",
+            "scalar_record_sha256": "8a7dee926d80cb578b871cddc826b3a1f2146b0c0f22775a37b2c3fce33c9546",
+            "witness_isa": "arm64ec",
+            "witness_plan_length": 12
+          },
+          {
+            "candidate_record_sha256": "d9ec774749c73339880353cb7a7b5a9d2ab4cd1c99a74c9663f87859e2b92eb0",
+            "key": [
+              "Debug",
+              "MT/Od/ec-exe-x64-dll",
+              "warm"
+            ],
+            "pair_id": "b763534260435b2e976abaa87a3847329efe04cfd780612baed73403594cb48b",
+            "raw_log_sha256": "08471d47a27ddcb3bbfb77c2dc060630411ece0bb134c28aab2a1c0c32451e7f",
+            "scalar_record_sha256": "9dfc235b75310d8b84ce09c332fc1ef58929c0af73181049db37876888bfd52f",
+            "witness_isa": "arm64ec",
+            "witness_plan_length": 12
+          },
+          {
+            "candidate_record_sha256": "0f77293925a238ed6bf6e0560069b0198eb19eddce015f67179e29e3f113149d",
+            "key": [
+              "Debug",
+              "MT/Od/x64-exe-ec-dll",
+              "uncached"
+            ],
+            "pair_id": "6b7ffed659d8250928897191aacd0a65a1259b3422e4dee67a5563e2767ce7cb",
+            "raw_log_sha256": "0e3974f2290ac1e8ae4d01a11cdcff24a2fc4c5068622b5de10ec80202027bbc",
+            "scalar_record_sha256": "0968d31217751e1eb3349a03f5e57c0d5626eff1834151b57bff7150d02392b4",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "fedde7794c24ee0154cf8ad16f1015a77890a73f2023305143fd7dd5470d1c0a",
+            "key": [
+              "Debug",
+              "MT/Od/x64-exe-ec-dll",
+              "cold"
+            ],
+            "pair_id": "ccc32e0c184b4eeffc502120a33b5c98e8b19b0b24a05c23f49ef0601ba2d620",
+            "raw_log_sha256": "0e3974f2290ac1e8ae4d01a11cdcff24a2fc4c5068622b5de10ec80202027bbc",
+            "scalar_record_sha256": "9bb1d3da38f6b7ee617a70a59b858f9b8cfbc4765347ff5a0c81b7e56bcd69a2",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "9c4630ce1db4424fcdd11e71786c320dbf7038cd20570ffcab051ffedc621acc",
+            "key": [
+              "Debug",
+              "MT/Od/x64-exe-ec-dll",
+              "warm"
+            ],
+            "pair_id": "ad1000aeb60bd4e5e407a2fe3b03248b4084622e95bf06a044cbffc851710f41",
+            "raw_log_sha256": "0e3974f2290ac1e8ae4d01a11cdcff24a2fc4c5068622b5de10ec80202027bbc",
+            "scalar_record_sha256": "ce868ceed9b81cd86747a70573b3770ca5069fcd6bab4223af21b37d72f22441",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "e9f89e7f12a3d5f05ec6cfb0fd6c2bdb702b0731ebf30d92f4ed0e3c70e48567",
+            "key": [
+              "Debug",
+              "MT/O2/mixed-image",
+              "uncached"
+            ],
+            "pair_id": "cc3d67c34da8536432f3c4f51fc5c0f4281388170e8a79f161b0daff329c269c",
+            "raw_log_sha256": "c0490174c971838d9d0e53c2f06391e8fd783858a68ea0bdd13592b752c5da63",
+            "scalar_record_sha256": "aee3732052db88b93d8ec0cc59bd9003d31043d2482d1abeb10737b55d34f81b",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "c32a94a0634f896d84655a6c99508834d3df8ec7b3da67de9febc0e55883989d",
+            "key": [
+              "Debug",
+              "MT/O2/mixed-image",
+              "cold"
+            ],
+            "pair_id": "7b58f7ef4d403f9221975ee852f4957cb242bf27ad8f40ce0bd70a0c46d41a3b",
+            "raw_log_sha256": "c0490174c971838d9d0e53c2f06391e8fd783858a68ea0bdd13592b752c5da63",
+            "scalar_record_sha256": "f7d36fa84714d4054c5aba10cecd2eab5e4e632a142609eea4b5ed827a8051f5",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "33d8a127cded4507b1a001b4b4546d27ddb9db0069df76c3b6c918ac8fc5f6eb",
+            "key": [
+              "Debug",
+              "MT/O2/mixed-image",
+              "warm"
+            ],
+            "pair_id": "c960f3cf3c6a0a7e72baaef0c2ad1eda264a59423eb50e1ec60a137c3f84034b",
+            "raw_log_sha256": "c0490174c971838d9d0e53c2f06391e8fd783858a68ea0bdd13592b752c5da63",
+            "scalar_record_sha256": "8af4a4af22e6d5cf2a4e74c117f2afa5acc45f536cbd807ac5e76d771fa587a1",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "46cae85f43f75be6896da8179d8ec20152a386393d272e5d2be43c38f13d0bb4",
+            "key": [
+              "Debug",
+              "MT/O2/ec-exe-x64-dll",
+              "uncached"
+            ],
+            "pair_id": "0c3dcc06bed7127b75aedd6f7f2eeedf15122cd7c7310a4423e68c849e9ef434",
+            "raw_log_sha256": "869299d2bb67437a8b8b269b44c14e0e26c5782fd20175df32d18ac39942b8bd",
+            "scalar_record_sha256": "4937278b68f632a9793bf9117a7895cbf8fe7fc3a254ce94f9c1e9b4491a812d",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "d8368d2b581192508d26af943fcea396851e5513321ca6f99ded02d18425f05e",
+            "key": [
+              "Debug",
+              "MT/O2/ec-exe-x64-dll",
+              "cold"
+            ],
+            "pair_id": "9002e97fdc42810b4d632b8ddfd629879b22cb15457dbf9fbe19f6039aca020f",
+            "raw_log_sha256": "869299d2bb67437a8b8b269b44c14e0e26c5782fd20175df32d18ac39942b8bd",
+            "scalar_record_sha256": "65309975c439bff3863b1549ce64350657bf38b93965a8d06ea8cf031dffe770",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "919a716d1b591a5772015696588bbe0a251d2512670487b7fa1b935e7903666d",
+            "key": [
+              "Debug",
+              "MT/O2/ec-exe-x64-dll",
+              "warm"
+            ],
+            "pair_id": "c633e08e00b6a0914475aee7ce9a4ec8449db51b793d18568e16b005c7c34c7e",
+            "raw_log_sha256": "869299d2bb67437a8b8b269b44c14e0e26c5782fd20175df32d18ac39942b8bd",
+            "scalar_record_sha256": "10e12819ba5cdded04b3ec7526019afb4d4d395edbe25dedcd04603937a7b762",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "34b7ce557b34b6f9a8d0fd535625dea8702b773f2d09ea35c10fc8248f8eee84",
+            "key": [
+              "Debug",
+              "MT/O2/x64-exe-ec-dll",
+              "uncached"
+            ],
+            "pair_id": "de5be062a3ce14fabfa8c3041b42c7a1ae4de9a22c2ab2220dc198a13be07c5a",
+            "raw_log_sha256": "fd7d47f6ec1f14f3a5ba66897912fa386b648ecf4ef67330a89bc1b9892ef646",
+            "scalar_record_sha256": "529a662ba39e77bdd2a7d2c6f182dab3a3e1e3c6b4da7d803c962cbfd4769b2d",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "db70fdb42fe852f14bc80dec315eb14b1d29ded53f046eca3d143c65a7eaf7b5",
+            "key": [
+              "Debug",
+              "MT/O2/x64-exe-ec-dll",
+              "cold"
+            ],
+            "pair_id": "d5677523fd258f7026911b2a53e04166ddd0a049238d78eff267cc403ff85dd7",
+            "raw_log_sha256": "fd7d47f6ec1f14f3a5ba66897912fa386b648ecf4ef67330a89bc1b9892ef646",
+            "scalar_record_sha256": "855aebb3aa61ed901a5762ce517228e673db8ed3a1feccb3777a3242a7e37983",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "d5631928f5e0869af40381e79c91de0966f5712c8af6965fb922bf9bb759af92",
+            "key": [
+              "Debug",
+              "MT/O2/x64-exe-ec-dll",
+              "warm"
+            ],
+            "pair_id": "a95ea499182f5e3e2b70fe02561ad55543854ef288995f5a709d755cbe7d2690",
+            "raw_log_sha256": "fd7d47f6ec1f14f3a5ba66897912fa386b648ecf4ef67330a89bc1b9892ef646",
+            "scalar_record_sha256": "1c30af8d61a358f65e48fe4aa7939345f0970313e607cd852712019b7ad7a7b7",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "b2284c3bf530f5dcd8a79a137fe38673f574f384831f73a0ee0fb0d5cb22d06a",
+            "key": [
+              "Debug",
+              "MD/Od/mixed-image",
+              "uncached"
+            ],
+            "pair_id": "911d5371865a32eff0e174cc4354b9804cb643e3cc54e3e4d06914d61b7581d6",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "8c0c53225083b9f4e8d34d1d3b3c69eba3de2131f8d1ad91288dbc0e50d90646",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "6cc27d5704c3f0dc4b6c76f2d5e913343ae93234bf6e0ec30693de3a4c08aa2d",
+            "key": [
+              "Debug",
+              "MD/Od/mixed-image",
+              "cold"
+            ],
+            "pair_id": "c01aaac92e70f1112b225e29aebab879dfc156ee4f70751b11821f27a8b98e2b",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "440343fedace04b3502a9d71d3e986be773ba58866b7f01412b9c7d681109bee",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "a68cdf735770c3c7a4b9e3aaca74e0f2b4ce8565ce9f57ee2b0b36daa9d17172",
+            "key": [
+              "Debug",
+              "MD/Od/mixed-image",
+              "warm"
+            ],
+            "pair_id": "5f8083d369fc564c711d70c95c4a43e5153e310076ea7880848b04cf198d9c38",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "dd8e9c3a810bb9051adf07894ecd193ad17fd240be8ad745542d3b74b80cb2fd",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "5a3fea64155c0e8358eae46429e99de057b9891502a768ff54c395348cd0992d",
+            "key": [
+              "Debug",
+              "MD/Od/ec-exe-x64-dll",
+              "uncached"
+            ],
+            "pair_id": "75a4c0802a39ce774b3ee584ca83143a3f19cd15823ba81b3c70b99f13bd1089",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "4a12032486b5e41d5f5f6fbd7c91c69f2e515208fdade434814714b7cc5acc81",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "cb4174595547edf9276b67aff60c470c86544e381e9281e51a7c201304e0af8a",
+            "key": [
+              "Debug",
+              "MD/Od/ec-exe-x64-dll",
+              "cold"
+            ],
+            "pair_id": "0f9ee09d0d432410ff6368e8f1472836e06a1dbc4d1928094a5a5ddebd90f07a",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "eb1f3d61a5f99c1d8573aad2da37d8a4914b416c1991179c68db2bc89a4e0f7e",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "7fc981b2c045089236de5cdd105e2981b3046c9d6389298dea027123d0c9d121",
+            "key": [
+              "Debug",
+              "MD/Od/ec-exe-x64-dll",
+              "warm"
+            ],
+            "pair_id": "f89dbf2ecd9b6f3eb0007c5a8566be4526e755873bb02742c1c3dbe3ad512504",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "e15277d94873edbebfde407ef75b37cb1832d3198205ed13f551bb3748f798e1",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "108d2cb6fd14c27c10c639539ac35dfc4d7de3f9a0b4de9d42f20931fbbfb11a",
+            "key": [
+              "Debug",
+              "MD/Od/x64-exe-ec-dll",
+              "uncached"
+            ],
+            "pair_id": "4704b64327a249499ae9036a0f6bc400bb63328fddc1919d9f551e0c3a189d9b",
+            "raw_log_sha256": "abb4bafb080090467fb31089393c08b976490ecb02c998226ee1c12c4032db09",
+            "scalar_record_sha256": "ed926139a981acc702428c737443cddf9ea0fa64a9eae4f26581732243e6a679",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "51086c3ef85ad5fb1eade4b2f9755a67e004d806fd0800457071d6fce0067eb4",
+            "key": [
+              "Debug",
+              "MD/Od/x64-exe-ec-dll",
+              "cold"
+            ],
+            "pair_id": "d41a2cc4885e9afe94f2a503c9fb18dfbff44653be85580ee7867ff7087484a5",
+            "raw_log_sha256": "abb4bafb080090467fb31089393c08b976490ecb02c998226ee1c12c4032db09",
+            "scalar_record_sha256": "5af8ca43946596485e880dd349c50303984aad06d5fd1b33eedb1bbd2fc47e49",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "018882c15e1a1ddb1588b6082072694e572937bbc0f8d3e62392b80c2d9e0d6f",
+            "key": [
+              "Debug",
+              "MD/Od/x64-exe-ec-dll",
+              "warm"
+            ],
+            "pair_id": "8f2fa607cf1b4b6e47b48b9ae1320637ce1d6bf542e82e58d885f08daea5cc9f",
+            "raw_log_sha256": "abb4bafb080090467fb31089393c08b976490ecb02c998226ee1c12c4032db09",
+            "scalar_record_sha256": "905180e3918b6ad766c1e4ac8b173f096e1cb7ae879185f010c993c184fb8040",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "227b1c46a15dade50d4dba0bcb91ec7ad73b22629123ab4f20c640ccdabae054",
+            "key": [
+              "Debug",
+              "MD/O2/mixed-image",
+              "uncached"
+            ],
+            "pair_id": "c73cd6774b80e1bb1a80c1342b08f074d2f719995614d0d99b7eb8c5674c6322",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "b97b9acf40402a355ee5c608db2dcf08b3ab22d40f02a9d640019e818d4d9fe9",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "fc8e222e0a40809b447b64a47e10e126f47e742e002aca8f69c7aeaf5671b67a",
+            "key": [
+              "Debug",
+              "MD/O2/mixed-image",
+              "cold"
+            ],
+            "pair_id": "8ce323ec79debd44f0662ecd3caedb20a3449666258733dccf7995391f801667",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "1df6b4adab12d43319e4b430b845d3d58186ecb067509ea3d9cbe829d5777a0b",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "7adfbbb15c4ff47c764103ff93969c832685cbc21bb7514e0397057219334287",
+            "key": [
+              "Debug",
+              "MD/O2/mixed-image",
+              "warm"
+            ],
+            "pair_id": "aa810a67e38ee90fa7c9b84334b952dd54562a52bb6b5254d62b5a8a928366b3",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "32073b075fef0cd4c97cb40e0410aa7b6744828a1924aea1ed7352ef6463243d",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "1133b403291e90408a5406694bc798ec49df24d6178b843fa18a04be57afbb3a",
+            "key": [
+              "Debug",
+              "MD/O2/ec-exe-x64-dll",
+              "uncached"
+            ],
+            "pair_id": "9d6ac1c51f901a242f176823a3ca18b9e24b210733463d6f7af0c4e3625685b8",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "14f14ae3bf9b921e59cd8cf9c736c296d2b2207872de2868080dbaf21a8303c3",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "18bb91fa1677ea1e436bc0a4903cf694f6b87aff585b9be0a860f48ea18f7a0e",
+            "key": [
+              "Debug",
+              "MD/O2/ec-exe-x64-dll",
+              "cold"
+            ],
+            "pair_id": "55909723a57d1a95ac06a7a5713548841bd8d544e100ee8be2edf88b09f232b3",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "16ef1d01a32dcae7c35dd42b16d30dc42a0a363390bcbdc60c5dde880343ad24",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "ce28038a525fa987aa11ead049c196d3611faca84f17ca333a33de67afb1b609",
+            "key": [
+              "Debug",
+              "MD/O2/ec-exe-x64-dll",
+              "warm"
+            ],
+            "pair_id": "78bdd6821edc40bacba3c87ef0f9b8ed3a951e943500707633eefbdb39d2f762",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "e9d9350dcec377208e95c7c722875990741e64d1c16aaf64e85ea60d0e05033a",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "6de41ceca842dc30275f8c7dd8b1246fa5a8262c91e8d54b14b57cf9c82bee93",
+            "key": [
+              "Debug",
+              "MD/O2/x64-exe-ec-dll",
+              "uncached"
+            ],
+            "pair_id": "3058064d0dc6d30bc9c404a8530d1a9c4175a5a9cf36e5aa8fc34cb1e1077207",
+            "raw_log_sha256": "f7d8392b4ac9ebaa0d2f5d9d29a5c980734d48b15c3de859767d41b1e68d9a35",
+            "scalar_record_sha256": "c8e2b9e370ae12d095f1cd177fbf1abe28e7f99edbde861313984a349b0fd14f",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "c78ada65d26fb627c80b2c37a5968ac26f33dc342d0bc387c123350d8ddb1767",
+            "key": [
+              "Debug",
+              "MD/O2/x64-exe-ec-dll",
+              "cold"
+            ],
+            "pair_id": "35e959ad476c1f2789a270beaeb3f356a3507a6b872eb1c027b4a47b1b733afd",
+            "raw_log_sha256": "f7d8392b4ac9ebaa0d2f5d9d29a5c980734d48b15c3de859767d41b1e68d9a35",
+            "scalar_record_sha256": "6963fc1659d1c865426ad452d43423d6bad9efcba3deccca7706eb59a5ee506b",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "0f537f5d32efb06eeb4528b173a85338be8e5755fdf267f6c2f61f0fabae4547",
+            "key": [
+              "Debug",
+              "MD/O2/x64-exe-ec-dll",
+              "warm"
+            ],
+            "pair_id": "d11bb8a34560c615a7ea8e25575f014d40239dddfac4a72c703a48e9d2c2f863",
+            "raw_log_sha256": "f7d8392b4ac9ebaa0d2f5d9d29a5c980734d48b15c3de859767d41b1e68d9a35",
+            "scalar_record_sha256": "158eaea173dcd2071a8cc15368dfff38efe487fa4c49ef7d47fa00a4c3324278",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          }
+        ],
+        "scalar_rows": 36,
+        "witness": {
+          "all_restored": true,
+          "block_count_min": 1,
+          "isa_counts": {
+            "arm64ec": 3,
+            "x64": 33
+          },
+          "plan_length_max": 41,
+          "plan_length_min": 12,
+          "private_code_callbacks_max": 0
+        }
+      },
+      "Release": {
+        "candidate_rows": 36,
+        "event_counts": [
+          184
+        ],
+        "manifest": "build/task6-cert/pairs-Release.json",
+        "manifest_sha256": "d984f3fe16ddead7bd5c03746bc81384767d8f40531dc2649aae1f663b9811a1",
+        "pairs": 36,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "source_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "source_sha256": "f0b90e5f9dd6937948c82f8c7382e92476b4c25b7a6204d5f5976cc5b314aca8",
+          "source_tree_clean": true,
+          "support_sha256": "93497f7437eda661ef9d2d30cac6f95d1c9cd5927e3b5ea2958cc5d23b03f300",
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "rows": [
+          {
+            "candidate_record_sha256": "c58bb9d87babba4895987b0162a302f208885699d3e4d8007533e0cfbf87e6ea",
+            "key": [
+              "Release",
+              "MT/Od/mixed-image",
+              "uncached"
+            ],
+            "pair_id": "8c6adeaf76a8d486b426af373cdeb4611de8e1db840fd27d39f1303e7c097156",
+            "raw_log_sha256": "1bec3293a5e34590cf185705f1f5c09b07049dc4f40b85593dac28aabda31dc5",
+            "scalar_record_sha256": "5ebcd0bf54fba302fd039c1f09022568c66de9b1913887bda9c433d31b263f8f",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "582130b9d06fc7ba746719e95cc8166cbd43bec561380cf7a175f660773fae53",
+            "key": [
+              "Release",
+              "MT/Od/mixed-image",
+              "cold"
+            ],
+            "pair_id": "a00578522fa3ba941bdaed7d17fb6a4f0e234d5ad34e916eea300fd0759ab270",
+            "raw_log_sha256": "1bec3293a5e34590cf185705f1f5c09b07049dc4f40b85593dac28aabda31dc5",
+            "scalar_record_sha256": "67310a7332f31e5433de987c45b5c4a4edb379aa56b3492e70530eacb28b8e42",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "0ceaf9ec07395ced0ee8535869a63c2cec1a903df29da450aaeb91515cbb61c0",
+            "key": [
+              "Release",
+              "MT/Od/mixed-image",
+              "warm"
+            ],
+            "pair_id": "31ee210d2f5bc8f6e94961ca5feb5643c5f79962b5f91f444ba9b6038b8def7f",
+            "raw_log_sha256": "1bec3293a5e34590cf185705f1f5c09b07049dc4f40b85593dac28aabda31dc5",
+            "scalar_record_sha256": "00245c6ec3c4c278ddeb73ccf75b7bb04fe8b1559c35deee6fe3820930e1e879",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "3b520fadea3b23e234a90bdcfc188e9b618d45beee8efde6070e3a85fa36f93e",
+            "key": [
+              "Release",
+              "MT/Od/ec-exe-x64-dll",
+              "uncached"
+            ],
+            "pair_id": "6b2af92a4828bf45f77ef281b8cdbde4f5e958d505c5ca61702c87e554dcffdd",
+            "raw_log_sha256": "08471d47a27ddcb3bbfb77c2dc060630411ece0bb134c28aab2a1c0c32451e7f",
+            "scalar_record_sha256": "552d85de245004fec9f888cb0c9a69d73846667ae21695b6cbc9c71418c1f323",
+            "witness_isa": "arm64ec",
+            "witness_plan_length": 12
+          },
+          {
+            "candidate_record_sha256": "b436b959f6c4d0f9a4e09f37ff9eafdb9e1ee892eb189c4abcd854c8e092e8a0",
+            "key": [
+              "Release",
+              "MT/Od/ec-exe-x64-dll",
+              "cold"
+            ],
+            "pair_id": "5df144956431071b347082da32b9328d7d9960c7a2c1365cca54ba6f8728f195",
+            "raw_log_sha256": "08471d47a27ddcb3bbfb77c2dc060630411ece0bb134c28aab2a1c0c32451e7f",
+            "scalar_record_sha256": "c1a67621a78a822a78dd4d1244eb543d64284cee7e3588d13f99d9ffa4a5d86e",
+            "witness_isa": "arm64ec",
+            "witness_plan_length": 12
+          },
+          {
+            "candidate_record_sha256": "fa8737d28f66acab39c61c13c039b49423d98ae08b0941b37b85632f3bcb8902",
+            "key": [
+              "Release",
+              "MT/Od/ec-exe-x64-dll",
+              "warm"
+            ],
+            "pair_id": "9f1abf1da66071aabe83a8ff4683bdcf549dd9ab28e4f72dfe5dc9492ae2b789",
+            "raw_log_sha256": "08471d47a27ddcb3bbfb77c2dc060630411ece0bb134c28aab2a1c0c32451e7f",
+            "scalar_record_sha256": "ffaf42eacd2352e9879aba9c64b37c31d675b31648e6e1b1e32cda52ae32b708",
+            "witness_isa": "arm64ec",
+            "witness_plan_length": 12
+          },
+          {
+            "candidate_record_sha256": "572e2c00783f87af4a277d5cf67ff5f8b98c96a978d49f1702d1f963685b144c",
+            "key": [
+              "Release",
+              "MT/Od/x64-exe-ec-dll",
+              "uncached"
+            ],
+            "pair_id": "cf55449734b7e42b0c37e75c9ef29a8e3c1530dc8d5495df302a09a4f75d75c5",
+            "raw_log_sha256": "0e3974f2290ac1e8ae4d01a11cdcff24a2fc4c5068622b5de10ec80202027bbc",
+            "scalar_record_sha256": "a212ae7522ce2b5c3860fc5148772f4d3ecdc396392b2819bdd973bee2db2318",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "75aaf38622ac4909dedf7d65af0945fe0f3ed816f053f39f85117762d0568715",
+            "key": [
+              "Release",
+              "MT/Od/x64-exe-ec-dll",
+              "cold"
+            ],
+            "pair_id": "c6c30a3a4532f9481695651e5227345462a590730458e65527fc9eecd8a8fafd",
+            "raw_log_sha256": "0e3974f2290ac1e8ae4d01a11cdcff24a2fc4c5068622b5de10ec80202027bbc",
+            "scalar_record_sha256": "e70895b562a2a0456c68a2dabbcb7f12182d7fdf02ea31e01a0fe830e05c65fd",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "ee202cd1499c7039168c11958332e01e8aa6a52dea4595629400febcb196f8f4",
+            "key": [
+              "Release",
+              "MT/Od/x64-exe-ec-dll",
+              "warm"
+            ],
+            "pair_id": "a22c6b044ee753d63d35750e36e4145751d1542a5e0899d66433f4b9a653cc28",
+            "raw_log_sha256": "0e3974f2290ac1e8ae4d01a11cdcff24a2fc4c5068622b5de10ec80202027bbc",
+            "scalar_record_sha256": "df04b9b3ba2ab607df118cf80140185d264736e40f9c95581d2b21f28c103728",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "fb1e22e585d6140e9650850bce43537552267daf39542ffdd04a5aca649adaf6",
+            "key": [
+              "Release",
+              "MT/O2/mixed-image",
+              "uncached"
+            ],
+            "pair_id": "8220fc94f99c4139749a46e83dcd9d52e82618e078266c9c89e3c8fb351def23",
+            "raw_log_sha256": "c0490174c971838d9d0e53c2f06391e8fd783858a68ea0bdd13592b752c5da63",
+            "scalar_record_sha256": "671677618f66ff4d3d1e3b34ebfb92edd4ff48df35ae2c6a23f344ab9e138400",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "83d3dfaec91334dad19972e531d9833966d1fdc912499d5440e6fe9a999d9b2b",
+            "key": [
+              "Release",
+              "MT/O2/mixed-image",
+              "cold"
+            ],
+            "pair_id": "10beb5550d06a201be8ed3e1ede4a575accce04ea7aecd4325f8aa34551198d5",
+            "raw_log_sha256": "c0490174c971838d9d0e53c2f06391e8fd783858a68ea0bdd13592b752c5da63",
+            "scalar_record_sha256": "b1b3c15469b2c2a930910c9e2f7952d0bd6a58855a9f9f732a24be9f18c7cbc5",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "d099eb8c53bcd45ecff49abb18035563ecf1249d42144bf6db1b6560012e6b73",
+            "key": [
+              "Release",
+              "MT/O2/mixed-image",
+              "warm"
+            ],
+            "pair_id": "52bb3c83a3609a45e88152e12eee5c51007107c4340cc1769b3d3df7626ef9a5",
+            "raw_log_sha256": "c0490174c971838d9d0e53c2f06391e8fd783858a68ea0bdd13592b752c5da63",
+            "scalar_record_sha256": "db74779a00b1c9682c1551d0c1f81e5eda3b9c31549fe226b73d84c0674b9c00",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "b16ad7b7eaf96aeb967df599faea556f5e2e98d15437e53e39934b134b35e12c",
+            "key": [
+              "Release",
+              "MT/O2/ec-exe-x64-dll",
+              "uncached"
+            ],
+            "pair_id": "d44d479c402b7663be3c2a343fa0adf1fb174dd431379d1d148bbb5bf6a78b23",
+            "raw_log_sha256": "869299d2bb67437a8b8b269b44c14e0e26c5782fd20175df32d18ac39942b8bd",
+            "scalar_record_sha256": "d1b5cc6f5ff4542c5915a6b7ce4803584865702d5808ed433513ba763a0c040f",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "b335c0bf282fc051239b194694e366427ad7a9f0ad8daf5bac887bb54db0d7ee",
+            "key": [
+              "Release",
+              "MT/O2/ec-exe-x64-dll",
+              "cold"
+            ],
+            "pair_id": "ef4e4faefd89c6bf03c9d6f14efbf43357262c9e04bc2f97e21eb12e87ff7868",
+            "raw_log_sha256": "869299d2bb67437a8b8b269b44c14e0e26c5782fd20175df32d18ac39942b8bd",
+            "scalar_record_sha256": "b2ee07e860eeade084ca299e28847691b2fcaa0fb769f1ef57f8c1d6ae4a8d06",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "ca6da707c4da60456d639277d4377a0356979819beece3d642c9a60c9d81cbdf",
+            "key": [
+              "Release",
+              "MT/O2/ec-exe-x64-dll",
+              "warm"
+            ],
+            "pair_id": "1eaec898d1c8bff02cd6a8cff69ed17e85b3bd9a978c30d4b5e4b15ea75ed88f",
+            "raw_log_sha256": "869299d2bb67437a8b8b269b44c14e0e26c5782fd20175df32d18ac39942b8bd",
+            "scalar_record_sha256": "727f919176d3226b9cff92847451e0258cc7714411269cf461843bf5ccdbffcf",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "6d30e7be232dabd20d676e3817a6e9bedbb3a7bcd9f6ddeb579fcd56beb696dd",
+            "key": [
+              "Release",
+              "MT/O2/x64-exe-ec-dll",
+              "uncached"
+            ],
+            "pair_id": "3ad38693a6e5602822e846a34fc8f674617c9b2c82a873db5e78415c341e0dab",
+            "raw_log_sha256": "fd7d47f6ec1f14f3a5ba66897912fa386b648ecf4ef67330a89bc1b9892ef646",
+            "scalar_record_sha256": "382cd25f7d2f3f73c6b4f164cd4313e39706ca9df736fb4ca2137c83bb506a88",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "290b3c92b0d6961ffc7948d51a2dbabca92de6b3fc72c411eac2f5f3a62e0f7d",
+            "key": [
+              "Release",
+              "MT/O2/x64-exe-ec-dll",
+              "cold"
+            ],
+            "pair_id": "76b237cf92761fa286699276ef35c77fc78a257913c75c1fa56b81b9a3b4a1cb",
+            "raw_log_sha256": "fd7d47f6ec1f14f3a5ba66897912fa386b648ecf4ef67330a89bc1b9892ef646",
+            "scalar_record_sha256": "5a4c0eb3a066863aac9897a39ad166bf2a891b33a3cf844c85ce352f2d4cb7dd",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "e9c819000bf4193a68509379e9774bcbdef62254876fb7f52def563837563516",
+            "key": [
+              "Release",
+              "MT/O2/x64-exe-ec-dll",
+              "warm"
+            ],
+            "pair_id": "1e01fb06a1184ec51c78638e8b7e4cc685793a6f8aa607b255724f7b6c5e6cf6",
+            "raw_log_sha256": "fd7d47f6ec1f14f3a5ba66897912fa386b648ecf4ef67330a89bc1b9892ef646",
+            "scalar_record_sha256": "f9d405ab660c96734c66a8ec76c0a1d7e069dbdb7dd3076dd8f05bfcad23adad",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "8f2ac65d17595cf90663a41a11081ca030d90b173d42a11a71c19079342496b2",
+            "key": [
+              "Release",
+              "MD/Od/mixed-image",
+              "uncached"
+            ],
+            "pair_id": "378879be4d6dbecf6cc119c2d35bcdbac3c37298258b2a2b743b35c8774c18a0",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "d1a6a4d8b26e52527c23df8ffea56dc2a9d98895f31454d0384a7d2152782405",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "b912cfc95d92c7c50e5957ea9fc30e6bb870060e3e1bae579ef9f6c39ff4d2dc",
+            "key": [
+              "Release",
+              "MD/Od/mixed-image",
+              "cold"
+            ],
+            "pair_id": "a9ab6c3e670560d977eae546fc37722a0ed71879286b9b9123f25a9bc5ad7837",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "264b7a48055f0b021b30d8310a035a1c885ed0ce627186c97cbcb3e5c1b6e8eb",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "012a177f2daebe9e5b98372bba45f37d7a2159eb1ee747fb79b7731c58239ee4",
+            "key": [
+              "Release",
+              "MD/Od/mixed-image",
+              "warm"
+            ],
+            "pair_id": "82ec71932fd9293f8a6cf756cfd8308300c52bed1c791835057c54234fb79073",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "a3d2b7bec672ba73d24fbb39eb4409e6d3c069ea2fe5ab6fb07ea6b061da0566",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "528c948774e8637f394928f3b52ebb99c40e2b44155b66eb366fadd49b36ea70",
+            "key": [
+              "Release",
+              "MD/Od/ec-exe-x64-dll",
+              "uncached"
+            ],
+            "pair_id": "30ab72031524ea72c2032cbe79df8629206be0a4215b67e8c92bd8a1fa34afab",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "968a5aa72f3244f8dbbf8879a84561ed3ab792724ef4e18c5b2639982d00ade5",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "59bce810d1ac05fb7f1f03f140a7211654dbc35ec74cc23e1d074af7b4522e8c",
+            "key": [
+              "Release",
+              "MD/Od/ec-exe-x64-dll",
+              "cold"
+            ],
+            "pair_id": "fa0d40a748a88a668dc1522146bc4866b27b54be66ca95f7f98950aed197e9c3",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "9c297220262ff2a4defe94b4487ec5a8c67064fac5ac7747cc204695b13d714f",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "708e1c6f6d025202e505e4a7ff2ff0ac810cf89a1c1eed0eda0bfc0d4c19409f",
+            "key": [
+              "Release",
+              "MD/Od/ec-exe-x64-dll",
+              "warm"
+            ],
+            "pair_id": "cb416b1c7b5d80cba1d5bad4bf82c4dd4f08af7cb0468efb4d637303b30a0b3c",
+            "raw_log_sha256": "020e0045b7e259a9160c4b2b6237f43749e1efe468449b19079adcbfc9cfda93",
+            "scalar_record_sha256": "016f3a45e02f348b4365909be4cbe2a4faf29e6f083dcaa8c4f1fc74c2947f39",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "5d9d333527d5a9e2147e73c13db240aba661ce67a67bd01cdec73952a6f8d976",
+            "key": [
+              "Release",
+              "MD/Od/x64-exe-ec-dll",
+              "uncached"
+            ],
+            "pair_id": "098674d447e6477c771c2f907c4a607ce73f5311b721af9617a19d61a36358a2",
+            "raw_log_sha256": "abb4bafb080090467fb31089393c08b976490ecb02c998226ee1c12c4032db09",
+            "scalar_record_sha256": "4e95f803cae52b3056613e87a4016688fb28e4edd7548e864403a59ca2436076",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "f659cd10f3bcfd423cc7da3386e7c8457330196e24968fdd06ab6b74d6257a1f",
+            "key": [
+              "Release",
+              "MD/Od/x64-exe-ec-dll",
+              "cold"
+            ],
+            "pair_id": "4eaf76ffe7a2e4df7973e2dcdfeb6807348968ff6e210ba5b6a73c60f1d5a619",
+            "raw_log_sha256": "abb4bafb080090467fb31089393c08b976490ecb02c998226ee1c12c4032db09",
+            "scalar_record_sha256": "660702ac72f2d309239a5bb0f2d81b5f777a5287fe231da5b6adf1ead5cdb4f3",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "eee8c8d77259c312d09912344304a5ca0544ded5bfbe25d8369d078b5d06ce79",
+            "key": [
+              "Release",
+              "MD/Od/x64-exe-ec-dll",
+              "warm"
+            ],
+            "pair_id": "8f2bc2abcc866079ec4d48a5c68f8f49262766c24d39d123a9272f3f4926058e",
+            "raw_log_sha256": "abb4bafb080090467fb31089393c08b976490ecb02c998226ee1c12c4032db09",
+            "scalar_record_sha256": "e39c94c0f519ab19fd9e70f7dc7e15b13019c81d74d47b3f1bd046b6ee8a92cc",
+            "witness_isa": "x64",
+            "witness_plan_length": 41
+          },
+          {
+            "candidate_record_sha256": "ba3166015b666e6ba954bf0d241450dd3958f4e390cba3811606bff3c2a1f821",
+            "key": [
+              "Release",
+              "MD/O2/mixed-image",
+              "uncached"
+            ],
+            "pair_id": "b1e9e9a5f3e3783c553b3ea11b73a89cc67e0bdf5c1ee10c09560627d96d0694",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "d43a8075243257e6199f70cb9fd8566795928c666fb8e6558b8ecd7153a5670c",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "35c8ed406d9c85ccf0a23204f9456f03d2e0c627a4c2a9b65b0da08d4f321e3a",
+            "key": [
+              "Release",
+              "MD/O2/mixed-image",
+              "cold"
+            ],
+            "pair_id": "b09bfa509847f42b61f72d21961fdf60e4b7fb186df6002046b19dfd0205c7f1",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "12626a5e1ef6f97c36ef65a163977272dc509c9083354fb9151d6d859127839a",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "56dbc5aa678babf5b0c26fbbd80b2b84123654216eef84e96fcec30eb1e8018c",
+            "key": [
+              "Release",
+              "MD/O2/mixed-image",
+              "warm"
+            ],
+            "pair_id": "127af10ef988066fb08a33bb926ba97ba34cf2b3196897fe372bd8645c1e0bfb",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "64e134d72d8848b92372ecdaf518f868c354784f7b918c5d614ec108c66e85e7",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "070296fd8867d173a902fff8dd934ebaf4b03501b51416bf9dae2a73f9d38459",
+            "key": [
+              "Release",
+              "MD/O2/ec-exe-x64-dll",
+              "uncached"
+            ],
+            "pair_id": "f304ab1bff9877b7f19af63729438a0ec69d6cc31a9314bd273bfe11d5e7ce7f",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "8c76e4efa49a12c57a525d5098aca69c324de5bdf7c286019dc728da1b14a56c",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "1bde7092130faeefe62645079c5f11a97ae0264d96ea38651d59af39875677e0",
+            "key": [
+              "Release",
+              "MD/O2/ec-exe-x64-dll",
+              "cold"
+            ],
+            "pair_id": "4c5078efb5c3c8cfe49a5bb503e45fb3aafd8113f9f38d8ac1e79e9cf662a6d7",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "fade9906a5b2ebc08cfe68e6c8374740f2d1e2e75cf6fe28442369109cb0cf9a",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "37ae36f7950ca9053c393f2a06bd8d049c3d9d2a54f03e06edc345caec4ec171",
+            "key": [
+              "Release",
+              "MD/O2/ec-exe-x64-dll",
+              "warm"
+            ],
+            "pair_id": "cdb1e4d8d42587837654ef89a26f38e8153a23722b212137d091111057e05040",
+            "raw_log_sha256": "de2ff79dd203266113862bdc3aaa7933fab20fb23ef91f71e628784b8d43e3fb",
+            "scalar_record_sha256": "a919426e3c60a0c17d0d169b90177e49010010524f3b2f3908769d37a4240791",
+            "witness_isa": "x64",
+            "witness_plan_length": 36
+          },
+          {
+            "candidate_record_sha256": "985210f7a5c61924e819cb4cc74f747c3a7f6845cdd09bb78938a2ae1bddfd07",
+            "key": [
+              "Release",
+              "MD/O2/x64-exe-ec-dll",
+              "uncached"
+            ],
+            "pair_id": "3bbb4672b913861410c47db4c5cf90cb6331a400236a41af03b3db22ba9dfad3",
+            "raw_log_sha256": "f7d8392b4ac9ebaa0d2f5d9d29a5c980734d48b15c3de859767d41b1e68d9a35",
+            "scalar_record_sha256": "213c39db7f55aaf75565a720888a7f94166dfaf0840a8b97f8e9e0b9291daca1",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "22eed2eeab307d94fa17afc32b4257dd24493358cb723b9d6045add99e943ec9",
+            "key": [
+              "Release",
+              "MD/O2/x64-exe-ec-dll",
+              "cold"
+            ],
+            "pair_id": "9ea37e2d225ed6b2192f07e2887c07ac1d5aa870437a7ab1a50b168fd8189a87",
+            "raw_log_sha256": "f7d8392b4ac9ebaa0d2f5d9d29a5c980734d48b15c3de859767d41b1e68d9a35",
+            "scalar_record_sha256": "769b1fac0816b634fd74275d1b74eb96eb2890cac9e80c2c56dd5e4b05a3bf46",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          },
+          {
+            "candidate_record_sha256": "0eec3bdf2e1fcc2ef8917b0ff05472473240a9f592a94947adcf8edf028b6ba3",
+            "key": [
+              "Release",
+              "MD/O2/x64-exe-ec-dll",
+              "warm"
+            ],
+            "pair_id": "59560a0e353add7208a5bc9b8c6623c17c3337e22b2013d96a94bc9e23de2731",
+            "raw_log_sha256": "f7d8392b4ac9ebaa0d2f5d9d29a5c980734d48b15c3de859767d41b1e68d9a35",
+            "scalar_record_sha256": "060c6d72a752566f67e9768adfa999d6e0aa0ad98d59a3f7fdc67502d9d59b6f",
+            "witness_isa": "x64",
+            "witness_plan_length": 15
+          }
+        ],
+        "scalar_rows": 36,
+        "witness": {
+          "all_restored": true,
+          "block_count_min": 1,
+          "isa_counts": {
+            "arm64ec": 3,
+            "x64": 33
+          },
+          "plan_length_max": 41,
+          "plan_length_min": 12,
+          "private_code_callbacks_max": 0
+        }
+      }
+    },
+    "passed": true,
+    "rows": {
+      "candidate": 72,
+      "pairs": 72,
+      "scalar": 72
+    }
+  },
+  "recommendation": {
+    "candidate_default_enablement": false,
+    "candidate_switch": "private, off by default",
+    "scalar_remains_default": true
+  },
+  "revisions": {
+    "parent_base": "dfc34d8",
+    "qiling": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+    "qiling_base": "4e53d39906a907d253f09f97784ba60e05fdf087",
+    "unicorn": "b916a45784f736e39ef47d04defc513e79166342"
+  },
+  "schema": 1,
+  "status": "blocked",
+  "task": "ARM64EC native hook suspension Task 6: 144-row certification and TSVC gate",
+  "tsvc": {
+    "gate_receipt": "build/task6-tsvc/gate.json",
+    "gate_receipt_sha256": "541e69ee914072b1a530f6fa7d37c7786c67984e3dea7379bea37a19f14239aa",
+    "groups": {
+      "Debug": {
+        "arm64ec-md-precise": {
+          "full": {
+            "gates": {
+              "completed_loops": true,
+              "output": true,
+              "pairs": true,
+              "receipts": true
+            },
+            "median_completed_loops": {
+              "candidate": 0,
+              "scalar": 0
+            },
+            "median_emu_start_calls_per_entered_instruction": {
+              "candidate": 1.0,
+              "scalar": 1.0
+            },
+            "median_entered_instructions_per_guest_second": {
+              "candidate": 1488.621583147036,
+              "scalar": 1677.1113072697358
+            },
+            "receipts": 2
+          },
+          "minimal": {
+            "gates": {
+              "completed_loops": true,
+              "output": true,
+              "pairs": true,
+              "receipts": true
+            },
+            "median_completed_loops": {
+              "candidate": 0,
+              "scalar": 0
+            },
+            "median_emu_start_calls_per_entered_instruction": {
+              "candidate": 1.0,
+              "scalar": 1.0
+            },
+            "median_entered_instructions_per_guest_second": {
+              "candidate": 9525.777512277158,
+              "scalar": 13772.673146747675
+            },
+            "receipts": 2
+          }
+        },
+        "arm64ec-mt-precise": {
+          "full": {
+            "gates": {
+              "completed_loops": true,
+              "output": true,
+              "pairs": true,
+              "receipts": true
+            },
+            "median_completed_loops": {
+              "candidate": 0,
+              "scalar": 0
+            },
+            "median_emu_start_calls_per_entered_instruction": {
+              "candidate": 1.0,
+              "scalar": 1.0
+            },
+            "median_entered_instructions_per_guest_second": {
+              "candidate": 1462.4812461174029,
+              "scalar": 1649.7037486448944
+            },
+            "receipts": 10
+          },
+          "minimal": {
+            "gates": {
+              "completed_loops": true,
+              "output": true,
+              "pairs": true,
+              "receipts": true,
+              "structural": false,
+              "throughput": false
+            },
+            "median_completed_loops": {
+              "candidate": 0,
+              "scalar": 0
+            },
+            "median_emu_start_calls_per_entered_instruction": {
+              "candidate": 1.0000034540643976,
+              "scalar": 1.0
+            },
+            "median_entered_instructions_per_guest_second": {
+              "candidate": 9644.309797383916,
+              "scalar": 13701.14541767198
+            },
+            "receipts": 10
+          }
+        }
+      },
+      "Release": {
+        "arm64ec-md-precise": {
+          "full": {
+            "gates": {
+              "completed_loops": true,
+              "output": true,
+              "pairs": true,
+              "receipts": true
+            },
+            "median_completed_loops": {
+              "candidate": 0,
+              "scalar": 0
+            },
+            "median_emu_start_calls_per_entered_instruction": {
+              "candidate": 1.0,
+              "scalar": 1.0
+            },
+            "median_entered_instructions_per_guest_second": {
+              "candidate": 1521.8392025423784,
+              "scalar": 1759.5682573893275
+            },
+            "receipts": 2
+          },
+          "minimal": {
+            "gates": {
+              "completed_loops": true,
+              "output": true,
+              "pairs": true,
+              "receipts": true
+            },
+            "median_completed_loops": {
+              "candidate": 0,
+              "scalar": 0
+            },
+            "median_emu_start_calls_per_entered_instruction": {
+              "candidate": 1.0,
+              "scalar": 1.0000020659748405
+            },
+            "median_entered_instructions_per_guest_second": {
+              "candidate": 10683.07268908494,
+              "scalar": 16134.355619492168
+            },
+            "receipts": 2
+          }
+        },
+        "arm64ec-mt-precise": {
+          "full": {
+            "gates": {
+              "completed_loops": true,
+              "output": true,
+              "pairs": true,
+              "receipts": true
+            },
+            "median_completed_loops": {
+              "candidate": 0,
+              "scalar": 0
+            },
+            "median_emu_start_calls_per_entered_instruction": {
+              "candidate": 1.0,
+              "scalar": 1.0
+            },
+            "median_entered_instructions_per_guest_second": {
+              "candidate": 1527.1186882632292,
+              "scalar": 1722.031267989855
+            },
+            "receipts": 10
+          },
+          "minimal": {
+            "gates": {
+              "completed_loops": true,
+              "output": true,
+              "pairs": true,
+              "receipts": true,
+              "structural": false,
+              "throughput": false
+            },
+            "median_completed_loops": {
+              "candidate": 0,
+              "scalar": 0
+            },
+            "median_emu_start_calls_per_entered_instruction": {
+              "candidate": 1.0,
+              "scalar": 1.0
+            },
+            "median_entered_instructions_per_guest_second": {
+              "candidate": 11105.601587841416,
+              "scalar": 16299.265339586203
+            },
+            "receipts": 10
+          }
+        }
+      }
+    },
+    "indexes": {
+      "Debug": {
+        "path": "build/task6-tsvc/Debug/index.json",
+        "sha256": "249f8bf9ab8aea4c4abf01057a9a2e9776717cea701a0b83229fd486975e2917"
+      },
+      "Release": {
+        "path": "build/task6-tsvc/Release/index.json",
+        "sha256": "7298da4076d429d2367fdfd810c31d7684051a42105b380738d17e01d28f5f7f"
+      }
+    },
+    "passed": false,
+    "receipts": [
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 483073,
+          "total": 483073
+        },
+        "entered_instructions": 483073,
+        "entered_instructions_per_guest_second": 16102.347239450628,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 483073,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 1,
+        "sha256": "75963899a00a08f8ec45f9acf97d30296a0f200125f368f4cdcfae6e997c0358",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b34",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000160399999004
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 333170,
+          "total": 333170
+        },
+        "entered_instructions": 333169,
+        "entered_instructions_per_guest_second": 11105.563886528837,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 333170
+        },
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 333169,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 2,
+        "sha256": "f2332355cd98575aabc755026b4d0935fc2e47eafab40f65d94e99d252b48ce6",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b20",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000187600031495
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 52064,
+          "total": 52064
+        },
+        "entered_instructions": 52064,
+        "entered_instructions_per_guest_second": 1735.4354808893145,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 52064,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 3,
+        "sha256": "6ef5a267542e9f9b5c0f38377886735f62a72f2cfd74ac91766af7e5809ceebd",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8d0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000539100030437
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 45728,
+          "total": 45728
+        },
+        "entered_instructions": 45728,
+        "entered_instructions_per_guest_second": 1524.2295618397418,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 45728
+        },
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 45728,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 4,
+        "sha256": "f0250ef9de476315ea6ed436183387881b23e743cd249e9486e8715287d9cced",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8d0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00073029997293
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 334787,
+          "total": 334787
+        },
+        "entered_instructions": 334787,
+        "entered_instructions_per_guest_second": 11159.500007243714,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 334787
+        },
+        "output_mismatches": 0,
+        "pair": 1,
+        "private_code_callbacks": 334787,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 5,
+        "sha256": "324e175c7a43833b72be78e2859d9a27ca70fb3e3ff12069e86497130d3435a5",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005adc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00017920002574
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 489923,
+          "total": 489923
+        },
+        "entered_instructions": 489923,
+        "entered_instructions_per_guest_second": 16330.693450737203,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 1,
+        "private_code_callbacks": 489923,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 6,
+        "sha256": "02fd8d351ffc38b1bfee4cc0f4654a5798b46f60f73711062730683649c63d4c",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005abc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00013449997641
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 45928,
+          "total": 45928
+        },
+        "entered_instructions": 45928,
+        "entered_instructions_per_guest_second": 1530.907925364403,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 45928
+        },
+        "output_mismatches": 0,
+        "pair": 1,
+        "private_code_callbacks": 45928,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 7,
+        "sha256": "4438a8049c493fb4c8daab04238520dd4a226f423a4b71a3a695823657e2db5b",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8ac",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00049790000776
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 51756,
+          "total": 51756
+        },
+        "entered_instructions": 51756,
+        "entered_instructions_per_guest_second": 1725.1849046309492,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 1,
+        "private_code_callbacks": 51756,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 8,
+        "sha256": "f9846b027fd2bdfcca3cf6aef4492abd152c0769c41c215ced36d9c3133b6232",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8a8",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000262500019744
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 488981,
+          "total": 488981
+        },
+        "entered_instructions": 488981,
+        "entered_instructions_per_guest_second": 16299.265339586203,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 2,
+        "private_code_callbacks": 488981,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 9,
+        "sha256": "706d0d1c980457863de281042deb526d329fe586d971a9db9bb62813c2bd44c0",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005acc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00018649996491
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 332288,
+          "total": 332288
+        },
+        "entered_instructions": 332287,
+        "entered_instructions_per_guest_second": 11076.152588167868,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 332288
+        },
+        "output_mismatches": 0,
+        "pair": 2,
+        "private_code_callbacks": 332287,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 10,
+        "sha256": "945c614af0817b818fd001d0e68d6f9f887e1bcfce2d730140836baa233ae7db",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005ac8",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000218700035475
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 50208,
+          "total": 50208
+        },
+        "entered_instructions": 50208,
+        "entered_instructions_per_guest_second": 1673.580368905409,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 2,
+        "private_code_callbacks": 50208,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 11,
+        "sha256": "a4c7d700bd6913ecd26d48b2f532007a405617c04ce39fb2752aa0b8a3e1a38c",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8b0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00035189994378
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 45815,
+          "total": 45815
+        },
+        "entered_instructions": 45814,
+        "entered_instructions_per_guest_second": 1527.1186882632292,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 45815
+        },
+        "output_mismatches": 0,
+        "pair": 2,
+        "private_code_callbacks": 45814,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 12,
+        "sha256": "9b30f1fc7cd2f753f22f5937409e44a18c6e74b3232ab8b712ab254f8995d256",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8cc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000287700037006
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 333170,
+          "total": 333170
+        },
+        "entered_instructions": 333170,
+        "entered_instructions_per_guest_second": 11105.601587841416,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 333170
+        },
+        "output_mismatches": 0,
+        "pair": 3,
+        "private_code_callbacks": 333170,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 13,
+        "sha256": "badf6b743db57e5159894a1527106bd2c7436521b8bf5360af7394021367ca23",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b20",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00017579999985
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 489603,
+          "total": 489603
+        },
+        "entered_instructions": 489603,
+        "entered_instructions_per_guest_second": 16320.016169511917,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 3,
+        "private_code_callbacks": 489603,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 14,
+        "sha256": "b1d5601dfc6bd1277ef8a993729e264e92459927d86accb680df22444174117a",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b1c",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00015410000924
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 45624,
+          "total": 45624
+        },
+        "entered_instructions": 45624,
+        "entered_instructions_per_guest_second": 1520.7836211596134,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 45624
+        },
+        "output_mismatches": 0,
+        "pair": 3,
+        "private_code_callbacks": 45624,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 15,
+        "sha256": "4554bc5f7c136fd590aab360cd8709f240cee6ff5e4226cb199b41d27b43ca66",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8bc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00032310001552
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 51506,
+          "total": 51506
+        },
+        "entered_instructions": 51506,
+        "entered_instructions_per_guest_second": 1716.8401701014811,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 3,
+        "private_code_callbacks": 51506,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 16,
+        "sha256": "eea0e31ac7f22e97a9fce04ce1c381182076b53f5af2e1b516bb558d734d40c8",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8b0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000462999974843
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 488305,
+          "total": 488305
+        },
+        "entered_instructions": 488305,
+        "entered_instructions_per_guest_second": 16276.760847476628,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 4,
+        "private_code_callbacks": 488305,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 17,
+        "sha256": "6869924e1f4a0d0f2cc2e9261b0d4b180d772dcc6f47e7ddb992a563152d67a9",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b00",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000133600027766
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 333870,
+          "total": 333870
+        },
+        "entered_instructions": 333870,
+        "entered_instructions_per_guest_second": 11128.93170545397,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 333870
+        },
+        "output_mismatches": 0,
+        "pair": 4,
+        "private_code_callbacks": 333870,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 18,
+        "sha256": "9eb8161ff0b0f42fae5db24c78409207732ea5bb7271bdf1a2cdc851ef20d69c",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b50",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000184100004844
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 51663,
+          "total": 51663
+        },
+        "entered_instructions": 51663,
+        "entered_instructions_per_guest_second": 1722.031267989855,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 4,
+        "private_code_callbacks": 51663,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 19,
+        "sha256": "cbb6d17c77672261aaa18244ea28c2ff3042d89de08ae9b577097747a005cc89",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8bc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.0011974000372
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 45865,
+          "total": 45865
+        },
+        "entered_instructions": 45864,
+        "entered_instructions_per_guest_second": 1528.7857364272538,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 45865
+        },
+        "output_mismatches": 0,
+        "pair": 4,
+        "private_code_callbacks": 45864,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 20,
+        "sha256": "87d0c51bfd16a0bb7945a94e24274f83deaeca945c3b78667115726448c472af",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8b8",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00027990003582
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 52788,
+          "total": 52788
+        },
+        "entered_instructions": 52788,
+        "entered_instructions_per_guest_second": 1759.5682573893275,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 52788,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 21,
+        "sha256": "ddd5350c6445550238a4b505e09284702d4f5f4c07bff409621934ae13d46ef6",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d688",
+        "variant": "arm64ec-md-precise",
+        "wall_time_seconds": 30.00054119998822
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 45656,
+          "total": 45656
+        },
+        "entered_instructions": 45656,
+        "entered_instructions_per_guest_second": 1521.8392025423784,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 45656
+        },
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 45656,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 22,
+        "sha256": "ac947e0ab14e4b5d53b89b4f54d0ecc58f2ea5d5eda62f46f5b3a3e1bccf5118",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d648",
+        "variant": "arm64ec-md-precise",
+        "wall_time_seconds": 30.000541399989743
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 320494,
+          "total": 320494
+        },
+        "entered_instructions": 320494,
+        "entered_instructions_per_guest_second": 10683.07268908494,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 320494
+        },
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 320494,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 23,
+        "sha256": "2c9f186fe254dd1c1ae819627821fa22b31b354377523570f235c716ff17b29f",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14000586c",
+        "variant": "arm64ec-md-precise",
+        "wall_time_seconds": 30.00017030001618
+      },
+      {
+        "backend": "Release",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 484034,
+          "total": 484034
+        },
+        "entered_instructions": 484033,
+        "entered_instructions_per_guest_second": 16134.355619492168,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 484033,
+        "provenance": {
+          "backend_sha256": "047f3df1aca2a513b16d47001acc703fe7335da5a20e2fce41b5027380b8413e",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 24,
+        "sha256": "d64b0194415ca1fc980219fb4800cea7a06e558c2d06204b7527a2b441037308",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140007c28",
+        "variant": "arm64ec-md-precise",
+        "wall_time_seconds": 30.000144500052556
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 402183,
+          "total": 402183
+        },
+        "entered_instructions": 402183,
+        "entered_instructions_per_guest_second": 13406.041326247225,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 402183,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 1,
+        "sha256": "e28e127a586a7bac215ee7ee2b3fb658f7c367fdfc9f787c5ad7d83945b8bf4d",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b18",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000131299952045
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 288721,
+          "total": 288721
+        },
+        "entered_instructions": 288720,
+        "entered_instructions_per_guest_second": 9623.950212091919,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 288721
+        },
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 288720,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 2,
+        "sha256": "7ae799b3b9bb7c7f50bbc9df0185cb870129cb9a8d430e7eab49b8e220fe8369",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001dafc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000155200017616
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 49622,
+          "total": 49622
+        },
+        "entered_instructions": 49622,
+        "entered_instructions_per_guest_second": 1654.0286626008788,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 49622,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 3,
+        "sha256": "408d8e0c2951f8c656e51ff1fd7a7409f2d2095842167bc6e2cb6804d7f4e3d1",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8d0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00068930000998
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 44073,
+          "total": 44073
+        },
+        "entered_instructions": 44073,
+        "entered_instructions_per_guest_second": 1469.0798589156911,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 44073
+        },
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 44073,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 4,
+        "sha256": "43c7bdf961e91b42349c8c6d395c8e200dddb2bc6751858d6f7ac00f7dcdafd4",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8bc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000411299988627
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 292011,
+          "total": 292011
+        },
+        "entered_instructions": 292011,
+        "entered_instructions_per_guest_second": 9733.648898350772,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 292011
+        },
+        "output_mismatches": 0,
+        "pair": 1,
+        "private_code_callbacks": 292011,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 5,
+        "sha256": "c23e1c5719d7fb4c30944618049637391ea68de20d6fe3856ab8663f69f4764d",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001db00",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000157499976922
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 410140,
+          "total": 410140
+        },
+        "entered_instructions": 410140,
+        "entered_instructions_per_guest_second": 13671.23152822327,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 1,
+        "private_code_callbacks": 410140,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 6,
+        "sha256": "c67e3268c1768594414930dd05cc5af93919ec4ada478b2c4e703a911afb4600",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b20",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000223400013056
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 43702,
+          "total": 43702
+        },
+        "entered_instructions": 43701,
+        "entered_instructions_per_guest_second": 1456.6861080689441,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 43702
+        },
+        "output_mismatches": 0,
+        "pair": 1,
+        "private_code_callbacks": 43701,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 7,
+        "sha256": "23aba6e1bb8f7cb85b366cc851788df430c82f05db38eeda0469a0c7d636d85d",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8c8",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000286100024823
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 49492,
+          "total": 49492
+        },
+        "entered_instructions": 49492,
+        "entered_instructions_per_guest_second": 1649.7037486448944,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 1,
+        "private_code_callbacks": 49492,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 8,
+        "sha256": "3abd39394106eaf691cbed6c373efb9455ab5480c640f93ac449bae746465cb6",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8ac",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00053800002206
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 411624,
+          "total": 411624
+        },
+        "entered_instructions": 411624,
+        "entered_instructions_per_guest_second": 13720.7157548027,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 2,
+        "private_code_callbacks": 411624,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 9,
+        "sha256": "e1ffad3a945a57063a59fc651447beb9e878f275c3491a3e1470a9618d66fc6c",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005acc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000184200005606
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 289515,
+          "total": 289515
+        },
+        "entered_instructions": 289514,
+        "entered_instructions_per_guest_second": 9650.409890086814,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 289515
+        },
+        "output_mismatches": 0,
+        "pair": 2,
+        "private_code_callbacks": 289514,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 10,
+        "sha256": "b57b694e1fa3e275cab0fc4132616474e306a05871c60d8a6bb3c9ce8c1da0f5",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001dad0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000176500005182
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 48391,
+          "total": 48391
+        },
+        "entered_instructions": 48391,
+        "entered_instructions_per_guest_second": 1613.0007130811002,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 2,
+        "private_code_callbacks": 48391,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 11,
+        "sha256": "b50b746fcfbe797a8708c2d0bbf9e436e493f1e28dccbf81f8d7aea39aa45484",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8a8",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000606700021308
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 43566,
+          "total": 43566
+        },
+        "entered_instructions": 43566,
+        "entered_instructions_per_guest_second": 1452.1732800110549,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 43566
+        },
+        "output_mismatches": 0,
+        "pair": 2,
+        "private_code_callbacks": 43566,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 12,
+        "sha256": "d84128614568730040fd6c75662f1c1406b2811c93633213be664d3d33cb2794",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8b8",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00055200001225
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 287939,
+          "total": 287939
+        },
+        "entered_instructions": 287939,
+        "entered_instructions_per_guest_second": 9597.886876240742,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 287939
+        },
+        "output_mismatches": 0,
+        "pair": 3,
+        "private_code_callbacks": 287939,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 13,
+        "sha256": "5308c3e3b32973489a500ca5c5e136fba88685f6beb71ba8a25fd8494f95a454",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001dacc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000249399978202
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 411037,
+          "total": 411037
+        },
+        "entered_instructions": 411037,
+        "entered_instructions_per_guest_second": 13701.14541767198,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 3,
+        "private_code_callbacks": 411037,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 14,
+        "sha256": "394edff2e6a62cad4d6bc3d8d9e0fa1a7ad76d43da41bf2effa506e8ef81b1ce",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b08",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00019249995239
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 43875,
+          "total": 43875
+        },
+        "entered_instructions": 43875,
+        "entered_instructions_per_guest_second": 1462.4812461174029,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 43875
+        },
+        "output_mismatches": 0,
+        "pair": 3,
+        "private_code_callbacks": 43875,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 15,
+        "sha256": "1fe3a2c55d2fd4b886a3f6ff41586baee781818d2bde8ada2e0c6dbc2a871e35",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8bc",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000384699960705
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 49581,
+          "total": 49581
+        },
+        "entered_instructions": 49581,
+        "entered_instructions_per_guest_second": 1652.6785647561276,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 3,
+        "private_code_callbacks": 49581,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 16,
+        "sha256": "1553f47740e3aea6ee546bbac90ef451d5ef6d49c68526964ee1243cc312e9cf",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8b0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000389100052416
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 414322,
+          "total": 414322
+        },
+        "entered_instructions": 414321,
+        "entered_instructions_per_guest_second": 13810.634629647322,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 4,
+        "private_code_callbacks": 414321,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 17,
+        "sha256": "8da69682f38ca9c4c3150ebcf7997c76e487662e6be57cd1534e355cd93c6f1c",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x140005b4c",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00014200003352
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 289332,
+          "total": 289332
+        },
+        "entered_instructions": 289331,
+        "entered_instructions_per_guest_second": 9644.309797383916,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 289332
+        },
+        "output_mismatches": 0,
+        "pair": 4,
+        "private_code_callbacks": 289331,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 18,
+        "sha256": "96c1966550458cef69c4e6654ed84661cb02c56ffebc3f9e1004fe76f6907926",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001dab0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000176900008228
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 49374,
+          "total": 49374
+        },
+        "entered_instructions": 49374,
+        "entered_instructions_per_guest_second": 1645.7820116029498,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 4,
+        "private_code_callbacks": 49374,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 19,
+        "sha256": "8fb06618352374f424b860a8b4c194be4f4d766e5697725c1aba1942d42e5c98",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8b8",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.000327899993863
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 44045,
+          "total": 44045
+        },
+        "entered_instructions": 44044,
+        "entered_instructions_per_guest_second": 1468.1162689296625,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 44045
+        },
+        "output_mismatches": 0,
+        "pair": 4,
+        "private_code_callbacks": 44044,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 20,
+        "sha256": "7536eca35398dd8cf0fb0ddbd35bda7db068d2da8b9040b7d4ccb144192608b9",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d8d0",
+        "variant": "arm64ec-mt-precise",
+        "wall_time_seconds": 30.00034869997762
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 50314,
+          "total": 50314
+        },
+        "entered_instructions": 50314,
+        "entered_instructions_per_guest_second": 1677.1113072697358,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 50314,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 21,
+        "sha256": "82b6e4e436ed6f8aad2218cc324f7f2961f8ccec3ebb290bd8035292f3119125",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d680",
+        "variant": "arm64ec-md-precise",
+        "wall_time_seconds": 30.00039400003152
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "full",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 44659,
+          "total": 44659
+        },
+        "entered_instructions": 44659,
+        "entered_instructions_per_guest_second": 1488.621583147036,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 44659
+        },
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 44659,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 22,
+        "sha256": "a91dff477dd5b1978ef45bb478a18724fa1fb3f2ed9a41f3b735c3233fbfa9f4",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d658",
+        "variant": "arm64ec-md-precise",
+        "wall_time_seconds": 30.000236799998675
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 285775,
+          "total": 285775
+        },
+        "entered_instructions": 285775,
+        "entered_instructions_per_guest_second": 9525.777512277158,
+        "mode": "candidate",
+        "nonzero_fallback_reasons": {
+          "writable-exec": 285775
+        },
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 285775,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 23,
+        "sha256": "210b0d8b6c348745f53e0b539477f104bf2385aa1854074fd4cd7f23dc1a5b65",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001d844",
+        "variant": "arm64ec-md-precise",
+        "wall_time_seconds": 30.00017579999985
+      },
+      {
+        "backend": "Debug",
+        "block_instructions_entered": 0,
+        "completed_loops": 0,
+        "control": "minimal",
+        "emu_start_calls": {
+          "block": 0,
+          "scalar": 413182,
+          "total": 413182
+        },
+        "entered_instructions": 413182,
+        "entered_instructions_per_guest_second": 13772.673146747675,
+        "mode": "scalar",
+        "nonzero_fallback_reasons": {},
+        "output_mismatches": 0,
+        "pair": 0,
+        "private_code_callbacks": 413182,
+        "provenance": {
+          "backend_sha256": "c656c7c243b8d2b4ef15a3d5acf5e633ca880075a5766bbf3344cd31dffa6bea",
+          "qiling_revision": "4d8de410c30117f206b642dc1a71233572cbd3d1",
+          "qiling_tree_clean": true,
+          "unicorn_revision": "b916a45784f736e39ef47d04defc513e79166342"
+        },
+        "reconciliation_failures": 0,
+        "sequence": 24,
+        "sha256": "9577bf6390acf4470154e8ac0ac32e9ad35e7c7ed8ddd3866418beddcc571871",
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x1400058c8",
+        "variant": "arm64ec-md-precise",
+        "wall_time_seconds": 30.00013110000873
+      }
+    ]
+  }
+}

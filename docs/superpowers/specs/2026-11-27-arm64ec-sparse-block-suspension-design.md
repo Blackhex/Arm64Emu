@@ -5,6 +5,16 @@ Date: 2026-11-27
 Status: Approved architecture; implementation-ready design. Implementation is
 not part of this document.
 
+Measured status (Task 6, 2026-12-02): the 144-row exception certification
+passed (72 scalar and 72 candidate rows, 72/72 exact pairs, every candidate
+row with a committed witness of plan length 12–41 and zero private code
+callbacks while suspended). The paired TSVC gate failed on Release and Debug:
+every candidate plan in the TSVC guests fell back with `writable-exec`, so no
+block was suspended and the candidate's median entered instructions per guest
+second was lower than scalar. Scalar remains the default; candidate enablement
+is not recommended. Evidence:
+`docs/superpowers/evidence/arm64ec-native-suspension-summary.json`.
+
 Supersedes for implementation: the sparse-batch execution portions of
 [2026-11-25-arm64ec-tsvc-throughput-design.md](./2026-11-25-arm64ec-tsvc-throughput-design.md).
 
