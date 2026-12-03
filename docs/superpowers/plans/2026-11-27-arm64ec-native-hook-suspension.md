@@ -825,6 +825,72 @@ costs about one Windows timer tick (~12–15 ms).
 All of 6A, 6B and 6C must be review-clean before the Task 5 one-identity
 pair and the Task 6 rerun.
 
+### Task 6D: Remove per-entry candidate overhead
+
+Profiling (`.superpowers/sdd/2026-11-27-arm64ec-native-hook-suspension/candidate-entry-profile.md`)
+shows that a suspended entry costs about 378 µs unprofiled, against
+28.5 µs per scalar instruction:
+
+| Cost | Per entry |
+| --- | --- |
+| Timer thread create and join | ~106 µs, plus ~105 µs of side effects |
+| Post-checks, run 4 times | 110 µs |
+| Admission re-validation, run twice | 68 µs |
+
+Prototyping "no timer + validate once" gave 1.19× (Release) and 1.31×
+(Debug) scalar under the profiled gate. The user chose this option
+(no contract change) over branch-inclusive plans and loop batching.
+
+#### 6D-U: Persistent Unicorn timer
+
+**Contract:**
+- Each nesting level keeps a persistent timer thread. It is created lazily on
+  the first timed `uc_emu_start` at that level and stopped and joined in
+  `uc_close`.
+- `uc_emu_start` arms the thread with a deadline. When the invocation
+  finishes, it disarms the thread and waits for an acknowledgement, so the
+  timer can never fire for an invocation that has already returned or for a
+  later one.
+- Timeout semantics are unchanged: per-level ownership, `timed_out_level`,
+  ancestor propagation, stop reassertion, `UC_QUERY_TIMEOUT`, all Task 5V and
+  6C tests, and the Win32 per-thread exit fix.
+- Repeated `uc_open`/`uc_close` neither leaks threads nor handles.
+
+- [ ] Step 1: Write a failing native test. Time 2,000 sequential timed
+  `uc_emu_start` calls of a few instructions each. The bound must fail with
+  per-call thread creation; record the measured baseline. Also add tests that
+  a disarmed timer never fires late, and that 100 open/close cycles stay
+  bounded in thread and handle counts.
+- [ ] Step 2: Verify RED on Release and Debug, then implement
+- [ ] Step 3: Run all native suites, CTest and the Python tests on both
+  backends
+- [ ] Step 4: Commit in Unicorn, update the parent gitlink, write the report,
+  get a review
+
+#### 6D-Q: Validate once per candidate entry
+
+**Contract:**
+- Every admission and post-check that runs today still runs, once per entry,
+  at the point where its result is required. Checks covering the same state
+  are not repeated unless that state could have changed in between.
+- Witness, restoration, fatality, error precedence and telemetry semantics
+  are unchanged. Every existing ARM64EC test stays green without assertion
+  changes, except call-count assertions that pin the duplication itself.
+  Justify each such change in the report.
+- Scalar mode is untouched; candidate mode stays off by default.
+
+- [ ] Step 1: Write failing tests that count each check's invocations per
+  entry and assert exactly one
+- [ ] Step 2: Verify RED, then implement
+- [ ] Step 3: Run the focused ARM64EC tests, the Windows selections and the
+  Task 5 one-identity pair on Release and Debug
+- [ ] Step 4: Run a TSVC smoke comparison (30 s, mt-precise minimal,
+  candidate vs scalar, on both backends, profiled and unprofiled), for
+  diagnostics only
+- [ ] Step 5: Commit, write the report, get a review
+
+After 6D is review-clean, rerun Task 6 from Step 2.
+
 ---
 
 ### Task 6: Full 144-row certification and TSVC gate
