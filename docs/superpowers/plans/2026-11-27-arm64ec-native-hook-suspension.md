@@ -884,9 +884,11 @@ Prototyping "no timer + validate once" gave 1.19× (Release) and 1.31×
 - [ ] Step 2: Verify RED, then implement
 - [ ] Step 3: Run the focused ARM64EC tests, the Windows selections and the
   Task 5 one-identity pair on Release and Debug
-- [ ] Step 4: Run a TSVC smoke comparison (30 s, mt-precise minimal,
-  candidate vs scalar, on both backends, profiled and unprofiled), for
-  diagnostics only
+- [ ] Step 4: Add `profile_tsvc.py --no-profile`, test-first. It runs the
+  same runner and receipt without enabling cProfile and records
+  `profiled: false` in the receipt. Then run a TSVC smoke comparison (30 s,
+  mt-precise minimal, candidate vs scalar, both backends, profiled and
+  unprofiled), for diagnostics only.
 - [ ] Step 5: Commit, write the report, get a review
 
 After 6D is review-clean, rerun Task 6 from Step 2.
@@ -941,7 +943,16 @@ Throughput counters are diagnostic only and not equality fields.
 
 For each backend, run five alternating scalar/candidate minimal and full
 30-second controls for `arm64ec-mt-precise`, plus paired
-`arm64ec-md-precise` full/minimal controls. Preserve all receipts and require:
+`arm64ec-md-precise` full/minimal controls.
+
+Measure each control twice:
+- **Gate:** without the profiler, using `profile_tsvc.py --no-profile`
+  (user decision, 2026-12-03). The profiler is our own diagnostic
+  instrumentation, not part of TSVC. It inflates Python-heavy candidate
+  paths more than scalar.
+- **Diagnostic:** under cProfile, for per-phase attribution only.
+
+Preserve all receipts. Require, on the unprofiled runs:
 
 - no restoration/reconciliation failure;
 - valid output prefix;
@@ -950,6 +961,9 @@ For each backend, run five alternating scalar/candidate minimal and full
   entries;
 - strictly greater median entered instructions/guest second on both
   backends.
+
+Profiled runs must also show no restoration/reconciliation failure and a
+valid output prefix. Their throughput is recorded, not gated.
 
 - [ ] **Step 6: Record cutover recommendation**
 
