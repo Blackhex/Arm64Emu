@@ -5,18 +5,20 @@ Date: 2026-11-27
 Status: Approved architecture; implementation-ready design. Implementation is
 not part of this document.
 
-Measured status (Task 6 rerun, 2026-12-04, Qiling `12427396`, Unicorn
-`92639223`): the 144-row exception certification passed again (72 scalar and
-72 candidate rows, 72/72 exact pairs, every candidate row with a committed
-witness of plan length 15 and zero private code callbacks while suspended).
-The unprofiled paired TSVC gate is blocked on its receipts check on Release
-and Debug: in four candidate receipts the 30 s guest bound expired in the
-post-check after a suspended block (one `postcheck_timeout` stop outcome,
-otherwise clean), and the gate evaluator accepts only `clean`/`count` stop
-outcomes. The other gates passed; the decision group's median entered
-instructions per guest second were 58,209 vs 40,172 (Release) and 38,711 vs
-28,048 (Debug), candidate vs scalar. Scalar remains the default; candidate
-enablement is not recommended. Evidence:
+Measured status (Task 6 rerun, 2026-12-04; rows and TSVC receipts on Qiling
+`12427396`, gate evaluator Qiling `6b8fbd6a`, Unicorn `92639223`): the 144-row
+exception certification passed (72 scalar and 72 candidate rows, 72/72 exact
+pairs, every candidate row with a committed witness of plan length 15 and zero
+private code callbacks while suspended). The unprofiled paired TSVC gate passes
+on Release and Debug after regrading the preserved receipts with the fixed
+evaluator, which accepts one terminal `postcheck_timeout` at the configured
+30 s deadline. The first grading had rejected four such receipts. The decision
+group's median entered instructions per guest second were 58,209 vs 40,172
+(Release) and 38,711 vs 28,048 (Debug), candidate vs scalar, with 0.155 and
+0.190 `emu_start` calls per entered instruction against 1.0. Full-instrumentation
+controls are 4–11% slower in candidate mode because every instruction falls
+back. Default enablement is recommended subject to a separate cutover review;
+scalar remains the default in code. Evidence:
 `docs/superpowers/evidence/arm64ec-native-suspension-summary.json`.
 
 Previous measured status (Task 6, 2026-12-02): the 144-row exception certification

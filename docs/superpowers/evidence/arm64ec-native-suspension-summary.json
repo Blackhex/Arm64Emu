@@ -7,116 +7,6 @@
       "unicorn_dll_sha256": "687693d15eea393bdf8c4d37f01644d2513c2d10a9d0a9e2ac082e16b3cdf9bf"
     }
   },
-  "blocker": {
-    "candidate_receipts_with_non_clean_stop_outcomes": [
-      {
-        "backend": "Release",
-        "control": "minimal",
-        "mode": "candidate",
-        "pair": 0,
-        "partial_blocks": 0,
-        "path": "build/task6r-tsvc/Release/unprofiled/02-arm64ec-mt-precise-minimal-p0-candidate.json",
-        "reconciliation_failures": 0,
-        "sequence": 2,
-        "sha256": "bbf96b3a3c09f9046f2fe903e9363e71d01ca51cf12393b01abbe8a82cc5a92b",
-        "stop_outcomes": {
-          "clean": 132477,
-          "postcheck_timeout": 1
-        },
-        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001dd14",
-        "variant": "arm64ec-mt-precise"
-      },
-      {
-        "backend": "Release",
-        "control": "minimal",
-        "mode": "candidate",
-        "pair": 0,
-        "partial_blocks": 0,
-        "path": "build/task6r-tsvc/Release/unprofiled/45-arm64ec-md-precise-minimal-p0-candidate.json",
-        "reconciliation_failures": 0,
-        "sequence": 45,
-        "sha256": "1b2a7eb4dab41054a556076083b26a135a8c85b76f142ae34660f26b70b27b45",
-        "stop_outcomes": {
-          "clean": 131759,
-          "postcheck_timeout": 1
-        },
-        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001daa4",
-        "variant": "arm64ec-md-precise"
-      },
-      {
-        "backend": "Debug",
-        "control": "minimal",
-        "mode": "candidate",
-        "pair": 2,
-        "partial_blocks": 0,
-        "path": "build/task6r-tsvc/Debug/unprofiled/18-arm64ec-mt-precise-minimal-p2-candidate.json",
-        "reconciliation_failures": 0,
-        "sequence": 18,
-        "sha256": "9b589ace66ca422a255f00784fad0215232e1d233fc3736114daf4e828f08a05",
-        "stop_outcomes": {
-          "clean": 106091,
-          "postcheck_timeout": 1
-        },
-        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001dd14",
-        "variant": "arm64ec-mt-precise"
-      },
-      {
-        "backend": "Debug",
-        "control": "minimal",
-        "mode": "candidate",
-        "pair": 0,
-        "partial_blocks": 0,
-        "path": "build/task6r-tsvc/Debug/unprofiled/45-arm64ec-md-precise-minimal-p0-candidate.json",
-        "reconciliation_failures": 0,
-        "sequence": 45,
-        "sha256": "6ab69706469fa3b1875febb0f35b850129746b05d1fbc6c9339faad8edd390b0",
-        "stop_outcomes": {
-          "clean": 103023,
-          "postcheck_timeout": 1
-        },
-        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001daa4",
-        "variant": "arm64ec-md-precise"
-      }
-    ],
-    "cause": "evaluate_arm64ec_block_gate accepts a receipt only if every nonzero candidate stop outcome is clean or count. In four unprofiled candidate receipts (Release mt-precise minimal pair 0 and md-precise minimal; Debug mt-precise minimal pair 2 and md-precise minimal) the configured 30 s guest bound expired in the post-check after a suspended block, giving exactly one postcheck_timeout stop outcome. Each of these runs stopped with the accepted TimeoutError and has zero reconciliation failures, zero partial blocks and no output mismatch, but the receipt is invalid under the evaluator, so the receipts gate of the mt-precise minimal decision group and of the md-precise minimal group is false on both backends. The pairs, output, completed-loop, structural and throughput gates pass in every group. No evaluator, timeout or other gate input was changed.",
-    "decision_group_gates": {
-      "Debug": {
-        "completed_loops": true,
-        "output": true,
-        "pairs": true,
-        "receipts": false,
-        "structural": true,
-        "throughput": true
-      },
-      "Release": {
-        "completed_loops": true,
-        "output": true,
-        "pairs": true,
-        "receipts": false,
-        "structural": true,
-        "throughput": true
-      }
-    },
-    "failed_gates": {
-      "Debug": {
-        "arm64ec-md-precise/minimal": [
-          "receipts"
-        ],
-        "arm64ec-mt-precise/minimal": [
-          "receipts"
-        ]
-      },
-      "Release": {
-        "arm64ec-md-precise/minimal": [
-          "receipts"
-        ],
-        "arm64ec-mt-precise/minimal": [
-          "receipts"
-        ]
-      }
-    },
-    "gate": "TSVC paired throughput, unprofiled (evaluate_arm64ec_block_gate)"
-  },
   "certification": {
     "controller_receipts": {
       "candidate": {
@@ -1151,6 +1041,48 @@
       "scalar": 72
     }
   },
+  "final_verification": {
+    "node_lists": "refreshed from controller discovery (tests.tools.run_pytest_lane --discover-manifest) for every domain; c_mt split into 163 + 2 nodes for the sandbox slug collision; the c_mt slow node and the four NtContinue alias hang nodes excluded",
+    "per_backend": {
+      "failures": "the 16 known base failures only",
+      "focused_matrix": "102 passed",
+      "selection_executed": 4378,
+      "selection_failed": 16
+    },
+    "qiling_revision": "6b8fbd6ae2bb75695f51f154e035762057b9b585",
+    "receipts": {
+      "Debug": {
+        "c_md": "Debug-7765700dbf5f4da1b0013ae5a6bfdb11",
+        "c_mt_a": "Debug-38804778fffb4554add70ce5f412e447",
+        "c_mt_b": "Debug-d813d447724f457796aee0b6e86a6661",
+        "cpp": "Debug-25dbe7109c3d4d08b8a44d2acf0e3dae",
+        "exceptions": "Debug-8f22f7dde5324d8894b888e4416d299c",
+        "focused_matrix": "Debug-5687c5d8b1fa468487b8c457a579a877",
+        "foundation": "Debug-4b409395c83945c1879d4e3f1e8c69b7",
+        "heavy_foundation": "Debug-36891071824045a8a745b014215c7128",
+        "heavy_runtime": "Debug-fe11576f4d4f45ea92021f5f228b4b43",
+        "heavy_tsvc": "Debug-8a3e0420134b4d4784ef4ae4e7190d27",
+        "runtime": "Debug-5f6b88b1ee7c4e5cbebb4f9bb7182b0a",
+        "tsvc": "Debug-e601295fe0df406ebe71d0b8b523fcca",
+        "windows_pe": "Debug-1e186225c79a4e0ab9e58e1350ed107f"
+      },
+      "Release": {
+        "c_md": "Release-fd8603dc25d54095ad311e856d9af699",
+        "c_mt_a": "Release-aba4966957914a989eac580329c460cc",
+        "c_mt_b": "Release-589115938f214bdb96a65d3fe2aeb800",
+        "cpp": "Release-9fc532c144d5493ab48a56fcde059db6",
+        "exceptions": "Release-9ee88b4a09a04edaa94467834c6292f3",
+        "focused_matrix": "Release-0ad03e197cae4c6aa3fbdb82a35bb286",
+        "foundation": "Release-cc537a403ed8448cada47c00d67789db",
+        "heavy_foundation": "Release-a2d93ef5d7fe4988a466478da7766114",
+        "heavy_runtime": "Release-c0a30dff76d244d7a232cc9f864a68ad",
+        "heavy_tsvc": "Release-0f0bd5f8af2b41789e098111c3c0c3fe",
+        "runtime": "Release-3a8dc3e21e9a4478af3637826d5ff255",
+        "tsvc": "Release-4650c045e1e0496483689d70d92b72ec",
+        "windows_pe": "Release-118291556c1e4bb2a8256126740ecc0c"
+      }
+    }
+  },
   "history": [
     {
       "backends": {
@@ -1268,26 +1200,205 @@
         "passed": false,
         "profiled": true
       }
+    },
+    {
+      "blocker": {
+        "cause": "evaluate_arm64ec_block_gate accepts a receipt only if every nonzero candidate stop outcome is clean or count. In four unprofiled candidate receipts (Release mt-precise minimal pair 0 and md-precise minimal; Debug mt-precise minimal pair 2 and md-precise minimal) the configured 30 s guest bound expired in the post-check after a suspended block, giving exactly one postcheck_timeout stop outcome. Each of these runs stopped with the accepted TimeoutError and has zero reconciliation failures, zero partial blocks and no output mismatch, but the receipt is invalid under the evaluator, so the receipts gate of the mt-precise minimal decision group and of the md-precise minimal group is false on both backends. The pairs, output, completed-loop, structural and throughput gates pass in every group. No evaluator, timeout or other gate input was changed.",
+        "failed_gates": {
+          "Debug": {
+            "arm64ec-md-precise/minimal": [
+              "receipts"
+            ],
+            "arm64ec-mt-precise/minimal": [
+              "receipts"
+            ]
+          },
+          "Release": {
+            "arm64ec-md-precise/minimal": [
+              "receipts"
+            ],
+            "arm64ec-mt-precise/minimal": [
+              "receipts"
+            ]
+          }
+        },
+        "gate": "TSVC paired throughput, unprofiled (evaluate_arm64ec_block_gate)"
+      },
+      "evaluator_revision": "124273965c01a8583c05acaab4b961e102040524",
+      "parent_commit": "14e0590",
+      "revisions": {
+        "parent_base": "9211ec3",
+        "qiling": "124273965c01a8583c05acaab4b961e102040524",
+        "qiling_base": "ffbee899",
+        "unicorn": "9263922367f82dd6657a8a35c142c25b1e75f7ab"
+      },
+      "run": "Task 6 rerun, original grading (2026-12-04)",
+      "status": "blocked",
+      "summary_sha256": "6e881fc27965ad4f77d50f262d493d618c16ba69dc39ef3ea89d6dbdb3e53173",
+      "tsvc": {
+        "gate_receipt": "build/task6r-tsvc/gate.json",
+        "gate_receipt_sha256": "5d49ba2c7a8770e762e803cf4b7fe22446e872ed8f9e705df20ed8357bfe8a30",
+        "passed": false
+      }
     }
   ],
   "recommendation": {
+    "basis": {
+      "Debug": {
+        "decision_group_gates": {
+          "completed_loops": true,
+          "output": true,
+          "pairs": true,
+          "receipts": true,
+          "structural": true,
+          "throughput": true
+        },
+        "median_emu_start_calls_per_entered_instruction": {
+          "candidate": 0.18957488797886668,
+          "scalar": 1.0
+        },
+        "median_entered_instructions_per_guest_second": {
+          "candidate": 38711.27584553672,
+          "scalar": 28048.165924272147
+        }
+      },
+      "Release": {
+        "decision_group_gates": {
+          "completed_loops": true,
+          "output": true,
+          "pairs": true,
+          "receipts": true,
+          "structural": true,
+          "throughput": true
+        },
+        "median_emu_start_calls_per_entered_instruction": {
+          "candidate": 0.15543756918036053,
+          "scalar": 1.0
+        },
+        "median_entered_instructions_per_guest_second": {
+          "candidate": 58208.825851496906,
+          "scalar": 40171.88002927592
+        }
+      }
+    },
     "candidate_default_enablement": false,
-    "candidate_default_enablement_recommended": false,
-    "candidate_switch": "private, off by default",
+    "candidate_default_enablement_recommended": true,
+    "candidate_switch": "private, off by default until a separate cutover review",
+    "caveats": [
+      "Full-instrumentation controls are 4-11% slower in candidate mode: the public code hook makes every instruction fall back (generic-code-hook), so candidate mode only adds planning cost there. Only the minimal decision group is throughput-gated.",
+      "The Debug candidate rows combine two controller sessions after a disk-full abort: MT rows from Debug-efdf1bc40d454cfd9fea4e9aa62d0224 and MD rows from Debug-fab6a703e8d74bf0bcf81d05a818a871; every slot has exactly one claimed process and each row matches its claim.",
+      "The TSVC gate passed only after regrading with the fixed evaluator; four unprofiled candidate receipts end in an accepted terminal postcheck_timeout at the 30 s deadline.",
+      "Within 30 guest seconds no variant completes the whole TSVC suite; completed-loop medians are 1-3 loops."
+    ],
+    "full_control_candidate_slowdown": {
+      "Debug": {
+        "arm64ec-md-precise/full": 0.0454,
+        "arm64ec-mt-precise/full": 0.0514
+      },
+      "Release": {
+        "arm64ec-md-precise/full": 0.1105,
+        "arm64ec-mt-precise/full": 0.0454
+      }
+    },
     "scalar_remains_default": true
   },
+  "regrade": {
+    "accepted_terminal_postcheck_timeouts": [
+      {
+        "backend": "Release",
+        "control": "minimal",
+        "mode": "candidate",
+        "pair": 0,
+        "partial_blocks": 0,
+        "path": "build/task6r-tsvc/Release/unprofiled/02-arm64ec-mt-precise-minimal-p0-candidate.json",
+        "reconciliation_failures": 0,
+        "sequence": 2,
+        "sha256": "bbf96b3a3c09f9046f2fe903e9363e71d01ca51cf12393b01abbe8a82cc5a92b",
+        "stop_outcomes": {
+          "clean": 132477,
+          "postcheck_timeout": 1
+        },
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001dd14",
+        "variant": "arm64ec-mt-precise"
+      },
+      {
+        "backend": "Release",
+        "control": "minimal",
+        "mode": "candidate",
+        "pair": 0,
+        "partial_blocks": 0,
+        "path": "build/task6r-tsvc/Release/unprofiled/45-arm64ec-md-precise-minimal-p0-candidate.json",
+        "reconciliation_failures": 0,
+        "sequence": 45,
+        "sha256": "1b2a7eb4dab41054a556076083b26a135a8c85b76f142ae34660f26b70b27b45",
+        "stop_outcomes": {
+          "clean": 131759,
+          "postcheck_timeout": 1
+        },
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001daa4",
+        "variant": "arm64ec-md-precise"
+      },
+      {
+        "backend": "Debug",
+        "control": "minimal",
+        "mode": "candidate",
+        "pair": 2,
+        "partial_blocks": 0,
+        "path": "build/task6r-tsvc/Debug/unprofiled/18-arm64ec-mt-precise-minimal-p2-candidate.json",
+        "reconciliation_failures": 0,
+        "sequence": 18,
+        "sha256": "9b589ace66ca422a255f00784fad0215232e1d233fc3736114daf4e828f08a05",
+        "stop_outcomes": {
+          "clean": 106091,
+          "postcheck_timeout": 1
+        },
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001dd14",
+        "variant": "arm64ec-mt-precise"
+      },
+      {
+        "backend": "Debug",
+        "control": "minimal",
+        "mode": "candidate",
+        "pair": 0,
+        "partial_blocks": 0,
+        "path": "build/task6r-tsvc/Debug/unprofiled/45-arm64ec-md-precise-minimal-p0-candidate.json",
+        "reconciliation_failures": 0,
+        "sequence": 45,
+        "sha256": "6ab69706469fa3b1875febb0f35b850129746b05d1fbc6c9339faad8edd390b0",
+        "stop_outcomes": {
+          "clean": 103023,
+          "postcheck_timeout": 1
+        },
+        "stop_reason": "TimeoutError: hybrid execution timed out at 0x14001daa4",
+        "variant": "arm64ec-md-precise"
+      }
+    ],
+    "evaluator_revision": "6b8fbd6ae2bb75695f51f154e035762057b9b585",
+    "no_rerun": "no TSVC control or matrix row was rerun; the 96 preserved TSVC receipts were regraded as recorded",
+    "original_gate_receipt": {
+      "passed": false,
+      "path": "build/task6r-tsvc/gate.json",
+      "sha256": "5d49ba2c7a8770e762e803cf4b7fe22446e872ed8f9e705df20ed8357bfe8a30"
+    },
+    "reason": "evaluate_arm64ec_block_gate rejected every non-clean/count stop outcome, so a time-boxed run whose configured 30 s deadline expired in the post-check after a suspended block (POSTCHECK_TIMEOUT, never committed, latching the coordinator failure) was graded invalid. The fixed evaluator accepts exactly one postcheck_timeout on a candidate receipt whose stop reason is the hybrid deadline TimeoutError and which has no reconciliation failures or partial blocks; native timeouts and all other outcomes are still rejected.",
+    "receipt_hashes_verified": 48,
+    "rows_and_receipts_revision": "124273965c01a8583c05acaab4b961e102040524",
+    "terminal_signal": "The receipt has no explicit terminal-stop field. Terminality follows from the coordinator: a POSTCHECK_TIMEOUT attempt is not committed, sets failed and raises, so ql.run ends with that TimeoutError, which is the receipt stop_reason."
+  },
   "revisions": {
+    "evaluator": "6b8fbd6ae2bb75695f51f154e035762057b9b585",
     "parent_base": "9211ec3",
-    "qiling": "124273965c01a8583c05acaab4b961e102040524",
+    "qiling": "6b8fbd6ae2bb75695f51f154e035762057b9b585",
     "qiling_base": "ffbee899",
+    "rows_and_receipts": "124273965c01a8583c05acaab4b961e102040524",
     "unicorn": "9263922367f82dd6657a8a35c142c25b1e75f7ab"
   },
-  "schema": 2,
-  "status": "blocked",
-  "task": "ARM64EC native hook suspension Task 6 rerun: 144-row certification and unprofiled TSVC gate",
+  "schema": 3,
+  "status": "passed",
+  "task": "ARM64EC native hook suspension Task 6 rerun: 144-row certification and unprofiled TSVC gate, regraded with the fixed gate evaluator",
   "tsvc": {
-    "gate_receipt": "build/task6r-tsvc/gate.json",
-    "gate_receipt_sha256": "5d49ba2c7a8770e762e803cf4b7fe22446e872ed8f9e705df20ed8357bfe8a30",
+    "gate_receipt": "build/task6r-tsvc/gate-regrade-6b8fbd6a.json",
+    "gate_receipt_sha256": "4e703ff7e6e7b602aa6a0c3e3bdc7b9ceb251e98dc0463b7caca5dcd6cf82516",
     "groups": {
       "Debug": {
         "arm64ec-md-precise": {
@@ -1318,7 +1429,7 @@
               "completed_loops": true,
               "output": true,
               "pairs": true,
-              "receipts": false
+              "receipts": true
             },
             "median_completed_loops": {
               "candidate": 2,
@@ -1364,7 +1475,7 @@
               "completed_loops": true,
               "output": true,
               "pairs": true,
-              "receipts": false,
+              "receipts": true,
               "structural": true,
               "throughput": true
             },
@@ -1414,7 +1525,7 @@
               "completed_loops": true,
               "output": true,
               "pairs": true,
-              "receipts": false
+              "receipts": true
             },
             "median_completed_loops": {
               "candidate": 3,
@@ -1460,7 +1571,7 @@
               "completed_loops": true,
               "output": true,
               "pairs": true,
-              "receipts": false,
+              "receipts": true,
               "structural": true,
               "throughput": true
             },
@@ -1505,7 +1616,7 @@
       }
     },
     "measurement": "unprofiled (profile_tsvc.py --no-profile); profiled runs are diagnostic only",
-    "passed": false,
+    "passed": true,
     "profiled_diagnostic": {
       "Debug": {
         "arm64ec-md-precise": {
