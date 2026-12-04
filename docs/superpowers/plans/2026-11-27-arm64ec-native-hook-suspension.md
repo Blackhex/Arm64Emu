@@ -893,6 +893,71 @@ Prototyping "no timer + validate once" gave 1.19× (Release) and 1.31×
 
 After 6D is review-clean, rerun Task 6 from Step 2.
 
+### Task 6E: Whole-branch review fixes
+
+The final whole-branch review of parent `9ad16aa` (Unicorn `92639223`,
+Qiling `6b8fbd6a`) found the following. The user chose to fix all of them
+and rerun Task 6 once.
+
+#### 6E-U: Unicorn hook retirement and dead code
+
+**Contract:**
+- Deleted hooks are freed once nothing can reference them. That is at
+  the latest at the end of the outermost `uc_emu_start`, after inline
+  TBs that point at them are invalidated, or immediately when no
+  emulation is active.
+- Any handle-lifetime guarantee the Task 1–2 suspend, resume or query API
+  needs for deleted handles is preserved explicitly and tested, not by
+  keeping every hook until `uc_close`.
+- Hook deletion lookup is not linear in the number of historical deletes.
+- Memory and per-delete cost stay bounded when hooks are added and
+  deleted in a loop.
+- The unused 6C `QemuEvent` API is removed.
+
+Steps:
+- [ ] Step 1: Write a failing native test: N rounds of add, delete and
+  `emu_start` stay within a bound on retained hooks, memory or time per
+  round. Also test the deleted-handle query and resume semantics.
+- [ ] Step 2: Verify RED on Release and Debug, implement, then run all
+  native suites, CTest and the Python tests.
+- [ ] Step 3: Commit, update the gitlink, write the report and review.
+
+#### 6E-Q: Hooked-workload fast path and outcome accounting
+
+**Contract:**
+- When the committed public hook inventory contains a generic code,
+  block or memory hook that forces candidate fallback, candidate mode
+  skips block planning and admission entirely. It then costs the same as
+  scalar, while the fallback telemetry still records the reason without
+  per-instruction planning.
+- Every candidate terminal attempt outcome is counted in `stop_*`: clean,
+  count, postcheck timeout, native timeout, fault, mutation, postcheck
+  failure and restoration failure. The TSVC gate accepts only the
+  documented outcomes. A native in-block timeout is rejected.
+- The stale RWX comment in the matrix sealing helper is corrected.
+- Scalar mode is unchanged; candidate mode stays off by default.
+
+Steps:
+- [ ] Step 1: Write failing tests:
+  - planning is not invoked under a generic public code hook;
+  - each terminal outcome is counted;
+  - the gate rejects a native-timeout receipt.
+- [ ] Step 2: Verify RED, implement, then run the focused tests, the Windows
+  selections and the one-identity pair.
+- [ ] Step 3: Commit, update the gitlink, write the report and review.
+
+#### Gate amendment (Task 6 Step 5)
+
+For the full-instrumentation controls, nothing can be suspended while a
+public code hook is active, so a strict throughput gain is impossible by
+design. Their gate is "no median regression": candidate median entered
+instructions per guest second ≥ 0.97 × scalar median, and Unicorn
+`emu_start` entries per instruction no higher than scalar. The minimal
+controls keep the strict gain and structural-reduction gates. The evaluator
+enforces both, on both backends.
+
+After 6E-U and 6E-Q are review-clean, rerun Task 6 from Step 2.
+
 ---
 
 ### Task 6: Full 144-row certification and TSVC gate
