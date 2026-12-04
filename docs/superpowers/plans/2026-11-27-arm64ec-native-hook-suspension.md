@@ -932,8 +932,17 @@ Steps:
   per-instruction planning.
 - Every candidate terminal attempt outcome is counted in `stop_*`: clean,
   count, postcheck timeout, native timeout, fault, mutation, postcheck
-  failure and restoration failure. The TSVC gate accepts only the
-  documented outcomes. A native in-block timeout is rejected.
+  failure and restoration failure. The TSVC gate accepts only clean and
+  count outcomes, plus the planned end of the time window.
+  - A suspended block is count-bounded and runs no callbacks, so a
+    deadline-caused stop (postcheck timeout, or a native timeout whose
+    Unicorn timer was armed from the run deadline) can only be the run's
+    configured time limit expiring.
+  - The gate accepts exactly one such terminal stop per receipt, wherever it
+    lands: 0 reconciliation failures, 0 partial blocks, and the configured
+    deadline as the stop reason.
+  - Every other timeout, fault, mutation or failure is rejected (user ruling:
+    the planned end of a time-boxed run must never fail the gate).
 - The stale RWX comment in the matrix sealing helper is corrected.
 - Scalar mode is unchanged; candidate mode stays off by default.
 
@@ -950,11 +959,16 @@ Steps:
 
 For the full-instrumentation controls, nothing can be suspended while a
 public code hook is active, so a strict throughput gain is impossible by
-design. Their gate is "no median regression": candidate median entered
-instructions per guest second ≥ 0.97 × scalar median, and Unicorn
-`emu_start` entries per instruction no higher than scalar. The minimal
-controls keep the strict gain and structural-reduction gates. The evaluator
-enforces both, on both backends.
+design. Their gate is "no median regression":
+- candidate median entered instructions per guest second ≥ 0.97 × scalar
+  median;
+- Unicorn `emu_start` entries per instruction no higher than scalar, after
+  discounting at most one terminal entry per receipt that retired zero
+  instructions because the time window ended.
+
+The minimal controls keep the strict gain and structural-reduction gates,
+with the same single terminal-entry discount. The evaluator enforces both, on
+both backends.
 
 After 6E-U and 6E-Q are review-clean, rerun Task 6 from Step 2.
 
