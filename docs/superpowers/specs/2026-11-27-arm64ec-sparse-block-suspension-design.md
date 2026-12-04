@@ -5,15 +5,28 @@ Date: 2026-11-27
 Status: Approved architecture; implementation-ready design. Implementation is
 not part of this document.
 
-Measured status (Task 6, 2026-12-02): the 144-row exception certification
+Measured status (Task 6 rerun, 2026-12-04, Qiling `12427396`, Unicorn
+`92639223`): the 144-row exception certification passed again (72 scalar and
+72 candidate rows, 72/72 exact pairs, every candidate row with a committed
+witness of plan length 15 and zero private code callbacks while suspended).
+The unprofiled paired TSVC gate is blocked on its receipts check on Release
+and Debug: in four candidate receipts the 30 s guest bound expired in the
+post-check after a suspended block (one `postcheck_timeout` stop outcome,
+otherwise clean), and the gate evaluator accepts only `clean`/`count` stop
+outcomes. The other gates passed; the decision group's median entered
+instructions per guest second were 58,209 vs 40,172 (Release) and 38,711 vs
+28,048 (Debug), candidate vs scalar. Scalar remains the default; candidate
+enablement is not recommended. Evidence:
+`docs/superpowers/evidence/arm64ec-native-suspension-summary.json`.
+
+Previous measured status (Task 6, 2026-12-02): the 144-row exception certification
 passed (72 scalar and 72 candidate rows, 72/72 exact pairs, every candidate
 row with a committed witness of plan length 12–41 and zero private code
 callbacks while suspended). The paired TSVC gate failed on Release and Debug:
 every candidate plan in the TSVC guests fell back with `writable-exec`, so no
 block was suspended and the candidate's median entered instructions per guest
-second was lower than scalar. Scalar remains the default; candidate enablement
-is not recommended. Evidence:
-`docs/superpowers/evidence/arm64ec-native-suspension-summary.json`.
+second was lower than scalar (profiled measurement). Its summary is kept in
+the `history` field of the evidence JSON.
 
 Supersedes for implementation: the sparse-batch execution portions of
 [2026-11-25-arm64ec-tsvc-throughput-design.md](./2026-11-25-arm64ec-tsvc-throughput-design.md).
