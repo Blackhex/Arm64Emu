@@ -363,6 +363,9 @@ function Get-Capabilities {
 function Test-TierSelection {
     param([string]$SelectedTier, [object]$Item)
 
+    if ($Item.tier -eq 'explicit_only') {
+        return $Node.Count -gt 0
+    }
     switch ($SelectedTier) {
         'smoke' {
             if ($Item.tier -eq 'certification') {

@@ -202,7 +202,10 @@ Parameterize distinct cases with stable IDs so each has its own receipt. Give
 different behaviors separate tests and avoid importing test classes into
 another discovered module. Assign exactly one cost (`fast`, `host_tool`, or
 `guest`) and domain marker; add host, Smoke, certification and fixture
-requirements as needed. Follow the nearest existing test and
+requirements as needed. At most one tier marker applies: `smoke`,
+`certification` or `explicit_only`. `explicit_only` excludes a node from
+Smoke, Deep and Certification; it runs only when its exact node ID is
+selected, for example by a dedicated task. Follow the nearest existing test and
 [marker support](../Qiling/tests/support/markers.py). Legacy `unittest.TestCase`
 collection is rejected.
 

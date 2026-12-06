@@ -23,6 +23,9 @@ therefore occur in any tier; not all Smoke tests are unit tests.
 | Deep | Non-certification eligible tests, including Smoke | Intended broader integration and guest-runtime coverage without the Smoke wall limit. |
 | Certification | Eligible tests, including Deep and explicit certification workloads | Intended qualification, including the ARM64EC workload matrix. |
 
+`explicit_only` excludes a node from Smoke, Deep and Certification; it runs
+only when its exact node ID is selected, for example by a dedicated task.
+
 The [live controller](../.vscode/run-qiling-tests.ps1) fails closed by
 default because test-data isolation is not yet available. For explicitly
 accepted local development, `-AllowUnisolated` (or the lane CLI's
