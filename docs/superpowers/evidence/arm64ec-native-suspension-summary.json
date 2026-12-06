@@ -1696,7 +1696,8 @@
     "candidate_switch": "private, off by default until a separate cutover review",
     "caveats": [
       "Full-instrumentation controls cannot suspend anything (every instruction falls back with generic-code-hook); they are gated on no median regression (>= 0.97 x scalar), not on a gain.",
-      "Within 30 guest seconds no variant completes the whole TSVC suite; completed-loop medians are small.",
+      "Within 30 guest seconds no variant completes the whole TSVC suite. Every full-instrumentation receipt (both modes, both backends) completes 0 loops, so the full controls' completed_loops and output gates pass vacuously and do not exercise output correctness; output correctness is exercised only by the minimal controls.",
+      "arm64ec-md-precise full has one pair per backend and passes the 0.97 floor narrowly (Release 0.985, Debug 0.988); run-to-run noise could fail it in a future run.",
       "4 unprofiled candidate minimal receipts end in the single accepted terminal postcheck_timeout at the configured 30 s deadline (one terminal block entry, deadline stop reason, zero reconciliation failures and partial blocks); no native timeout or other non-clean stop occurred.",
       "Default enablement still requires a separate cutover review; candidate mode stays off in code."
     ],
