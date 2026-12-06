@@ -21,7 +21,8 @@ param(
     [switch]$Live,
     [switch]$AllowUnisolated,
     [string]$RunRoot,
-    [ValidateRange(1, 2147483647)]
+    # 0 disables the whole-run wall bound (Smoke still caps at 300 seconds).
+    [ValidateRange(0, 2147483647)]
     [int]$WallBoundSeconds = 21600,
     [string]$Distro = 'Ubuntu-24.04',
     [switch]$CleanEvidence,
@@ -100,8 +101,13 @@ $script:ProcessTreeResidentLimitBytes = [int64]$script:HostResources.available_p
 if ($Domain -and -not $Domain.StartsWith('domain_', [StringComparison]::Ordinal)) {
     $Domain = "domain_$Domain"
 }
-if ($Tier -eq 'smoke' -and $WallBoundSeconds -gt 300) {
+if ($Tier -eq 'smoke' -and ($WallBoundSeconds -eq 0 -or $WallBoundSeconds -gt 300)) {
     $WallBoundSeconds = 300
+}
+$script:WallBoundDisabled = $WallBoundSeconds -eq 0
+if ($script:WallBoundDisabled) {
+    # Every deadline computation multiplies by 1000 into an Int32; about 23 days keeps that in range.
+    $WallBoundSeconds = 2000000
 }
 
 function Get-DirectoryBytes {
@@ -617,7 +623,8 @@ function Get-SelectedPlan {
             fast_worker_estimate_bytes = $allocation.windows.fast_worker_estimate_bytes
             estimates_source = $(if ($null -ne $allocation.windows.heavy_worker_estimate_bytes) { $script:MeasurementsRelativePath } else { $null })
         }
-        wall_bound_seconds = $WallBoundSeconds
+        wall_bound_seconds = $(if ($script:WallBoundDisabled) { 0 } else { $WallBoundSeconds })
+        wall_bound = $(if ($script:WallBoundDisabled) { 'disabled' } else { 'enforced' })
         selected = $selected.ToArray()
         excluded = $excluded.ToArray()
         lanes = [ordered]@{
