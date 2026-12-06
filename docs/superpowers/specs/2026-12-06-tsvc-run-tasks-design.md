@@ -79,7 +79,10 @@ The dependencies are the same as the Run task of the same variant and backend.
 - `Test/Qiling/Windows TSVC with Coverage/All/<backend>`: one controller call with the 8 `test_tsvc_coverage[...]` nodes.
 
 The arguments are those of the per-variant test tasks, with all 8 nodes
-passed to `-Node`. The dependencies run first, in sequence
+passed to `-Node`. A `pwsh -File` call binds only one value to the
+controller's `[string[]]$Node` parameter. Meta tasks therefore use
+`pwsh -NoProfile -Command "& '<controller>' ... -Node @('<id1>',...,'<id8>')"`
+(verified with `-PlanOnly` on 2026-12-06). The dependencies run first, in sequence
 (`dependsOrder: sequence`):
 - `Build/Host/<backend>`;
 - `Build/Qiling/Test/Windows TSVC`;
@@ -134,8 +137,8 @@ The `Setup/...`, `Verify/...`, `Build/Qiling/Test/Windows TSVC` and
   other caller keep their bounds.
 - `run-qiling-tests.ps1 -WallBoundSeconds 0` means no wall bound:
   - the wall-bound checks are skipped;
-  - the plan and receipt record `wall_bound_seconds: 0` with
-    `wall_bound: "disabled"`.
+  - the run plan (`plan.json` in the run root, also written by `-PlanOnly`)
+    records `wall_bound_seconds: 0` with `wall_bound: "disabled"`.
 - Smoke keeps its 300-second cap: `-Tier smoke` with `-WallBoundSeconds 0`
   still uses 300. Other tasks keep the 21,600-second default.
 - The 3.5 GB per-process resident limit and Windows Job supervision are
@@ -194,7 +197,7 @@ Fast tests are written first and must fail before the implementation.
   - A positive value passes through unchanged.
   - Zero and negative values are rejected.
 - **Controller:**
-  - `-WallBoundSeconds 0` yields an unbounded plan and receipt.
+  - `-WallBoundSeconds 0` yields an unbounded run plan.
   - Smoke still caps at 300 seconds.
 - **CLI:** `run` and `baseline` are rejected; `derive-size` and `golden`
   still parse.
