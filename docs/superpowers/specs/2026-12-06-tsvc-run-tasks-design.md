@@ -25,7 +25,7 @@ The TSVC benchmark validates emulation; it is not a performance benchmark.
 | Granularity | One task per TSVC variant per backend. The 8 variants are `arm64-{mt,md}-{precise,fast}` and `arm64ec-{mt,md}-{precise,fast}`. The backends are `Release` and `Debug`, the Unicorn library build. |
 | Run tasks | Plain emulation through `qltool run`, with no test harness, golden comparison or coverage. |
 | Test tasks | Guest tests through the test controller, with and without coverage, without isolation and without a time bound. |
-| Meta tasks | `All/<backend>` tasks run the 8 variants of one kind in a single controller call, in parallel. |
+| Meta tasks | `All/<backend>` tasks first run their build and verify dependencies in sequence. They then run the 8 variants of one kind in a single controller call, in parallel, to use all CPUs. |
 | Time bounds | None for Run tasks, guest tests or the TSVC controller runs. |
 | Duplication | TSVC guest tests run only in the TSVC test tasks, never in the tiers. Golden comparison exists only in the tests. |
 | ARM64EC mode | Qiling's default scalar mode. Candidate block suspension stays a private switch used by `profile_tsvc.py`. |
@@ -79,9 +79,16 @@ The dependencies are the same as the Run task of the same variant and backend.
 - `Test/Qiling/Windows TSVC with Coverage/All/<backend>`: one controller call with the 8 `test_tsvc_coverage[...]` nodes.
 
 The arguments are those of the per-variant test tasks, with all 8 nodes
-passed to `-Node`. The controller runs them as heavy nodes in parallel
-workers and writes one receipt. Dependencies are `Build/Host/<backend>`,
-`Build/Qiling/Test/Windows TSVC` and both `Verify/... TSVC rootfs` tasks.
+passed to `-Node`. The dependencies run first, in sequence
+(`dependsOrder: sequence`):
+- `Build/Host/<backend>`;
+- `Build/Qiling/Test/Windows TSVC`;
+- both `Verify/... TSVC rootfs` tasks.
+
+The controller then runs the 8 guest tests as heavy nodes in parallel
+workers, one emulated TSVC process per variant, and writes one receipt. A
+meta task does not invoke the per-variant tasks, so the dependencies run only
+once.
 
 ### Removed
 
