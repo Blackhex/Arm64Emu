@@ -5,7 +5,23 @@ Date: 2026-11-27
 Status: Approved architecture; implementation-ready design. Implementation is
 not part of this document.
 
-Measured status (Task 6 rerun, 2026-12-04; rows and TSVC receipts on Qiling
+Measured status (Task 6 third run, 2026-12-06; rows, TSVC receipts and gate
+evaluator all on Qiling `212a6c33`, Unicorn `9a7bab5c`): the 144-row exception
+certification passed (72 scalar and 72 candidate rows, one controller session
+per backend and mode, 72/72 exact pairs, every candidate row with a committed
+witness of plan length 15 and zero private code callbacks while suspended). The
+unprofiled paired TSVC gate passes every group on Release and Debug, graded
+once as produced. Minimal controls (strict gain): `arm64ec-mt-precise` median
+entered instructions per guest second 58,141 vs 40,471 (Release) and 38,611 vs
+28,277 (Debug), candidate vs scalar, with 0.155 and 0.189 `emu_start` calls per
+entered instruction against 1.0; `arm64ec-md-precise` 57,303 vs 40,344 and
+38,355 vs 28,190. Full controls (no regression, at least 0.97 × scalar):
+candidate/scalar 0.993 and 0.985 (Release mt/md), 1.004 and 0.988 (Debug mt/md).
+Default enablement is recommended subject to a separate cutover review; scalar
+remains the default in code. Evidence:
+`docs/superpowers/evidence/arm64ec-native-suspension-summary.json`.
+
+Previous measured status (Task 6 rerun, 2026-12-04; rows and TSVC receipts on Qiling
 `12427396`, gate evaluator Qiling `6b8fbd6a`, Unicorn `92639223`): the 144-row
 exception certification passed (72 scalar and 72 candidate rows, 72/72 exact
 pairs, every candidate row with a committed witness of plan length 15 and zero
@@ -18,7 +34,9 @@ group's median entered instructions per guest second were 58,209 vs 40,172
 0.190 `emu_start` calls per entered instruction against 1.0. Full-instrumentation
 controls are 4–11% slower in candidate mode because every instruction falls
 back. Default enablement is recommended subject to a separate cutover review;
-scalar remains the default in code. Evidence:
+scalar remains the default in code. That run was superseded after the Task 6E
+review: the amended evaluator failed its full controls on
+`throughput_no_regression` (0.889–0.955 × scalar). Evidence:
 `docs/superpowers/evidence/arm64ec-native-suspension-summary.json`.
 
 Previous measured status (Task 6, 2026-12-02): the 144-row exception certification
