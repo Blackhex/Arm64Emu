@@ -84,7 +84,7 @@
 - The parent pins `TSVC/` at the port tip and `.gitmodules` records
   `branch = main`.
 
-- [ ] **Step 1: Write the failing source-contract tests**
+- [x] **Step 1: Write the failing source-contract tests**
 
 Create `Qiling/tests/test_windows_tsvc.py` with module markers
 `host_windows` and `domain_windows_tsvc`. Add:
@@ -104,7 +104,7 @@ match the upstream source shape, every outer bound uses
 `TSVC_REPS(<function>, ...)`, and the default `TSVC_REPS(k, e)` definition is
 the identity expression `(e)` when no configuration is selected.
 
-- [ ] **Step 2: Run the source-contract tests to verify red**
+- [x] **Step 2: Run the source-contract tests to verify red**
 
 Run from a non-packaged PowerShell 7:
 
@@ -119,7 +119,7 @@ $nodes = @(
 Expected: controller outcome `failed`; the first test reports missing `TSVC` and
 the second reports a missing port source.
 
-- [ ] **Step 3: Port the benchmark on `main`**
+- [x] **Step 3: Port the benchmark on `main`**
 
 With the user's explicit authorization, create the local submodule checkout
 from `main` at `b0a3153`, and make separate commits for:
@@ -130,19 +130,19 @@ from `main` at `b0a3153`, and make separate commits for:
 Keep all kernel bodies, helper behavior, `main()` order, printed names, and the
 ignored time column unchanged. Exclude `tsc_rose.c` and `rosesimd.c`.
 
-- [ ] **Step 4: Push the approved branch and add the parent gitlink**
+- [x] **Step 4: Push the approved branch and add the parent gitlink**
 
 After the explicit authorization still applies, push `main`, add
 `TSVC/` with its branch recorded in `.gitmodules`, initialize it at the pushed
 port tip, and confirm ordinary recursive clone initialization can fetch that
 commit. Do not leave the parent pointed at an unpublished commit.
 
-- [ ] **Step 5: Register and rerun the source-contract tests**
+- [x] **Step 5: Register and rerun the source-contract tests**
 
 Add the two fast node IDs to `local-smoke.json`, rerun the exact node list, and
 expect controller outcome `passed` on Release.
 
-- [ ] **Step 6: Commit the submodule and parent-side source contracts**
+- [x] **Step 6: Commit the submodule and parent-side source contracts**
 
 Commit `test_windows_tsvc.py` and `local-smoke.json` inside `Qiling/`, then in
 the parent stage only `Qiling`, `.gitmodules`, `TSVC`, and the directly related
@@ -174,7 +174,7 @@ Include the Copilot co-author trailer.
 - `build.json` records source hashes, size configuration hash, compiler/linker
   paths and arguments, toolset/SDK identity, and every output hash.
 
-- [ ] **Step 1: Write the failing build-contract tests**
+- [x] **Step 1: Write the failing build-contract tests**
 
 Add an in-process test for descriptor construction and one `host_tool` test:
 
@@ -191,12 +191,12 @@ The host-tool test invokes
 executables and manifests, verifies the architecture/linkage/FP flags in each
 record, runs the builder a second time, and asserts no executable hash changes.
 
-- [ ] **Step 2: Run the descriptor test to verify red**
+- [x] **Step 2: Run the descriptor test to verify red**
 
 Run the exact fast node through the Smoke controller with `-Backend Release`.
 Expected: `failed` because `tsvc_variants()` does not exist.
 
-- [ ] **Step 3: Add `Tsvc` and the shared build descriptor**
+- [x] **Step 3: Add `Tsvc` and the shared build descriptor**
 
 Add `Tsvc` to the script's `ValidateSet`. Model the descriptors from the
 existing C++, runtime, and ARM64EC paths, but keep TSVC independent:
@@ -212,20 +212,20 @@ existing C++, runtime, and ARM64EC paths, but keep TSVC independent:
 Use `/pathmap` on compile and `/PDBALTPATH:%_PDB%` on link. Assert the required
 tools and libraries before modifying the build root.
 
-- [ ] **Step 4: Add manifest and reuse validation**
+- [x] **Step 4: Add manifest and reuse validation**
 
 Implement deterministic cleanup and reuse per identity. Refuse reuse when the
 builder, any source, config, tool, flag, artifact name, or output hash differs.
 Emit ordered JSON for stable diffs. `-VerifyOnly` performs no write and refuses
 only after evaluating every identity.
 
-- [ ] **Step 5: Run the fast and host-tool tests**
+- [x] **Step 5: Run the fast and host-tool tests**
 
 Run the fast node in Smoke, then the host builder test in Deep. Expected:
 controller outcomes `passed`; the Deep receipt records 17 outputs and a
 byte-identical second build.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit only the builder and TSVC test changes:
 
@@ -250,7 +250,7 @@ build: add deterministic TSVC matrix
 - `load_tsvc_golden(path: Path, *, executable_sha256: str | None) -> TsvcGolden`.
 - Every failure includes all mismatches or the last completed valid loop.
 
-- [ ] **Step 1: Write failing parser and comparator tests**
+- [x] **Step 1: Write failing parser and comparator tests**
 
 Add fast cases for:
 
@@ -266,31 +266,31 @@ Add fast cases for:
 - every mismatch reported;
 - tolerance metadata without both `reason` and `evidence` rejected.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the parser/comparator node prefix in Smoke. Expected: collection fails or
 the selected tests fail because `tests.support.tsvc` does not exist.
 
-- [ ] **Step 3: Implement strict parsing and comparison**
+- [x] **Step 3: Implement strict parsing and comparison**
 
 The parser accepts only the empty line, header, expected ordered loop lines,
 and no trailing content. It stores checksums as exact text. The comparator uses
 exact strings for `/fp:precise`; numeric relative/error-floor policy only for
 `/fp:fast`; and returns a complete mismatch list.
 
-- [ ] **Step 4: Add the golden schema validator**
+- [x] **Step 4: Add the golden schema validator**
 
 The validator binds the fork revision and hashes of `tsc.c`, `dummy.c`,
 `tsvc_platform.h`, and `tsvc_size_min.h`; validates ordered loop metadata;
 checks exact executable hashes; and rejects unknown fields. A stale or missing
 hardware golden is explicit, not a guest execution fallback.
 
-- [ ] **Step 5: Run the fast tests**
+- [x] **Step 5: Run the fast tests**
 
 Run the parser/comparator/schema selection in Smoke on both backends. Expected:
 `passed` on both.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit the support module, tests, and schema skeleton:
 
@@ -316,7 +316,7 @@ test: parse and compare TSVC output strictly
 - `collect_tsvc_coverage(ql, executable, map_path) -> TsvcCoverage`.
 - `validate_tsvc_coverage(coverage, expected, exclusions) -> CoverageReport`.
 
-- [ ] **Step 1: Write normalizer and static-gate tests**
+- [x] **Step 1: Write normalizer and static-gate tests**
 
 Add known normalization assertions for:
 
@@ -331,12 +331,12 @@ Add known normalization assertions for:
 Add static fixtures showing a reduced-form superset passing and a missing form
 failing with the exact normalized signature.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the normalizer/static node prefix in Smoke. Expected: `failed` because the
 interfaces are absent.
 
-- [ ] **Step 3: Implement map extraction, disassembly, and normalization**
+- [x] **Step 3: Implement map extraction, disassembly, and normalization**
 
 Measure only functions defined in `TSVC/tsc.c` and `TSVC/dummy.c`, excluding the
 statically linked CRT. Form signatures erase register numbers, immediates, and
@@ -344,7 +344,7 @@ branch targets while retaining width, vector arrangement, addressing mode,
 shift/extend kind, and immediate presence. Decode instruction bytes with the
 Capstone binding already present in Qiling dependencies.
 
-- [ ] **Step 4: Implement the dynamic block collector**
+- [x] **Step 4: Implement the dynamic block collector**
 
 Use Qiling's public block hook bounded to the EXE image. Decode every executed
 block's start and size, record executed instruction addresses and normalized
@@ -352,13 +352,13 @@ forms, and separately record normalized forms across all loaded images for C2.
 If hybrid mode cannot install this hook, fail Phase 1 discovery with a named
 emulator gap rather than disabling coverage.
 
-- [ ] **Step 5: Add exclusion schema and coverage reporting**
+- [x] **Step 5: Add exclusion schema and coverage reporting**
 
 Require every exclusion to name variant, executable SHA-256, function, block
 offset, signature, and reviewed all-size-unreachable reason. Reject stale
 hashes and size-dependent reasons. Reports distinguish C1 blocks and C2 forms.
 
-- [ ] **Step 6: Derive the initial size configuration**
+- [x] **Step 6: Derive the initial size configuration**
 
 Implement the deterministic candidate loop from the spec, beginning with
 `TSVC_REPS_* = 1`. Gate every eight reduced/full build pair statically before
@@ -366,13 +366,13 @@ dynamic discovery. Write `tsvc_size_min.h` only after a candidate passes the
 static gate, and write a machine-readable coverage receipt outside git by
 default. Exhausted or impossible candidates are an explicit failure.
 
-- [ ] **Step 7: Run the coverage contract tests**
+- [x] **Step 7: Run the coverage contract tests**
 
 Run the fast normalizer/static schema nodes on both backends. Run the host-tool
 static C2 test in Deep after Task 2's builds exist. Expected: both outcomes
 `passed`.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 Commit:
 
@@ -397,7 +397,7 @@ test: add TSVC instruction coverage gates
 - `python -m tests.tools.tsvc baseline --backend <Release|Debug>`
 - `run_tsvc_guest(...) -> GuestReceipt` is shared by CLI and pytest.
 
-- [ ] **Step 1: Write the CLI contract test**
+- [x] **Step 1: Write the CLI contract test**
 
 Add a `host_tool` test on private roots. It substitutes test-local build and
 runner seams, then asserts:
@@ -409,35 +409,35 @@ runner seams, then asserts:
   fields;
 - `baseline` continues after one failing variant and emits every variant result.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the exact host-tool node in Deep. Expected: `failed` because
 `tests.tools.tsvc` cannot be imported.
 
-- [ ] **Step 3: Implement the CLI**
+- [x] **Step 3: Implement the CLI**
 
 All commands use the same validation and guest-runner APIs as pytest. No
 argument path may bypass source hashes, build provenance, output grammar, or
 exit-code checks. `--trace` is the only mode that adds diagnostic hooks.
 
-- [ ] **Step 4: Generate and bind the x64 golden**
+- [x] **Step 4: Generate and bind the x64 golden**
 
 Build and run the x64 host reduced reference. Store exact `%f` text, no timing
 values, the source/config hashes, and compiler/toolset arguments. Add only
 evidenced per-loop precise tolerances; otherwise require exact text.
 
-- [ ] **Step 5: Add host golden verification**
+- [x] **Step 5: Add host golden verification**
 
 `golden --check` rebuilds on a private root, reruns the x64 executable, and
 compares the complete JSON document. Test this independently of the committed
 golden in a private copy.
 
-- [ ] **Step 6: Run the CLI and golden tests**
+- [x] **Step 6: Run the CLI and golden tests**
 
 Run the host-tool nodes in Deep on Release and Debug. Expected: both controller
 outcomes `passed`, and `golden --check` reports all 151 loops.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Commit:
 
@@ -466,7 +466,7 @@ test: add TSVC harness CLI and host golden
   private-copy setup and verify behavior.
 - `arm64_windows_tsvc` and `arm64ec_windows_tsvc` are isolated roots.
 
-- [ ] **Step 1: Write failing contract tests**
+- [x] **Step 1: Write failing contract tests**
 
 Add fast registry and loader tests that assert:
 
@@ -478,12 +478,12 @@ Add fast registry and loader tests that assert:
 - loader admission of `tsvc-arm64ec` still enforces view hash, sample hash,
   module closure, and canonical selected view.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the exact contract nodes in Smoke on both backends. Expected: `failed`;
 `tsvc-arm64ec` is not registered.
 
-- [ ] **Step 3: Register `tsvc-arm64ec`**
+- [x] **Step 3: Register `tsvc-arm64ec`**
 
 Implement a TSVC identity validator in `arm64ec_build_contract.py`. It validates
 the build index and manifest schema, variant identity, exact `/arm64EC` and
@@ -491,7 +491,7 @@ linkage/FP flags, `tsvc.exe` selected view, source/config hashes, and output
 hashes. Add the contract and loader admission set entry without altering the
 original runtime contract's data or errors.
 
-- [ ] **Step 4: Add both setup modes**
+- [x] **Step 4: Add both setup modes**
 
 `Tsvc` builds the native fixture closure using the four native executables and
 the pinned UCRT/VC runtime policy. `TsvcArm64EC` routes through the generalized
@@ -499,19 +499,19 @@ runtime collector and its new contract. Both modes reject overlap, reparse
 ancestors, unsigned DLL inputs, wrong UCRT/VC hashes, stale sample manifests,
 and output that is not a private canonical root.
 
-- [ ] **Step 5: Add host-tool private fixture tests**
+- [x] **Step 5: Add host-tool private fixture tests**
 
 Copy synthetic and real fixture roots into test-local directories. Assert
 Setup/Verify round trips, private-copy isolation, manifest policy fields,
 signature requirements, stale-sample rejection, and that an incomplete
 four-identity union cannot verify.
 
-- [ ] **Step 6: Run the fixture tests**
+- [x] **Step 6: Run the fixture tests**
 
 Run fast registry tests in Smoke, then host-tool fixture tests in Deep on both
 backends. Expected: `passed`, with canonical roots unchanged.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Commit:
 
@@ -538,7 +538,7 @@ test: add TSVC Windows fixture contracts
 - `test_tsvc_matches_golden[variant]` and `test_tsvc_coverage[variant]` use the
   accepted tuple, never a red or skipped parameter.
 
-- [ ] **Step 1: Write failing guest-runner tests**
+- [x] **Step 1: Write failing guest-runner tests**
 
 Use synthetic runner/QLing seams on private roots. Assert:
 
@@ -551,31 +551,31 @@ Use synthetic runner/QLing seams on private roots. Assert:
 - a stopped PC resolves through PE image and map symbol;
 - malformed output reports the last completed loop.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the runner contract node in Smoke. Expected: `failed` because
 `run_tsvc_guest` is absent.
 
-- [ ] **Step 3: Implement staged guest execution**
+- [x] **Step 3: Implement staged guest execution**
 
 Copy only the selected guest, its map, and fixture closure to a private root.
 Use the existing dynamic-CRT audit approach, an `ExitProcess` observer, bounded
 `ql.run(timeout=...)`, and no Python CRT modules. Select the default, native
 `/MD`, or ARM64EC runtime profile from the variant.
 
-- [ ] **Step 4: Implement discovery-safe parametrization**
+- [x] **Step 4: Implement discovery-safe parametrization**
 
 Keep `accepted_tsvc_variants()` initially empty. Add real guest nodes
 immediately, but generate parameters from the accepted tuple, so Phase 1
 discovery has no red/skip in normal suites. Discovery uses the CLI to attempt
 all eight variants outside pytest and records the failed evidence.
 
-- [ ] **Step 5: Register policy marker and rerun contracts**
+- [x] **Step 5: Register policy marker and rerun contracts**
 
 Add `domain_windows_tsvc` to `pyproject.toml`; run the fast guest-runner and
 parser tests in Smoke on both backends. Expected: `passed`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit:
 
@@ -604,46 +604,46 @@ test: add TSVC guest runner and diagnostics
 - Hardware freshness applies only to a matching executable hash; mismatched or
   missing entries are named failures.
 
-- [ ] **Step 1: Write failing freshness and collection-contract tests**
+- [x] **Step 1: Write failing freshness and collection-contract tests**
 
 Add fast synthetic tests for stale executable hash, missing variant, three-run
 disagreement, incorrect host architecture, and a mismatched UCRT hash. Add one
 host-tool test that feeds captured synthetic executable receipts to the
 collector logic without requiring ARM64 hardware.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the freshness contract nodes in Smoke. Expected: `failed` because the
 manifest loader and collector are absent.
 
-- [ ] **Step 3: Implement the collector**
+- [x] **Step 3: Implement the collector**
 
 The PowerShell collector refuses non-ARM64 Windows before reading guest data.
 It validates all eight executables against their manifests, runs each from a
 private directory exactly three times, compares stdout after removing only the
 time token, and fails rather than writing on any mismatch or nonzero exit.
 
-- [ ] **Step 4: Add the freshness check**
+- [x] **Step 4: Add the freshness check**
 
 Certification compares every current executable hash with the hardware record.
 During harness development a missing manifest is a clear blocker for
 Certification only, not a skip. `/MD` math-using loops may apply the hardware
 value only when the recorded UCRT hash equals the installed pinned rootfs UCRT.
 
-- [ ] **Step 5: Collect real hardware values when an ARM64 host is available**
+- [ ] **Step 5: Collect real hardware values when an ARM64 host is available** — blocked: no native Windows ARM64 host was available; recorded as an external Certification prerequisite (see tsvc-phase-1-baseline.md)
 
 Run the collection task on native Windows ARM64, review the manifest and
 commit it. If no ARM64 host is available during harness execution, record that
 external prerequisite in the Phase 1 receipt and do not claim Certification
 complete.
 
-- [ ] **Step 6: Run the non-hardware collector tests**
+- [x] **Step 6: Run the non-hardware collector tests**
 
 Run freshness and collector contract nodes in Smoke and Deep on both backends.
 Expected: `passed`; host-only collection is never simulated as a green hardware
 run.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 Commit:
 
@@ -671,18 +671,18 @@ test: validate TSVC hardware goldens
 - Deep contains host-tool plus accepted guest golden/coverage nodes.
 - Certification adds hardware freshness.
 
-- [ ] **Step 1: Add failing workspace-policy tests**
+- [x] **Step 1: Add failing workspace-policy tests**
 
 Extend existing task/marker policy tests to require every TSVC task and the
 exact domain/tier selection. Assert every fast node appears in
 `local-smoke.json` and every `host_tool`/`guest` node has a known fixture set.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the exact workspace-policy nodes in Smoke. Expected: `failed` naming the
 first missing TSVC task or marker registration.
 
-- [ ] **Step 3: Add all VS Code tasks**
+- [x] **Step 3: Add all VS Code tasks**
 
 Add:
 
@@ -700,18 +700,18 @@ Add:
 Add the build task to both backend-independent build aggregates. Domain test
 tasks depend on the backend build, TSVC build, and fixture verification.
 
-- [ ] **Step 4: Add lane fixture descriptors**
+- [x] **Step 4: Add lane fixture descriptors**
 
 Register `arm64_windows_tsvc` and `arm64ec_windows_tsvc` so the controller's
 fixture preflight verifies only private copies used by selected TSVC nodes.
 No guest node may silently acquire or repair canonical fixtures.
 
-- [ ] **Step 5: Run policy tests**
+- [x] **Step 5: Run policy tests**
 
 Run the exact marker/workspace nodes plus all TSVC fast nodes in Smoke on both
 backends. Expected: `passed` and the Smoke selection includes every fast node.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit:
 
@@ -739,13 +739,13 @@ build: integrate TSVC E2E tasks
   them.
 - The phase ends without claiming emulator completeness.
 
-- [ ] **Step 1: Run static and host acceptance**
+- [x] **Step 1: Run static and host acceptance**
 
 Run the TSVC host-tool selection on Release and Debug. Then run Smoke. Expected:
 builder, parser, golden, fixture contract, and coverage static tests pass on both
 backends.
 
-- [ ] **Step 2: Run all-variant baseline discovery**
+- [x] **Step 2: Run all-variant baseline discovery**
 
 Run:
 
@@ -758,28 +758,28 @@ from `Qiling/`, after setting the workspace Qiling environment used by other
 VS Code tasks. The command must complete all variants and return a
 machine-readable failure summary; do not stop after the first gap.
 
-- [ ] **Step 3: Classify every failure**
+- [x] **Step 3: Classify every failure**
 
 For each confirmed failure, create a gap-ledger entry with affected variants,
 symptom, evidence path, owning package, smallest reproduction candidate, and
 status. Name throughput, API, hybrid coordinator, and exact-answer form
 candidate gaps only when the trace supports the root cause.
 
-- [ ] **Step 4: Admit only passing variants**
+- [ ] **Step 4: Admit only passing variants** — not done: no variant passed, so none was admitted (see tsvc-phase-1-baseline.md)
 
 Add a variant to `accepted_tsvc_variants()` only if golden and C1/C2 coverage
 nodes pass on both backends and the committed timeout is at least three times
 the measured slower time, rounded to ten seconds with a sixty-second floor.
 Keep all other variants available to CLI discovery.
 
-- [ ] **Step 5: Re-run tiers**
+- [x] **Step 5: Re-run tiers**
 
 For each backend, run the TSVC domain Smoke, Deep, and Certification selections
 that are supported by the available fixtures. Run hardware freshness in
 Certification only when the ARM64 hardware manifest exists. Do not alter an
 oracle to make this step green.
 
-- [ ] **Step 6: Document Phase 1 and the next plan**
+- [x] **Step 6: Document Phase 1 and the next plan**
 
 Update the README task table, testing overview, and support matrix with the
 accepted variants, exact backend results, known gaps, fixture requirements, and
@@ -787,7 +787,7 @@ the Phase 1 baseline's evidence. State explicitly that unaccepted variants
 remain discovery-only. Link the next native-fix plan, or ARM64EC design
 addendum, created from the ledger.
 
-- [ ] **Step 7: Review and commit**
+- [x] **Step 7: Review and commit**
 
 Review `git diff`, verify no executable or fixture binary is tracked, inspect
 both submodule status lines, and confirm every `fast` node is present in

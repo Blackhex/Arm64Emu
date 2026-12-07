@@ -116,7 +116,7 @@ Out of scope: `.vscode/setup-windows-arm64-md.ps1` keeps its
     and `runtime_setup_records(index_path, *, verify_build_inputs=True) -> Dict[str, object]`.
     `runtime_setup_records` now uses the module name of the registered set.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `Qiling/tests/test_windows_arm64ec_runtime.py`, find the end of the
 `reference_build` fixture and the start of the next class:
@@ -234,7 +234,7 @@ class TestHybridRuntimeSampleSets:
 The module already imports `json`, `mock`, `Path`, `pytest`, `List`, `Tuple`,
 `RUNTIME_IDS` and `foundation_support`. Do not add imports.
 
-- [ ] **Step 2: Run the new tests to verify they fail**
+- [x] **Step 2: Run the new tests to verify they fail**
 
 Run:
 
@@ -258,7 +258,7 @@ $registryNodes = @(
 Expected: `Combined Release/deep outcome: failed`. In `windows.stdout.log`, all
 10 nodes fail with an `AttributeError` naming `RUNTIME_SAMPLE_SETS`.
 
-- [ ] **Step 3: Write the minimal implementation**
+- [x] **Step 3: Write the minimal implementation**
 
 In `Qiling/examples/scripts/arm64ec_build_contract.py`, replace the imports
 
@@ -397,13 +397,13 @@ def runtime_setup_records(
 The architecture, cpuModel, identity, repeat and malformed-entry messages are
 the same as before. Only the `sampleSet` message changes.
 
-- [ ] **Step 4: Run the new tests to verify they pass**
+- [x] **Step 4: Run the new tests to verify they pass**
 
 Run the Step 2 command again (same `$registryNodes`).
 
 Expected: `Combined Release/deep outcome: passed`, with 10 passed.
 
-- [ ] **Step 5: Check the existing contract consumers**
+- [x] **Step 5: Check the existing contract consumers**
 
 These nodes validate a real private six-identity build through the changed
 functions, including the CLI path and the identity-set rejections:
@@ -422,7 +422,7 @@ $recordNodes = @(
 
 Expected: `Combined Release/deep outcome: passed`, with 5 passed.
 
-- [ ] **Step 6: Add the new nodes to the Smoke manifest**
+- [x] **Step 6: Add the new nodes to the Smoke manifest**
 
 Run:
 
@@ -470,7 +470,7 @@ print('inserted', len(entries), 'at', anchor)
 Expected: `inserted 10 at <n>`. `git -C Qiling diff --stat -- tests/manifests/local-smoke.json`
 shows only insertions.
 
-- [ ] **Step 7: Run the Smoke contract and the new nodes**
+- [x] **Step 7: Run the Smoke contract and the new nodes**
 
 ```powershell
 $smokeContract = 'tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection'
@@ -479,7 +479,7 @@ $smokeContract = 'tests/test_pytest_markers.py::test_tracked_smoke_manifest_exac
 
 Expected: `Combined Release/deep outcome: passed`, with 11 passed.
 
-- [ ] **Step 8: Commit in the Qiling submodule**
+- [x] **Step 8: Commit in the Qiling submodule**
 
 ```powershell
 git -C Qiling add examples/scripts/arm64ec_build_contract.py tests/test_windows_arm64ec_runtime.py tests/manifests/local-smoke.json
@@ -515,7 +515,7 @@ git -C Qiling commit -m "feat: register ARM64EC runtime sample-set contracts"
   - `collect_windows_files` writes, and `verify_manifest` checks,
     `runtime_manifest_policy(runtime_index_sample_set(runtime_index))`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `Qiling/tests/test_windows_arm64ec_runtime.py`, find the end of
 `test_runtime_closure_is_per_identity_and_verifies_without_sources`:
@@ -551,7 +551,7 @@ side:
         assert collector.RUNTIME_MANIFEST_POLICY == collector.runtime_manifest_policy('arm64ec-runtime')
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```powershell
 $collectorNode = 'tests/test_windows_arm64ec_runtime.py::TestHybridRuntimeCollector::test_runtime_manifest_records_and_verifies_the_sample_set_its_index_names'
@@ -562,7 +562,7 @@ Expected: `Combined Release/deep outcome: failed`. The log shows
 `AttributeError`: the `dllscollector` module does not have the attribute
 `runtime_index_sample_set`.
 
-- [ ] **Step 3: Write the minimal implementation**
+- [x] **Step 3: Write the minimal implementation**
 
 In `Qiling/examples/scripts/dllscollector.py`, replace
 
@@ -678,13 +678,13 @@ with
 The collector writes the manifest with `sort_keys=True`, so the
 `arm64ec-runtime` manifest is byte-for-byte the same as before.
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 Run the Step 2 command again.
 
 Expected: `Combined Release/deep outcome: passed`, with 1 passed.
 
-- [ ] **Step 5: Check the existing collector paths**
+- [x] **Step 5: Check the existing collector paths**
 
 These nodes cover the original runtime collection and verification, and the
 verify-only collector against the real installed fixture and index:
@@ -703,7 +703,7 @@ $collectorChecks = @(
 
 Expected: `Combined Release/deep outcome: passed`, with 4 passed.
 
-- [ ] **Step 6: Add the new node to the Smoke manifest**
+- [x] **Step 6: Add the new node to the Smoke manifest**
 
 ```powershell
 @'
@@ -734,7 +734,7 @@ print('inserted 1 at', anchor + 1)
 
 Expected: `inserted 1 at <n>`.
 
-- [ ] **Step 7: Run the Smoke contract and the runtime domain's Smoke selection**
+- [x] **Step 7: Run the Smoke contract and the runtime domain's Smoke selection**
 
 ```powershell
 $smokeContract = 'tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection'
@@ -746,7 +746,7 @@ Expected: both runs print `outcome: passed`; the first one with 2 passed. The
 second run is every fast node of the runtime domain plus its Smoke
 representatives, including every other `TestHybridRuntimeCollector` test.
 
-- [ ] **Step 8: Commit in the Qiling submodule**
+- [x] **Step 8: Commit in the Qiling submodule**
 
 ```powershell
 git -C Qiling add examples/scripts/dllscollector.py tests/test_windows_arm64ec_runtime.py tests/manifests/local-smoke.json
@@ -775,7 +775,7 @@ git -C Qiling commit -m "feat: collect ARM64EC runtime policies per sample set"
   error for an undeclared set is
   `windows-manifest.json declares sample_set '<observed>' instead of one of [<sorted declared>]`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `Qiling/tests/test_windows_arm64ec_runtime.py`, find the end of
 `test_a_runtime_manifest_of_another_build_or_policy_is_rejected` and the
@@ -818,7 +818,7 @@ Insert this method between them, with one blank line on each side:
         assert manifest['policy'] == 'arm64ec-runtime-v1'
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```powershell
 $loaderNode = 'tests/test_windows_arm64ec_runtime.py::TestHybridRuntimePolicy::test_a_runtime_manifest_may_name_any_sample_set_the_loader_declares'
@@ -829,7 +829,7 @@ Expected: `Combined Release/deep outcome: failed`. The rejection half passes
 already. The log shows `AttributeError`: `qiling.loader.pe` does not have the
 attribute `HYBRID_RUNTIME_SAMPLE_SETS`.
 
-- [ ] **Step 3: Write the minimal implementation**
+- [x] **Step 3: Write the minimal implementation**
 
 In `Qiling/qiling/loader/pe.py`, replace
 
@@ -888,13 +888,13 @@ with
 The tuple reads `HYBRID_RUNTIME_SAMPLE_SETS` at call time, so the test's
 module-attribute patch takes effect.
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 Run the Step 2 command again.
 
 Expected: `Combined Release/deep outcome: passed`, with 1 passed.
 
-- [ ] **Step 5: Check the existing manifest admission**
+- [x] **Step 5: Check the existing manifest admission**
 
 ```powershell
 $policyClass = 'tests/test_windows_arm64ec_runtime.py::TestHybridRuntimePolicy'
@@ -911,7 +911,7 @@ Expected: `Combined Release/deep outcome: passed`, with 19 passed. The
 `foreign-sample-set` case still rejects `arm64ec-foundation` and names
 `sample_set`.
 
-- [ ] **Step 6: Add the new node to the Smoke manifest**
+- [x] **Step 6: Add the new node to the Smoke manifest**
 
 ```powershell
 @'
@@ -942,7 +942,7 @@ print('inserted 1 at', anchor + 1)
 
 Expected: `inserted 1 at <n>`.
 
-- [ ] **Step 7: Run the Smoke contract**
+- [x] **Step 7: Run the Smoke contract**
 
 ```powershell
 $smokeContract = 'tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection'
@@ -951,7 +951,7 @@ $smokeContract = 'tests/test_pytest_markers.py::test_tracked_smoke_manifest_exac
 
 Expected: `Combined Release/deep outcome: passed`, with 2 passed.
 
-- [ ] **Step 8: Commit in the Qiling submodule**
+- [x] **Step 8: Commit in the Qiling submodule**
 
 ```powershell
 git -C Qiling add qiling/loader/pe.py tests/test_windows_arm64ec_runtime.py tests/manifests/local-smoke.json
@@ -970,7 +970,7 @@ git -C Qiling commit -m "feat: admit declared ARM64EC runtime sample sets"
 - Produces: a parent commit that records the new Qiling head. Plan 2 starts
   from it.
 
-- [ ] **Step 1: Confirm a clean submodule with the three commits**
+- [x] **Step 1: Confirm a clean submodule with the three commits**
 
 ```powershell
 git -C Qiling status --short
@@ -980,7 +980,7 @@ git -C Qiling log --oneline -4
 Expected: no status output. The log shows the three commits from Tasks 1 to 3
 above `c1d64b65`.
 
-- [ ] **Step 2: Verify the installed runtime fixture through the changed collector**
+- [ ] **Step 2: Verify the installed runtime fixture through the changed collector** — status unverified
 
 ```powershell
 $saved = @{ PYTHONPATH = $env:PYTHONPATH; LIBUNICORN_PATH = $env:LIBUNICORN_PATH }
@@ -1002,7 +1002,7 @@ Expected: `verify exit 0`. This runs `arm64ec_build_contract.py --runtime --fixt
 then `dllscollector.py --verify-only --arm64ec-runtime-index` on the canonical
 fixture, read-only.
 
-- [ ] **Step 3: Run the whole ARM64EC runtime domain on Release**
+- [ ] **Step 3: Run the whole ARM64EC runtime domain on Release** — status unverified
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Domain arm64ec_runtime -Live -AllowUnisolated -FastWorkers logical
@@ -1012,7 +1012,7 @@ Expected: `Combined Release/deep outcome: passed`. This domain includes every
 guest run that loads the installed runtime manifest through the changed
 loader.
 
-- [ ] **Step 4: Run the whole ARM64EC runtime domain on Debug**
+- [ ] **Step 4: Run the whole ARM64EC runtime domain on Debug** — status unverified
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Debug -Tier deep -Domain arm64ec_runtime -Live -AllowUnisolated -FastWorkers logical
@@ -1020,7 +1020,7 @@ loader.
 
 Expected: `Combined Debug/deep outcome: passed`.
 
-- [ ] **Step 5: Run whole Smoke on both backends**
+- [ ] **Step 5: Run whole Smoke on both backends** — not done: the plan was paused before this Smoke run for the Python 3.15 port, and no resumed run is recorded (see Scope Notes of 2026-11-20-workspace-environment-port.md)
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier smoke -Live -AllowUnisolated -FastWorkers logical
@@ -1037,7 +1037,7 @@ To learn whether a failure predates this plan, rerun only that node at the base:
 user instead of fixing it here. Fix a regression in the owning task's files,
 with a RED test first. Do not weaken an existing assertion.
 
-- [ ] **Step 6: Commit the parent gitlink**
+- [x] **Step 6: Commit the parent gitlink**
 
 ```powershell
 git add Qiling

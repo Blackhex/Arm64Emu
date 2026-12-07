@@ -65,7 +65,7 @@
 - A suspended hook remains in the same native hook list and position. No
   callback is dispatched for it.
 
-- [ ] **Step 1: Write native lifecycle tests**
+- [x] **Step 1: Write native lifecycle tests**
 
 In `Unicorn/tests/unit/test_ctl.c`, add:
 
@@ -91,7 +91,7 @@ static void test_arm64_suspended_code_hook_across_tb(void);
 It executes more than one translation block, observes no suspended callback,
 resumes the handle, and observes callbacks without cache flush or re-register.
 
-- [ ] **Step 2: Run the two focused C tests to verify red**
+- [x] **Step 2: Run the two focused C tests to verify red**
 
 Run:
 
@@ -101,7 +101,7 @@ ctest --test-dir build -R "test_(ctl|arm64)" --output-on-failure
 
 Expected: compile failure because the three APIs are undeclared.
 
-- [ ] **Step 3: Add hook state and lookup**
+- [x] **Step 3: Add hook state and lookup**
 
 Add `bool suspended` and an in-flight claim count to `struct hook`. Add an
 engine-local lock or existing engine synchronization guard covering:
@@ -119,19 +119,19 @@ for external claimed callbacks, sets `suspended`, and returns only at a
 quiescent point. `uc_hook_resume` clears it in place. Query reads exact native
 state.
 
-- [ ] **Step 4: Skip suspended hooks in dispatch**
+- [x] **Step 4: Skip suspended hooks in dispatch**
 
 In `helper_uc_tracecode` and the TCG-memory/block dispatch sites that consume
 `struct hook`, check `hook->suspended` before bound checks and callback
 invocation. Do not remove list entries, alter `refs`, alter `to_delete`, or
 flush translated blocks.
 
-- [ ] **Step 5: Run the focused native tests**
+- [x] **Step 5: Run the focused native tests**
 
 Run the same CTest selector. Expected: all lifecycle, invalid-handle, ordering,
 and no-flush translation-block tests pass.
 
-- [ ] **Step 6: Run the existing Unicorn unit suite**
+- [x] **Step 6: Run the existing Unicorn unit suite**
 
 Run:
 
@@ -142,7 +142,7 @@ ctest --test-dir build -C Debug --output-on-failure
 
 Expected: existing tests remain green.
 
-- [ ] **Step 7: Commit in Unicorn**
+- [x] **Step 7: Commit in Unicorn**
 
 ```powershell
 git -C Unicorn add include/uc_priv.h include/unicorn/unicorn.h uc.c tests/unit/test_ctl.c tests/unit/test_arm64.c
@@ -167,7 +167,7 @@ Include the required Copilot co-author trailer.
   - `Uc.hook_resume(handle: int) -> None`
   - `Uc.hook_is_suspended(handle: int) -> bool`
 
-- [ ] **Step 1: Write binding tests**
+- [x] **Step 1: Write binding tests**
 
 ```python
 def test_hook_suspend_resume_matches_native_callback_state():
@@ -183,7 +183,7 @@ def test_hook_suspend_survives_multiple_emu_start_calls():
 Use an ARM64 NOP shellcode and two code hooks so the test proves callback
 suppression without relying on Qiling.
 
-- [ ] **Step 2: Run binding tests to verify red**
+- [x] **Step 2: Run binding tests to verify red**
 
 Run:
 
@@ -193,18 +193,18 @@ python -m pytest -q Unicorn/bindings/python/tests/test_hook_suspend.py
 
 Expected: `AttributeError` for the missing methods.
 
-- [ ] **Step 3: Bind the ABI**
+- [x] **Step 3: Bind the ABI**
 
 Add ctypes prototypes for the three APIs. Convert non-OK status to `UcError`.
 Validate the query output as exact C `bool`. Retain callback handles in
 `_callbacks` while suspended.
 
-- [ ] **Step 4: Run binding and existing Unicorn Python tests**
+- [x] **Step 4: Run binding and existing Unicorn Python tests**
 
 Run the new file plus the existing Python tests. Expected: all pass on both
 Release and Debug libraries.
 
-- [ ] **Step 5: Commit in Unicorn**
+- [x] **Step 5: Commit in Unicorn**
 
 Commit the binding files and tests in Unicorn. Update the parent Unicorn
 gitlink in a separate commit.
@@ -229,7 +229,7 @@ gitlink in a separate commit.
 - `QlCoreHooks.public_hook_generation` increments once only after commit.
 - Transaction errors never expose a staged handle to dispatch.
 
-- [ ] **Step 1: Add failing transaction tests**
+- [x] **Step 1: Add failing transaction tests**
 
 Cover:
 
@@ -243,12 +243,12 @@ Cover:
 - address-before-generic native order;
 - clear and idempotent second deletion.
 
-- [ ] **Step 2: Run focused tests to verify red**
+- [x] **Step 2: Run focused tests to verify red**
 
 Run the selected Qiling core-hook and ARM64EC hook classes on Release and
 Debug. Expected: missing inventory/transaction interfaces.
 
-- [ ] **Step 3: Implement committed inventory**
+- [x] **Step 3: Implement committed inventory**
 
 Build canonical desired native sequences for both hybrid engines. Stage every
 new native dispatcher as non-claimable. Never publish a staging record to the
@@ -256,25 +256,25 @@ logical inventory. On success, activate staged records at one gate, retire old
 records, verify deletion, then publish and increment once. On failure, retire
 staged records and preserve the committed inventory/generation.
 
-- [ ] **Step 4: Implement callback-thread overlay**
+- [x] **Step 4: Implement callback-thread overlay**
 
 If a callback requests a public mutation, retain the old sequence for the rest
 of the current boundary. In the boundary epilogue, atomically activate staged
 records, retire old records, publish the desired inventory, and release the
 gate. No next boundary is admitted between old retire and staged activation.
 
-- [ ] **Step 5: Add inventory consumers**
+- [x] **Step 5: Add inventory consumers**
 
 Expose a read-only snapshot and a per-engine private hook record lookup. Keep
 existing `hook_add`, `hook_del`, `clear_hooks`, and `HookRet` behavior
 unchanged to callers.
 
-- [ ] **Step 6: Run focused and existing hook suites**
+- [x] **Step 6: Run focused and existing hook suites**
 
 Run ARM64EC hook tests and the full existing Qiling hook unit selection on both
 backends. Expected: callback order and live-list behavior remain unchanged.
 
-- [ ] **Step 7: Commit in Qiling**
+- [x] **Step 7: Commit in Qiling**
 
 Commit Qiling changes, then update the parent Qiling gitlink.
 
@@ -297,7 +297,7 @@ Commit Qiling changes, then update the parent Qiling gitlink.
   only after a clean result and verified restoration.
 - The existing planner is reused; pre-entry mismatch returns scalar fallback.
 
-- [ ] **Step 1: Write lifecycle state tests**
+- [x] **Step 1: Write lifecycle state tests**
 
 Add exact transition tests for:
 
@@ -309,7 +309,7 @@ Add exact transition tests for:
 - resume/query failure preventing commit;
 - invalid token, reused token, wrong engine/ISA, and close during suspension.
 
-- [ ] **Step 2: Write clean/failed candidate tests**
+- [x] **Step 2: Write clean/failed candidate tests**
 
 Prove:
 
@@ -320,37 +320,37 @@ Prove:
 - original execution error remains primary if restoration also fails;
 - exactly-once finalization records every error slot.
 
-- [ ] **Step 3: Run focused tests to verify red**
+- [x] **Step 3: Run focused tests to verify red**
 
 Run focused ARM64EC coordinator and exception-context nodes on Release and
 Debug. Expected: missing lifecycle/token interfaces and no native suspension.
 
-- [ ] **Step 4: Implement private hook suspension**
+- [x] **Step 4: Implement private hook suspension**
 
 Obtain the active engine's private code-hook handle from the Qiling inventory,
 call Python `hook_suspend`, verify native suspended state, and arm a witness
 token. Do not delete or register public/private hooks through this path.
 
-- [ ] **Step 5: Implement one clean candidate engine entry**
+- [x] **Step 5: Implement one clean candidate engine entry**
 
 Call `emu_start(A[0], A[n], timeout, count=n)`. Query timeout and PC, snapshot
 generations and witness, then enter `RESTORE_REQUESTED`. Restore and verify the
 private hook before any scalar callback, helper, continuation, counter/flow
 commit, or `RunResult`.
 
-- [ ] **Step 6: Implement fatal post-entry handling**
+- [x] **Step 6: Implement fatal post-entry handling**
 
 All post-entry timeout, fault, mutation, unexpected PC, witness mismatch,
 generation mismatch, or restoration error preserves counters/flow and poisons
 the coordinator through existing cleanup policy. No retry occurs.
 
-- [ ] **Step 7: Run focused scalar/candidate suites**
+- [x] **Step 7: Run focused scalar/candidate suites**
 
 Run all Task 4 coordinator, hook, timeout, continuation, memory, and exception
 context nodes in scalar and explicit candidate modes on Release and Debug.
 Expected: scalar remains unchanged; candidate passes only the new valid cases.
 
-- [ ] **Step 8: Commit in Qiling**
+- [x] **Step 8: Commit in Qiling**
 
 Commit Qiling changes, update the parent gitlink, and retain the candidate
 switch off by default.
@@ -375,7 +375,7 @@ switch off by default.
   resources each receive one cleanup attempt; the first cleanup error remains
   primary and later cleanup errors are attached as secondary failures.
 
-- [ ] **Step 1: Write audit cleanup regressions**
+- [x] **Step 1: Write audit cleanup regressions**
 
 Add a fast test beside the existing hybrid-audit cleanup tests which makes the
 body raise `RuntimeError('guest boom')`, makes the registered hybrid close raise
@@ -388,7 +388,7 @@ body raise `RuntimeError('guest boom')`, makes the registered hybrid close raise
 Also retain the existing case where close is the only failure and must be the
 primary raised error.
 
-- [ ] **Step 2: Write complete process-cleanup regressions**
+- [x] **Step 2: Write complete process-cleanup regressions**
 
 Add construction-cleanup tests which inject coordinator close failure and
 prove that:
@@ -400,7 +400,7 @@ prove that:
 - repeated cleanup does not omit shared teardown because coordinator close
   retained the same error.
 
-- [ ] **Step 3: Run focused cleanup tests to verify red**
+- [x] **Step 3: Run focused cleanup tests to verify red**
 
 Run the new audit and construction-cleanup nodes on Release and Debug:
 
@@ -418,7 +418,7 @@ Repeat with `-Backend Debug`. Expected: the audit helper raises the close
 error instead of the active body error, and `SharedMemory.close` is not called
 after coordinator close failure.
 
-- [ ] **Step 4: Preserve audit error precedence**
+- [x] **Step 4: Preserve audit error precedence**
 
 Change `_run_with_hybrid_audit` so an active body/constructor exception is
 captured before cleanup. If hybrid close also fails, retain that close error
@@ -426,14 +426,14 @@ as a secondary failure on the active exception and raise the active exception.
 If there is no active exception, raise the close error normally. Restore the
 previous profiler in all cases.
 
-- [ ] **Step 5: Make process cleanup exhaustive**
+- [x] **Step 5: Make process cleanup exhaustive**
 
 Change `Qiling._close_hybrid_process` to attempt selected-view cleanup,
 coordinator cleanup, and shared-memory cleanup independently. Each phase runs
 even after an earlier phase raises. Raise the first cleanup error after all
 phases have run, retaining later errors as secondary failures.
 
-- [ ] **Step 6: Run focused Task 4 and Task 4R suites**
+- [x] **Step 6: Run focused Task 4 and Task 4R suites**
 
 Run the exact Task 4R nodes, then the complete 95-node Task 4 selection, on
 Release and Debug. Expected:
@@ -444,7 +444,7 @@ Release and Debug. Expected:
 - all Task 4 scalar and candidate nodes remain green;
 - no focused test is skipped.
 
-- [ ] **Step 7: Commit the breaker-extension repair**
+- [x] **Step 7: Commit the breaker-extension repair**
 
 Commit Qiling changes with the required Copilot co-author trailer, update the
 parent Qiling gitlink, append a `Task 4R` report to the active SDD ledger, and
@@ -469,7 +469,7 @@ clean. Do not start Task 5 from an open Task 4R review.
   native block event, clean-entry proof, overflow, and restoration proof.
 - Every exact checkpoint is a scalar boundary.
 
-- [ ] **Step 1: Split current matrix observers**
+- [x] **Step 1: Split current matrix observers**
 
 Identify all stateful operations in the existing global code/memory observer.
 Register code checkpoint callbacks only at the exact driver/handler/runtime
@@ -477,13 +477,13 @@ addresses used by the matrix. Register log-memory observations at exact
 declared write ranges through the coordinator checkpoint API. Remove the
 process-wide generic public hooks from candidate setup.
 
-- [ ] **Step 2: Add passive block witness**
+- [x] **Step 2: Add passive block witness**
 
 The existing private `UC_HOOK_BLOCK` callback records only native block
 address/size and the exact suspension token. It never calls Python application
 policy, writes guest state, or changes coordinator control.
 
-- [ ] **Step 3: Add candidate evidence requirements**
+- [x] **Step 3: Add candidate evidence requirements**
 
 The row fails if:
 
@@ -493,7 +493,7 @@ The row fails if:
 - hook restoration was not proved before the next scalar checkpoint;
 - witness overflow, mismatched engine/epoch, or out-of-plan block occurs.
 
-- [ ] **Step 4: Add one-identity certification test**
+- [x] **Step 4: Add one-identity certification test**
 
 Use `MT/Od/mixed-image-uncached` in both Release and Debug:
 
@@ -502,13 +502,13 @@ Use `MT/Od/mixed-image-uncached` in both Release and Debug:
 - candidate block witness proves one clean block;
 - exact source/build/runtime/fixture/hash/exit predicates remain green.
 
-- [ ] **Step 5: Run the one-identity test to verify red then green**
+- [x] **Step 5: Run the one-identity test to verify red then green**
 
 Expected RED before observer migration or witness: candidate either scalar-only
 or rejected. Expected GREEN: one candidate identity passes and proves actual
 sparse suspension.
 
-- [ ] **Step 6: Commit in Qiling**
+- [x] **Step 6: Commit in Qiling**
 
 Commit observer and witness changes, then update the parent gitlink.
 
@@ -543,39 +543,39 @@ Commit observer and witness changes, then update the parent gitlink.
   existing alias rollback, and candidate-disabled/scalar behavior are
   unchanged.
 
-- [ ] **Step 1: Add failing bulk publication tests**
+- [x] **Step 1: Add failing bulk publication tests**
 
 Add focused tests proving 128 page-distinct additions stage exactly once and
 publish exactly one generation; same-page additions still share one native
 dispatcher; bulk native failure restores the exact committed inventory; loader
 bulk publication preserves each address entry and supports later single remove.
 
-- [ ] **Step 2: Verify RED**
+- [x] **Step 2: Verify RED**
 
 Run the new tests on Release and Debug. Expected: missing
 `hook_addresses`/`publish_winapi_dispatches`, while existing single publication
 controls remain green.
 
-- [ ] **Step 3: Implement atomic bulk exact hooks**
+- [x] **Step 3: Implement atomic bulk exact hooks**
 
 Register all HookAddr logical records, mutate a copied logical state once, run
 one transaction, and return exact address -> HookRet mappings. On any failure,
 forget all new logical records and leave the committed snapshot unchanged.
 
-- [ ] **Step 4: Batch loader publication**
+- [x] **Step 4: Batch loader publication**
 
 Publish all `import_symbols` addresses and all hybrid alias bodies per DLL in
 one bulk call. Preserve rollback when alias metadata or native publication
 fails. Keep `publish_winapi_dispatch` as the single-address compatibility
 surface.
 
-- [ ] **Step 5: Verify focused throughput contract**
+- [x] **Step 5: Verify focused throughput contract**
 
 Run the bulk/inventory/loader regressions on Release and Debug, plus the
 existing hook and WinAPI publication lifecycle selections. Expected: exact
 operation counts pass, no semantic/lifecycle regression, no skip.
 
-- [ ] **Step 6: Retry the unchanged one-identity gate**
+- [x] **Step 6: Retry the unchanged one-identity gate**
 
 Rerun the Task 5 `MT/Od/mixed-image-uncached` Release and Debug one-identity
 pair under the unchanged 600-second limit. The scalar row must produce the
@@ -583,7 +583,7 @@ historical 184-event record; the candidate row must equal it and include one
 qualified suspension witness with a block length of at least 8 and zero
 private code callbacks while suspended.
 
-- [ ] **Step 7: Commit and report**
+- [x] **Step 7: Commit and report**
 
 Commit in Qiling, update the parent gitlink, and append a Task 5S report.
 If the unchanged gate still times out or produces no witness, document the
@@ -613,7 +613,7 @@ native count hook but is absent from `CF_COUNT_MASK`, so TB lookup reuses the
 outer block. Its block callback reports 32 bytes for an 8-byte plan even though
 engine, ISA, token and hook identity all match.
 
-- [ ] **Step 1: Add nested ARM64 regression**
+- [x] **Step 1: Add nested ARM64 regression**
 
 Register an ARM64 A72 `UC_HOOK_BLOCK` callback around sixteen NOPs. In the
 first outer block callback, suspend a separate code hook, call nested
@@ -628,13 +628,13 @@ Assert:
 - outer and inner invocations are distinguished and bounded;
 - hook suspension/restoration remains observable.
 
-- [ ] **Step 2: Verify RED on Release and Debug**
+- [x] **Step 2: Verify RED on Release and Debug**
 
 Rebuild `test_arm64.exe`, select the registered test, and run it on both
 backends. Expected before implementation: the inner block reports the
 outer 64-byte extent, so the 8-byte assertion fails.
 
-- [ ] **Step 3: Key bounded TB translation by finite count**
+- [x] **Step 3: Key bounded TB translation by finite count**
 
 Before nested or ordinary finite-count execution, set the requested
 `count` in `cflags_next_tb` (bounded by `CF_COUNT_MASK`) while preserving the
@@ -642,13 +642,13 @@ existing CPU/cflags flags. The next lookup must not reuse a TB compiled with a
 different finite bound. No hook deletion, TB flush, count-hook order change, or
 Qiling witness relaxation is allowed.
 
-- [ ] **Step 4: Verify native suites**
+- [x] **Step 4: Verify native suites**
 
 Run the focused ARM64 case and full `test_arm64.exe` on Release and Debug, then
 the existing Unicorn focused Python hook selection. Retry the Qiling one-
 identity Release pair and then Debug pair under the unchanged 600-second bound.
 
-- [ ] **Step 5: Commit and hand off**
+- [x] **Step 5: Commit and hand off**
 
 Commit in Unicorn, update the parent Unicorn gitlink, append a Task 5U report,
 and request review. Only a fresh exact 184-event match plus qualified candidate
@@ -694,7 +694,7 @@ base. This task closes every remaining finding from the Task 5U reviews.
    never leaks a fault, error or stop into the run.
 6. Exits remain part of TB identity; jump-buffer depth stays bounded.
 
-- [ ] **Step 1: Add one failing native regression per contract item**
+- [x] **Step 1: Add one failing native regression per contract item**
 
 Required cases (ARM64 A72 unless noted):
 
@@ -713,13 +713,13 @@ Required cases (ARM64 A72 unless noted):
 - x86 self-modifying code inside one TB under a finite count, asserting exact
   retirement and final state.
 
-- [ ] **Step 2: Verify RED on Release and Debug**
-- [ ] **Step 3: Implement the contract with no full TB flush**
-- [ ] **Step 4: Run all native Unicorn suites (CTest) on Release and Debug,
+- [x] **Step 2: Verify RED on Release and Debug**
+- [x] **Step 3: Implement the contract with no full TB flush**
+- [x] **Step 4: Run all native Unicorn suites (CTest) on Release and Debug,
   plus the Python hook-suspension selection**
-- [ ] **Step 5: Rerun the Task 5 one-identity pair on Release and Debug under
+- [x] **Step 5: Rerun the Task 5 one-identity pair on Release and Debug under
   the unchanged 600-second limit**
-- [ ] **Step 6: Commit in Unicorn, update the parent gitlink, report, review**
+- [x] **Step 6: Commit in Unicorn, update the parent gitlink, report, review**
 
 ---
 
@@ -762,15 +762,15 @@ relax admission.
 - No TSVC, fixture, golden, timeout or CPU-model change.
 - Existing Windows suites stay green on Release and Debug.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   - section protections for an ARM64 and an ARM64EC image and one DLL;
   - `VirtualProtect` round trip and `lpflOldProtect`;
   - a guest write to `.text` faulting, then succeeding after `VirtualProtect`.
-- [ ] **Step 2: Verify RED on Release and Debug**
-- [ ] **Step 3: Implement**
-- [ ] **Step 4: Run focused tests, then the repository Windows selections on
+- [x] **Step 2: Verify RED on Release and Debug**
+- [x] **Step 3: Implement**
+- [x] **Step 4: Run focused tests, then the repository Windows selections on
   Release and Debug; triage every new failure to root cause**
-- [ ] **Step 5: Commit in Qiling, update the parent gitlink, report, review**
+- [x] **Step 5: Commit in Qiling, update the parent gitlink, report, review**
 
 ### Task 6B: Cached ARM64EC fallback decisions
 
@@ -785,13 +785,13 @@ cannot suspend. This costs about 30% against scalar.
 - Witness, restoration and fatality semantics are unchanged; scalar stays
   the default.
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
   - a repeated fallback is computed once;
   - each invalidation source causes re-evaluation.
-- [ ] **Step 2: Verify RED, then implement**
-- [ ] **Step 3: Run focused tests and the Task 5 one-identity pair on Release
+- [x] **Step 2: Verify RED, then implement**
+- [x] **Step 3: Run focused tests and the Task 5 one-identity pair on Release
   and Debug**
-- [ ] **Step 4: Commit, report, review**
+- [x] **Step 4: Commit, report, review**
 
 After Tasks 6A and 6B are review-clean, rerun Task 6 from Step 2. All 144
 rows and the TSVC controls from the first run are stale.
@@ -813,13 +813,13 @@ costs about one Windows timer tick (~12–15 ms).
   propagation, `UC_QUERY_TIMEOUT`, and the Task 5V tests.
 - No change to Qiling's watchdog contract.
 
-- [ ] **Step 1: Write the failing native test.** Run 200 bounded
+- [x] **Step 1: Write the failing native test.** Run 200 bounded
   `uc_emu_start` calls, each with a 1-second timeout and a few
   instructions. Assert the total wall time is below a bound that fails with
   tick-rounded polling (for example under 1 s, versus ~3 s on Windows).
-- [ ] **Step 2: Verify RED on Release and Debug, implement, then run all
+- [x] **Step 2: Verify RED on Release and Debug, implement, then run all
   native suites, CTest and the Python tests**
-- [ ] **Step 3: Commit in Unicorn, update the parent gitlink, report, and
+- [x] **Step 3: Commit in Unicorn, update the parent gitlink, report, and
   review**
 
 All of 6A, 6B and 6C must be review-clean before the Task 5 one-identity
@@ -856,15 +856,15 @@ Prototyping "no timer + validate once" gave 1.19× (Release) and 1.31×
   6C tests, and the Win32 per-thread exit fix.
 - Repeated `uc_open`/`uc_close` neither leaks threads nor handles.
 
-- [ ] Step 1: Write a failing native test. Time 2,000 sequential timed
+- [x] Step 1: Write a failing native test. Time 2,000 sequential timed
   `uc_emu_start` calls of a few instructions each. The bound must fail with
   per-call thread creation; record the measured baseline. Also add tests that
   a disarmed timer never fires late, and that 100 open/close cycles stay
   bounded in thread and handle counts.
-- [ ] Step 2: Verify RED on Release and Debug, then implement
-- [ ] Step 3: Run all native suites, CTest and the Python tests on both
+- [x] Step 2: Verify RED on Release and Debug, then implement
+- [x] Step 3: Run all native suites, CTest and the Python tests on both
   backends
-- [ ] Step 4: Commit in Unicorn, update the parent gitlink, write the report,
+- [x] Step 4: Commit in Unicorn, update the parent gitlink, write the report,
   get a review
 
 #### 6D-Q: Validate once per candidate entry
@@ -879,17 +879,17 @@ Prototyping "no timer + validate once" gave 1.19× (Release) and 1.31×
   Justify each such change in the report.
 - Scalar mode is untouched; candidate mode stays off by default.
 
-- [ ] Step 1: Write failing tests that count each check's invocations per
+- [x] Step 1: Write failing tests that count each check's invocations per
   entry and assert exactly one
-- [ ] Step 2: Verify RED, then implement
-- [ ] Step 3: Run the focused ARM64EC tests, the Windows selections and the
+- [x] Step 2: Verify RED, then implement
+- [x] Step 3: Run the focused ARM64EC tests, the Windows selections and the
   Task 5 one-identity pair on Release and Debug
-- [ ] Step 4: Add `profile_tsvc.py --no-profile`, test-first. It runs the
+- [x] Step 4: Add `profile_tsvc.py --no-profile`, test-first. It runs the
   same runner and receipt without enabling cProfile and records
   `profiled: false` in the receipt. Then run a TSVC smoke comparison (30 s,
   mt-precise minimal, candidate vs scalar, both backends, profiled and
   unprofiled), for diagnostics only.
-- [ ] Step 5: Commit, write the report, get a review
+- [x] Step 5: Commit, write the report, get a review
 
 After 6D is review-clean, rerun Task 6 from Step 2.
 
@@ -915,12 +915,12 @@ and rerun Task 6 once.
 - The unused 6C `QemuEvent` API is removed.
 
 Steps:
-- [ ] Step 1: Write a failing native test: N rounds of add, delete and
+- [x] Step 1: Write a failing native test: N rounds of add, delete and
   `emu_start` stay within a bound on retained hooks, memory or time per
   round. Also test the deleted-handle query and resume semantics.
-- [ ] Step 2: Verify RED on Release and Debug, implement, then run all
+- [x] Step 2: Verify RED on Release and Debug, implement, then run all
   native suites, CTest and the Python tests.
-- [ ] Step 3: Commit, update the gitlink, write the report and review.
+- [x] Step 3: Commit, update the gitlink, write the report and review.
 
 #### 6E-Q: Hooked-workload fast path and outcome accounting
 
@@ -947,13 +947,13 @@ Steps:
 - Scalar mode is unchanged; candidate mode stays off by default.
 
 Steps:
-- [ ] Step 1: Write failing tests:
+- [x] Step 1: Write failing tests: — amended: a deadline-derived native timeout is the one accepted terminal deadline stop; other native timeouts are rejected (f5c26c4)
   - planning is not invoked under a generic public code hook;
   - each terminal outcome is counted;
   - the gate rejects a native-timeout receipt.
-- [ ] Step 2: Verify RED, implement, then run the focused tests, the Windows
+- [x] Step 2: Verify RED, implement, then run the focused tests, the Windows
   selections and the one-identity pair.
-- [ ] Step 3: Commit, update the gitlink, write the report and review.
+- [x] Step 3: Commit, update the gitlink, write the report and review.
 
 #### Gate amendment (Task 6 Step 5)
 
@@ -990,19 +990,19 @@ After 6E-U and 6E-Q are review-clean, rerun Task 6 from Step 2.
   identity, source revision, build hash, mode, witness, and execution mode.
 - TSVC profiler exposes `--arm64ec-blocks scalar|candidate`.
 
-- [ ] **Step 1: Harden pair inventory and provenance**
+- [x] **Step 1: Harden pair inventory and provenance**
 
 Require exact 36 scalar and 36 candidate guest/result files per backend. Bind
 each official record to saved guest bytes and Qiling revision. Reject detached,
 foreign, stale, extra, or missing rows. Normalize only private paths, run IDs,
 and documented stage-local mtimes/content paths.
 
-- [ ] **Step 2: Run the 72 scalar baseline rows**
+- [x] **Step 2: Run the 72 scalar baseline rows**
 
 Run 36 Release and 36 Debug scalar certification rows at a bounded worker
 count that does not timeout. Preserve every official receipt.
 
-- [ ] **Step 3: Run the 72 candidate rows**
+- [x] **Step 3: Run the 72 candidate rows**
 
 Run the same matrix with sparse suspension. Fail immediately on:
 
@@ -1012,13 +1012,13 @@ Run the same matrix with sparse suspension. Fail immediately on:
 - timeout/fault/mutation/postcheck mismatch;
 - any semantic/provenance difference.
 
-- [ ] **Step 4: Compare all 72 pairs**
+- [x] **Step 4: Compare all 72 pairs**
 
 Require the exact 184-event log, all existing exception/cache/initializer/
 provenance/process/exit fields, and matching source/build/runtime hashes.
 Throughput counters are diagnostic only and not equality fields.
 
-- [ ] **Step 5: Run paired TSVC controls**
+- [x] **Step 5: Run paired TSVC controls** — passed in the third Task 6 run (parent 1c58af5) under the amended gate: unprofiled runs, full-control no-regression (Gate amendment under Task 6E) and one terminal deadline stop (f5c26c4); runs 1 and 2 were blocked
 
 For each backend, run five alternating scalar/candidate minimal and full
 30-second controls for `arm64ec-mt-precise`, plus paired
@@ -1044,20 +1044,20 @@ Preserve all receipts. Require, on the unprofiled runs:
 Profiled runs must also show no restoration/reconciliation failure and a
 valid output prefix. Their throughput is recorded, not gated.
 
-- [ ] **Step 6: Record cutover recommendation**
+- [x] **Step 6: Record cutover recommendation**
 
 Write a compact JSON summary with raw receipt hashes and counters. Amend the
 design status only with measured status. Recommend default enablement only if
 Task 1–5 evidence is green. Otherwise keep scalar default and record the exact
 blocker.
 
-- [ ] **Step 7: Run full final verification**
+- [x] **Step 7: Run full final verification**
 
 Run the focused matrix, TSVC domain, and complete repository-supported
 Release/Debug Deep selections relevant to ARM64EC. Run a final whole-branch
 review. Do not enable candidate mode by default.
 
-- [ ] **Step 8: Commit final evidence**
+- [x] **Step 8: Commit final evidence**
 
 Commit in Qiling, then parent gitlink, evidence, and documentation. Update the
 parent status only with verified results.

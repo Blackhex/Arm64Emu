@@ -72,7 +72,7 @@
   `installation`, `directory`, `path`, `file_version`, `size`, `sha256`.
 - Produces 14.52 toolset/SDK builder manifests and removes every direct old runtime path/hash from the SP3 files.
 
-- [ ] **Step 1: Snapshot protected inputs**
+- [x] **Step 1: Snapshot protected inputs**
 
 Create a controller-owned fence file beneath
 `.superpowers/sdd/2026-11-22-arm64ec-exception-recharacterization/` with SHA-256,
@@ -116,7 +116,7 @@ try {
 The `FileMode.CreateNew` open is intentionally exclusive. If the path exists,
 stop rather than overwrite the Task 1 baseline.
 
-- [ ] **Step 2: Add RED discovery and retired-name tests**
+- [x] **Step 2: Add RED discovery and retired-name tests**
 
 In `Qiling/tests/test_windows_arm64ec_exceptions.py`, add a small
 `TestArm64ECExceptionToolchain` class. Use fake files under `tmp_path` and an
@@ -161,7 +161,7 @@ adding the three exception builder texts to `environment`. Extend
 The test must reject `2022`, `14.44`, `35207`, `35112`, `VC143`, `Community`
 and `Visual Studio 17` in those files and in the three builders.
 
-- [ ] **Step 3: Run RED**
+- [x] **Step 3: Run RED**
 
 ```powershell
 $nodes = @(
@@ -174,7 +174,7 @@ $nodes = @(
 Expected: `failed`. The helper is missing, and the retired-name contract finds
 old names in the builders/support/tests.
 
-- [ ] **Step 4: Port builder defaults and exact pins**
+- [x] **Step 4: Port builder defaults and exact pins**
 
 In all three builders:
 
@@ -187,7 +187,7 @@ In all three builders:
 Do not change output schemas, helper extraction lists, selectors, timeout
 bounds, operation graphs or private-root safety code.
 
-- [ ] **Step 5: Implement VC145 discovery once in the support module**
+- [x] **Step 5: Implement VC145 discovery once in the support module**
 
 Add the constants and function described in Interfaces near the imports. The
 function must:
@@ -209,7 +209,7 @@ Use pefile's `VS_FIXEDFILEINFO` from the parsed resource directory for the file
 version. The real test must prove the parsed version equals
 `14.52.37029.0`.
 
-- [ ] **Step 6: Replace every direct old pin**
+- [x] **Step 6: Replace every direct old pin**
 
 Replace all VS2022 path literals and the 14.44 SHA-256 in the support module and
 the two exception tests with `discover_exception_vcruntime140_1()` plus the
@@ -218,7 +218,7 @@ Windows SDK 10.0.26100.0 in those files with the 14.52 constants.
 
 Do not mechanically replace prose in historical `docs/superpowers/` files.
 
-- [ ] **Step 7: Run GREEN for tooling contracts**
+- [x] **Step 7: Run GREEN for tooling contracts**
 
 Run the two Step 3 nodes, plus:
 
@@ -235,7 +235,7 @@ $more = @(
 Expected: every run passes; the three real private builds record toolset
 `14.52.37025` and SDK `10.0.28000.0`; the helper records the VC145 identity.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```powershell
 git add -- .vscode/build-windows-arm64ec-exception-probe.ps1 .vscode/build-windows-arm64ec-exception-lifetime.ps1 .vscode/build-windows-arm64ec-exception-matrix.ps1
@@ -265,7 +265,7 @@ Leave the parent Qiling gitlink for Task 7.
 - Produces one real pytest guest node:
   `TestArm64ECExceptionLifetimeBuild::test_exception_lifetime_real_uncached_on_vc145`.
 
-- [ ] **Step 1: Run the probe/lifetime suites as RED**
+- [x] **Step 1: Run the probe/lifetime suites as RED**
 
 After Task 1, run these nodes on Release:
 
@@ -283,7 +283,7 @@ remain green. Save the exact failing nodes in the report; do not patch a
 measured value until its traceback identifies the old fact and the generated
 14.52 fact is measured independently.
 
-- [ ] **Step 2: Build retained private 14.52 records**
+- [x] **Step 2: Build retained private 14.52 records**
 
 Use fresh IDs with no hyphenated generated shell output:
 
@@ -306,7 +306,7 @@ SDD report with the complete returned dictionaries, JSON-safe and LF-terminated.
 The records must contain the 14.52 toolset, SDK, VC145 runtime path/hash and
 selected role/unwind facts actually used by the tests.
 
-- [ ] **Step 3: Port probe facts**
+- [ ] **Step 3: Port probe facts** — not needed: no probe assertion needed porting, because the tests derive these facts from the fresh build (see spec Amendments)
 
 For each failing probe node, compare the independently decoded 14.52 build to
 the retained 14.44 record, then make the smallest test/support change:
@@ -321,7 +321,7 @@ the retained 14.44 record, then make the smallest test/support change:
 Do not replace an assertion with a set-membership-only check. Exact count,
 identity, selected kind, byte ownership and role coverage stay exact.
 
-- [ ] **Step 4: Port lifetime facts**
+- [ ] **Step 4: Port lifetime facts** — not needed: no lifetime assertion needed porting, because the tests derive these facts from the fresh build (see spec Amendments)
 
 Use `read_exception_lifetime_build()` and the staged VC145 runtime to update the
 lifetime reader's exact facts:
@@ -335,7 +335,7 @@ lifetime reader's exact facts:
 
 Keep every existing negative mutation and source-fence assertion.
 
-- [ ] **Step 5: Add one real lifetime guest node**
+- [x] **Step 5: Add one real lifetime guest node**
 
 Add the following method to `TestArm64ECExceptionLifetimeBuild`:
 
@@ -358,7 +358,7 @@ coverage. The exact count comes from `EXCEPTION_LIFETIME_EVENT_IDS`; if the life
 schema's event list changes, update that constant and the test together rather
 than weakening the assertion.
 
-- [ ] **Step 6: Run focused GREEN on both backends**
+- [x] **Step 6: Run focused GREEN on both backends**
 
 ```powershell
 $nodes = @(
@@ -375,7 +375,7 @@ foreach ($backend in 'Release', 'Debug') {
 Expected: both runs pass. The new real lifetime node runs as an actual child,
 with 12 lifetime records, qualified exit and all runtime/cleanup predicates.
 
-- [ ] **Step 7: Commit Qiling changes**
+- [x] **Step 7: Commit Qiling changes**
 
 ```powershell
 git -C Qiling add tests/support/windows_arm64ec_exceptions.py tests/test_windows_arm64ec_exceptions.py
@@ -401,7 +401,7 @@ Parent gitlink stays untouched.
 - Produces 14.52 compile-time role, ownership, byte, unwind and native-site facts
   used by later guest tasks.
 
-- [ ] **Step 1: Build one private full matrix**
+- [x] **Step 1: Build one private full matrix**
 
 ```powershell
 $runId = 'sp3-matrix-1452-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
@@ -419,7 +419,7 @@ and reads `toolsetVersion`/`windowsSdkVersion` from every `build.json`. Print
 `identities=12; toolset=14.52.37025; sdk=10.0.28000.0` and retain the JSON
 inventory beside the task report.
 
-- [ ] **Step 2: Run characterization RED**
+- [x] **Step 2: Run characterization RED**
 
 ```powershell
 $nodes = @(
@@ -436,7 +436,7 @@ Expected: existing wrapper/index checks pass after Task 1; one or more
 byte/RVA/owner/handler checks fail on 14.52 measured facts. Preserve those
 failures as RED evidence.
 
-- [ ] **Step 3: Port compile-time matrix facts**
+- [x] **Step 3: Port compile-time matrix facts**
 
 Update only facts proven by the full 14.52 build:
 
@@ -453,7 +453,7 @@ read from the real `build` argument, then mutate that baseline. Keep exact
 negative checks. Do not make a literal broad enough to accept both 14.44 and
 14.52.
 
-- [ ] **Step 4: Run compile-only GREEN on both backends**
+- [x] **Step 4: Run compile-only GREEN on both backends**
 
 Rerun the Step 2 list on Release and Debug. Also run the matrix official
 contract classes that do not execute guests:
@@ -472,13 +472,13 @@ foreach ($backend in 'Release', 'Debug') {
 Expected: `TestExceptionMatrixOwnership` binds exactly 12 identities; the
 reader, negative controls and 72-row synthetic aggregation pass.
 
-- [ ] **Step 5: Prove build-root immutability**
+- [x] **Step 5: Prove build-root immutability**
 
 Fingerprint every file under `$matrixRoot` before the two GREEN runs and after
 all readers. Assert path set, SHA-256, size and mtime are unchanged. Print
 `matrix files <N>; changed 0; added 0; removed 0`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git -C Qiling add tests/support/windows_arm64ec_exceptions.py tests/test_windows_arm64ec_exception_matrix.py
@@ -501,7 +501,7 @@ for Tasks 4-6. Parent gitlink remains untouched.
 - Produces real uncached results for all 12 identities and cold/warm pairs for all 12 identities on Release and Debug.
 - These are diagnostic runs; they do not publish official certification rows.
 
-- [ ] **Step 1: Add the missing all-identity cache-pair guest node**
+- [x] **Step 1: Add the missing all-identity cache-pair guest node**
 
 In `TestExceptionMatrixCacheGuest`, add:
 
@@ -526,7 +526,7 @@ def test_all_identities_cold_and_warm(self, identity, pilot_root_env):
 Use the class fixture's fresh run/results environment; do not publish a result
 from this diagnostic test.
 
-- [ ] **Step 2: Run RED on one identity per backend**
+- [x] **Step 2: Run RED on one identity per backend**
 
 ```powershell
 $node = 'tests/test_windows_arm64ec_exception_matrix.py::TestExceptionMatrixCacheGuest::test_all_identities_cold_and_warm[MD/Od/x64-exe-ec-dll]'
@@ -537,7 +537,7 @@ Expected for a new test is either passed (coverage addition only) or a focused
 emulator/runtime failure. If it fails, use the normal 10-case predicates and the
 traceback to classify stale 14.52 staging versus an emulator gap.
 
-- [ ] **Step 3: Run every uncached identity**
+- [x] **Step 3: Run every uncached identity**
 
 With `$env:QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_BUILD_ROOT` set to Task 3's full
 root, run on each backend:
@@ -557,7 +557,7 @@ Expected: 12 identities per backend satisfy the exact 184-record predicate,
 normal exit, ownership, register and audit checks. A duplicate or omitted
 identity is a stop condition.
 
-- [ ] **Step 4: Run every cold/warm pair**
+- [x] **Step 4: Run every cold/warm pair**
 
 ```powershell
 $node = 'tests/test_windows_arm64ec_exception_matrix.py::TestExceptionMatrixCacheGuest::test_all_identities_cold_and_warm'
@@ -569,7 +569,7 @@ foreach ($backend in 'Release', 'Debug') {
 Expected per backend: 12 nodes, 24 child guest executions, 0 failed; warm has no
 cache rewrite and different process UUIDs from cold.
 
-- [ ] **Step 5: Fix only classified emulator/runtime failures**
+- [ ] **Step 5: Fix only classified emulator/runtime failures** — not needed: no emulator or runtime fix was required (see spec Amendments)
 
 For every failure:
 
@@ -585,7 +585,7 @@ For every failure:
 Never loosen native body ownership, qualified exit, cache byte/mtime or audit
 checks.
 
-- [ ] **Step 6: Commit diagnostic coverage**
+- [x] **Step 6: Commit diagnostic coverage**
 
 Commit the new parametrized test and any already-reviewed matrix-test changes:
 
@@ -609,7 +609,7 @@ with focused evidence. Do not update the parent gitlink.
 - Produces passing Release/Debug Deep receipts for the complete
   `arm64ec_exceptions` domain, plus `core` after the retired-name scan expanded.
 
-- [ ] **Step 1: Set the prepared build root and run Deep exceptions**
+- [x] **Step 1: Set the prepared build root and run Deep exceptions**
 
 Keep `$env:QL_WINDOWS_ARM64EC_EXCEPTION_MATRIX_BUILD_ROOT` set to Task 3's full
 root for the lifetime of this task.
@@ -623,7 +623,7 @@ foreach ($backend in 'Release', 'Debug') {
 Expected: two passing receipts. No node is certification-tier; the real matrix
 guest nodes run against the explicit prepared build root.
 
-- [ ] **Step 2: Run Smoke and Deep core on both backends**
+- [x] **Step 2: Run Smoke and Deep core on both backends**
 
 ```powershell
 foreach ($backend in 'Release', 'Debug') {
@@ -636,7 +636,7 @@ foreach ($backend in 'Release', 'Debug') {
 Expected: four passing receipts. The only skips are the two pre-existing
 QL-WCHAR-HOST-WIDTH `test_wchar` nodes.
 
-- [ ] **Step 3: Handle failures**
+- [x] **Step 3: Handle failures**
 
 Use the Task 4 protocol. A stale 14.44 fact is a `test:` port, an emulator defect
 is a `fix:`, and a runtime provenance defect stays in the SP3 support module.
@@ -644,7 +644,7 @@ Rerun the exact failed node, the whole affected domain run and every run the fix
 could affect. Anything requiring a skip, xfail, timeout increase or weakened
 assertion is `NEEDS_CONTEXT`.
 
-- [ ] **Step 4: Record receipts and commit only fixes**
+- [x] **Step 4: Record receipts and commit only fixes**
 
 The task report needs one row per run: backend, tier, outcome, evidence directory,
 executed/failed/skipped counts. Commit each focused fix in the repository that
@@ -665,7 +665,7 @@ owns it; no parent gitlink update yet.
 - Produces 36 Release rows + 36 Debug rows + one independent backend receipt per
   backend + one 72-row aggregation summary.
 
-- [ ] **Step 1: Freeze official inputs**
+- [x] **Step 1: Freeze official inputs**
 
 Choose a new official build root. Do not reuse Task 3's diagnostic root if any
 reader mutation or test changed it. Build it fresh with
@@ -686,7 +686,7 @@ Create an ignored freeze manifest with SHA-256, size and mtime for:
 
 Fail before Certification if that freeze changes after either backend run.
 
-- [ ] **Step 2: Create shared certification roots**
+- [x] **Step 2: Create shared certification roots**
 
 Under a fresh absolute official root, create:
 
@@ -708,7 +708,7 @@ foreach ($directory in @(
 The three run/results/claims variables are supplied together, as the controller
 requires. They must not overlap the build root or runtime rootfs.
 
-- [ ] **Step 3: Run Release Certification**
+- [x] **Step 3: Run Release Certification**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier certification -Domain arm64ec_exceptions -Live -AllowUnisolated -FastWorkers logical
@@ -718,7 +718,7 @@ Expected: one passing Certification-tier receipt with 1,018 selected nodes
 (the 994 Deep nodes plus 24 certification groups) and 36 published Release
 rows. The result root contains only `Release/...` official rows.
 
-- [ ] **Step 4: Run Debug Certification into the same result root**
+- [x] **Step 4: Run Debug Certification into the same result root**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Debug -Tier certification -Domain arm64ec_exceptions -Live -AllowUnisolated -FastWorkers logical
@@ -728,7 +728,7 @@ Expected: one passing Certification-tier receipt with 1,018 selected nodes
 and 36 Debug rows; the Release half is unchanged; the result root now contains
 exactly 72 files.
 
-- [ ] **Step 5: Independently verify each backend**
+- [x] **Step 5: Independently verify each backend**
 
 For each backend, run a new Python process with that backend's `LIBUNICORN_PATH`
 through the test module that wrote the certification rows. Its source SHA-256
@@ -755,7 +755,7 @@ Write the object exclusively as `Release-verified.json` or `Debug-verified.json`
 Each must contain exactly 36 records and the matching `build/Release/unicorn.dll`
 or `build/Debug/unicorn.dll` identity.
 
-- [ ] **Step 6: Aggregate exactly 72 rows**
+- [x] **Step 6: Aggregate exactly 72 rows**
 
 Call:
 
@@ -773,20 +773,20 @@ halves. Write `official-summary.json` with the two receipt paths, all 72 keys,
 the outer exits and the freeze manifest hash. Print exactly
 `Official compound matrix accepted: 72/72`.
 
-- [ ] **Step 7: Recheck the freeze**
+- [x] **Step 7: Recheck the freeze**
 
 Compare the Step 1 freeze after both Certification runs and after aggregation.
 Expected: 0 changed, 0 added, 0 removed across all official inputs. A drift is a
 stop condition even if every guest row passed.
 
-- [ ] **Step 8: Handle certification failures**
+- [x] **Step 8: Handle certification failures**
 
 A failure in a certification node follows Task 4's fix protocol. If code changes,
 freeze a new source revision and repeat both backend Certification runs from new
 exclusive roots. Never mix rows from revisions or relabel diagnostic rows as
 official.
 
-- [ ] **Step 9: Commit only classified fixes**
+- [x] **Step 9: Commit only classified fixes**
 
 No commit is required for a clean certification run. Any test/runtime fix made
 here is committed and review-gated, then both backend Certification runs and the
@@ -806,14 +806,14 @@ here is committed and review-gated, then both backend Certification runs and the
 - Consumes: the Task 5 Deep receipts, Task 6 72-row certification evidence and all reviewed Qiling/Unicorn commits.
 - Produces the final parent commits and a current documentation claim for the 14.52 exception matrix.
 
-- [ ] **Step 1: Prove the protected inputs did not change**
+- [x] **Step 1: Prove the protected inputs did not change**
 
 Re-read the same roots from Task 1 Step 1 into `source-fence-after.json`, also
 using an exclusive `FileMode.CreateNew` write. Compare the before/after path
 sets, SHA-256, size and mtime. Expected: same count, `changed 0`, `added 0`,
 `removed 0`. A difference is a stop condition, even if all SP3 gates passed.
 
-- [ ] **Step 2: Final Deep gate at final Qiling HEAD**
+- [x] **Step 2: Final Deep gate at final Qiling HEAD**
 
 After all Qiling code changes, rerun:
 
@@ -829,7 +829,7 @@ foreach ($backend in 'Release', 'Debug') {
 Both `arm64ec_exceptions` runs use the Task 6 official matrix build root. Core
 may report only the two accepted wchar skips.
 
-- [ ] **Step 3: Update README and support matrix**
+- [x] **Step 3: Update README and support matrix**
 
 In the README support section and
 `docs/windows-x64-arm64-support-matrix.md`:
@@ -842,7 +842,7 @@ In the README support section and
   and awaits 14.52 re-verification;
 - do not rewrite historical 2026-09 plan/spec documents.
 
-- [ ] **Step 4: Add execution Amendments**
+- [x] **Step 4: Add execution Amendments**
 
 In the spec's Amendments section record, with commit IDs and evidence directory
 names:
@@ -854,14 +854,14 @@ names:
 - the exact 72-row evidence root and source freeze result;
 - any user rulings made during execution.
 
-- [ ] **Step 5: Commit documents**
+- [x] **Step 5: Commit documents**
 
 ```powershell
 git add README.md docs/windows-x64-arm64-support-matrix.md docs/superpowers/specs/2026-11-22-arm64ec-exception-recharacterization-design.md
 git commit -m 'docs: record the MSVC 14.52 ARM64EC exception matrix'
 ```
 
-- [ ] **Step 6: Commit the Qiling gitlink**
+- [x] **Step 6: Commit the Qiling gitlink**
 
 ```powershell
 git -C Qiling status --short
@@ -875,7 +875,7 @@ git -C Unicorn status --short
 Expected: all three trees clean. `Unicorn` is added only if Task 4 or 5 made a
 reviewed Unicorn commit; otherwise it is unchanged.
 
-- [ ] **Step 7: Final review package**
+- [ ] **Step 7: Final review package** — status unverified
 
 Generate one review package from the SP3 base:
 

@@ -105,7 +105,7 @@ Node IDs are relative to `Qiling/`, for example `tests/test_pytest_markers.py::t
   - `tier_expression(tier)` now always ends with `and not explicit_only`.
 - Consumed by Task 3, which marks the TSVC guest tests.
 
-- [ ] **Step 1: Write the failing marker tests.** In `Qiling/tests/test_pytest_markers.py`, replace the body of `test_tier_expressions_keep_certification_out_of_smoke_and_deep` and `test_lane_expression_combines_tier_host_and_domain_filters`, and add one test after them:
+- [x] **Step 1: Write the failing marker tests.** In `Qiling/tests/test_pytest_markers.py`, replace the body of `test_tier_expressions_keep_certification_out_of_smoke_and_deep` and `test_lane_expression_combines_tier_host_and_domain_filters`, and add one test after them:
 
 ```python
 def test_tier_expressions_keep_certification_out_of_smoke_and_deep():
@@ -138,7 +138,7 @@ def test_explicit_only_is_an_exclusive_tier_marker():
             validate_marker_set(("guest", "explicit_only", conflicting, "domain_core"))
 ```
 
-- [ ] **Step 2: Write the failing lane test.** In `Qiling/tests/test_pytest_lane.py`, add this after `test_partition_nodes_rejects_an_explicit_elf_node`:
+- [x] **Step 2: Write the failing lane test.** In `Qiling/tests/test_pytest_lane.py`, add this after `test_partition_nodes_rejects_an_explicit_elf_node`:
 
 ```python
 @pytest.mark.parametrize("tier", ("smoke", "deep", "certification"))
@@ -155,7 +155,7 @@ def test_partition_nodes_selects_explicit_only_nodes_only_by_exact_id(tmp_path: 
     assert by_node == ((), (explicit["node_id"],))
 ```
 
-- [ ] **Step 3: Write the failing controller test.** In `Qiling/tests/test_pytest_workspace.py`, add this after `test_controller_plan_reports_the_effective_whole_run_wall_bound`:
+- [x] **Step 3: Write the failing controller test.** In `Qiling/tests/test_pytest_workspace.py`, add this after `test_controller_plan_reports_the_effective_whole_run_wall_bound`:
 
 ```python
 @pytest.mark.fast
@@ -187,7 +187,7 @@ The two `_controller_plan_only` calls need separate directories; the test create
     (tmp_path / "node").mkdir()
 ```
 
-- [ ] **Step 4: Run the new and changed tests and confirm RED.**
+- [x] **Step 4: Run the new and changed tests and confirm RED.**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -Node @(
@@ -207,7 +207,7 @@ Expected: FAIL.
 - `validate_marker_set` raises `unknown marker` or treats `explicit_only` as non-policy.
 - The lane and controller select the explicit node by tier.
 
-- [ ] **Step 5: Implement the marker.** In `Qiling/tests/support/markers.py`:
+- [x] **Step 5: Implement the marker.** In `Qiling/tests/support/markers.py`:
 
 ```python
 TIER_MARKERS = frozenset({"smoke", "certification", "explicit_only"})
@@ -245,7 +245,7 @@ In `Qiling/pyproject.toml`, add this line after `"certification: ..."` in `marke
 	"explicit_only: runs only when selected by exact node ID; excluded from every tier",
 ```
 
-- [ ] **Step 6: Implement lane partitioning.** In `Qiling/tests/tools/run_pytest_lane.py`, change the `CollectionItem` tier annotation at line ~67:
+- [x] **Step 6: Implement lane partitioning.** In `Qiling/tests/tools/run_pytest_lane.py`, change the `CollectionItem` tier annotation at line ~67:
 
 ```python
 	tier: Literal["deep", "smoke", "certification", "explicit_only"]
@@ -258,7 +258,7 @@ In `partition_nodes`, in the `else:` branch, insert this as its first statement,
 				continue
 ```
 
-- [ ] **Step 7: Implement controller selection.** In `.vscode/run-qiling-tests.ps1`, insert this as the first statement inside `function Test-TierSelection`, after its `param(...)`:
+- [x] **Step 7: Implement controller selection.** In `.vscode/run-qiling-tests.ps1`, insert this as the first statement inside `function Test-TierSelection`, after its `param(...)`:
 
 ```powershell
     if ($Item.tier -eq 'explicit_only') {
@@ -266,18 +266,18 @@ In `partition_nodes`, in the `else:` branch, insert this as its first statement,
     }
 ```
 
-- [ ] **Step 8: Update the Smoke manifest.** Add an entry from the template for each new fast node ID:
+- [x] **Step 8: Update the Smoke manifest.** Add an entry from the template for each new fast node ID:
   - the three `test_partition_nodes_selects_explicit_only_nodes_only_by_exact_id[...]` IDs;
   - the three `test_controller_selects_explicit_only_nodes_only_by_exact_id[...]` IDs;
   - `tests/test_pytest_markers.py::test_explicit_only_is_an_exclusive_tier_marker`.
 
 All use `domain_core`.
 
-- [ ] **Step 9: Document the marker.**
+- [x] **Step 9: Document the marker.**
   - In `docs/test-writing-practices.md`, add this to the tier marker list: "`explicit_only` excludes a node from Smoke, Deep and Certification; it runs only when its exact node ID is selected, for example by a dedicated task."
   - In `docs/testing-overview.md`, add the same sentence to the tier table text that follows the Smoke/Deep/Certification rows.
 
-- [ ] **Step 10: Run the tests and confirm GREEN.** Rerun the Step 4 command and the manifest and registration tests:
+- [x] **Step 10: Run the tests and confirm GREEN.** Rerun the Step 4 command and the manifest and registration tests:
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -Node @(
@@ -287,7 +287,7 @@ All use `domain_core`.
 
 Expected: all PASS. Repeat both commands with `-Backend Debug`.
 
-- [ ] **Step 11: Commit.**
+- [x] **Step 11: Commit.**
 
 ```powershell
 git -C Qiling add tests/support/markers.py pyproject.toml tests/tools/run_pytest_lane.py tests/test_pytest_markers.py tests/test_pytest_lane.py tests/test_pytest_workspace.py tests/manifests/local-smoke.json
@@ -311,7 +311,7 @@ git commit -m "test: select explicit-only nodes only by exact node id" -m "Co-au
   - run-plan fields `wall_bound_seconds` (0 when disabled) and `wall_bound` (`"disabled"` or `"enforced"`).
 - Consumed by Task 4, whose test tasks pass `-WallBoundSeconds 0`.
 
-- [ ] **Step 1: Write the failing test.** Replace the parametrisation and body of `test_controller_plan_reports_the_effective_whole_run_wall_bound`:
+- [x] **Step 1: Write the failing test.** Replace the parametrisation and body of `test_controller_plan_reports_the_effective_whole_run_wall_bound`:
 
 ```python
 @pytest.mark.fast
@@ -336,7 +336,7 @@ def test_controller_plan_reports_the_effective_whole_run_wall_bound(
     assert plan["wall_bound"] == mode
 ```
 
-- [ ] **Step 2: Run it and confirm RED.**
+- [x] **Step 2: Run it and confirm RED.**
 
 ```powershell
 $ids = @('smoke-900-300-enforced','smoke-25-25-enforced','deep-900-900-enforced','smoke-None-300-enforced','deep-None-21600-enforced','smoke-0-300-enforced','deep-0-0-disabled','certification-0-0-disabled') |
@@ -348,7 +348,7 @@ Expected: FAIL.
 - The 0 cases fail at the `ValidateRange(1, ...)` parameter check.
 - Every case fails `plan["wall_bound"]` with `KeyError`.
 
-- [ ] **Step 3: Implement.** In `.vscode/run-qiling-tests.ps1`, change the parameter:
+- [x] **Step 3: Implement.** In `.vscode/run-qiling-tests.ps1`, change the parameter:
 
 ```powershell
     # 0 disables the whole-run wall bound (Smoke still caps at 300 seconds).
@@ -376,13 +376,13 @@ In the plan document (the ordered hash containing `wall_bound_seconds = $WallBou
         wall_bound = $(if ($script:WallBoundDisabled) { 'disabled' } else { 'enforced' })
 ```
 
-- [ ] **Step 4: Update the Smoke manifest.**
+- [x] **Step 4: Update the Smoke manifest.**
   - Delete the five old IDs `...wall_bound[smoke-900-300]`, `[smoke-25-25]`, `[deep-900-900]`, `[smoke-None-300]` and `[deep-None-21600]`.
   - Add the eight new IDs listed in Step 2 using the template, with `domain_core`.
 
-- [ ] **Step 5: Run the tests and confirm GREEN.** Rerun the Step 2 command, plus `tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection`, on Release and Debug. Expected: PASS.
+- [x] **Step 5: Run the tests and confirm GREEN.** Rerun the Step 2 command, plus `tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection`, on Release and Debug. Expected: PASS.
 
-- [ ] **Step 6: Commit.**
+- [x] **Step 6: Commit.**
 
 ```powershell
 git -C Qiling add tests/test_pytest_workspace.py tests/manifests/local-smoke.json
@@ -423,7 +423,7 @@ git commit -m "test: let -WallBoundSeconds 0 disable the controller wall bound" 
   - The nodes `tests/test_windows_tsvc.py::test_tsvc_matches_golden[<variant>]` and `tests/test_windows_tsvc.py::test_tsvc_coverage[<variant>]` for all 8 variants. Their tier is `explicit_only`, their cost is `guest`, and their fixtures are `["arm64_windows_tsvc", "arm64ec_windows_tsvc"]`.
 - Consumed by Task 4: those node IDs.
 
-- [ ] **Step 1: Write the failing routing test.** In `Qiling/tests/test_pytest_markers.py`, change `test_tsvc_collection_routes_synthetic_and_guest_nodes_to_exact_tiers_and_fixtures`:
+- [x] **Step 1: Write the failing routing test.** In `Qiling/tests/test_pytest_markers.py`, change `test_tsvc_collection_routes_synthetic_and_guest_nodes_to_exact_tiers_and_fixtures`:
   - **Policy:** set both entries of `expected_guest_policy` to `"tier": "explicit_only"`.
   - **Per-item check:** replace `assert item["tier"] == "deep"` with `assert item["tier"] == "explicit_only"`.
   - **Node set:** append this after the `for item in items:` loop:
@@ -437,7 +437,7 @@ git commit -m "test: let -WallBoundSeconds 0 disable the controller wall bound" 
     }
 ```
 
-- [ ] **Step 2: Write the failing harness tests.** In `Qiling/tests/test_windows_tsvc.py`:
+- [x] **Step 2: Write the failing harness tests.** In `Qiling/tests/test_windows_tsvc.py`:
   - Delete the line `assert tsvc_support.accepted_tsvc_variants() == ()` (line ~3555).
   - Add these fast tests after `test_tsvc_guest_runner_enforces_execution_and_diagnostic_contracts`:
 
@@ -481,7 +481,7 @@ def test_tsvc_cli_has_no_guest_run_commands():
 
 The fake replaces `_run_tsvc`, so it records the value that `run_tsvc_guest` forwards. `run_tsvc_guest` translates `None` into Qiling's "no deadline" value, `0`, before forwarding (Step 5c). `_run_tsvc` keeps taking an `int` and passes it straight to `ql.run(timeout=...)`.
 
-- [ ] **Step 3: Write the failing golden-evaluation tests.** These replace the CLI-level `run` tests.
+- [x] **Step 3: Write the failing golden-evaluation tests.** These replace the CLI-level `run` tests.
   - Delete:
     - `test_tsvc_cli_validation_failure_preserves_guest_receipt`;
     - `test_tsvc_cli_cleanup_failure_does_not_replace_execution_receipt`;
@@ -539,7 +539,7 @@ def test_tsvc_golden_evaluation_reports_every_mismatched_loop(private_lane_temp_
     assert [item["name"] for item in evaluation.comparison["mismatches"]] == [EXPECTED_TSVC_LOOP_NAMES[-1]]
 ```
 
-- [ ] **Step 4: Run the tests and confirm RED.**
+- [x] **Step 4: Run the tests and confirm RED.**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -Node @(
@@ -563,7 +563,7 @@ Expected: FAIL.
 
 If collection reports a node ID as missing (parametrised IDs are generated by pytest), run `python -m pytest --collect-only -q tests/test_windows_tsvc.py -k "deadline"` from `Qiling/`, with `PYTHONPATH` set as in the workspace tasks, and use the printed IDs.
 
-- [ ] **Step 5: Implement the support changes.** In `Qiling/tests/support/tsvc.py`:
+- [x] **Step 5: Implement the support changes.** In `Qiling/tests/support/tsvc.py`:
 
   **5a. Policy.** Give both entries of `TSVC_GUEST_NODE_POLICY` the tier `"explicit_only"`:
 
@@ -649,7 +649,7 @@ def evaluate_tsvc_golden(
 
   Add `dataclass` to the `dataclasses` import if it is not imported yet.
 
-- [ ] **Step 6: Implement the CLI cleanup.** In `Qiling/tests/tools/tsvc.py`:
+- [x] **Step 6: Implement the CLI cleanup.** In `Qiling/tests/tools/tsvc.py`:
   - Delete `_evaluate_receipt`, `_execution_error`, `_run_result`, `_run_command` and `_baseline_command`.
   - In `_parser`, delete the `run` and `baseline` sub-parsers.
   - In `main`, delete the `if options.command == "run":` branch and the final `return _baseline_command(...)`, so `main` ends with the `golden` branch. Then add:
@@ -661,7 +661,7 @@ def evaluate_tsvc_golden(
   - Remove imports that are no longer used: `math`, `TsvcGuestConstructionError`, `TsvcGuestExecutionError`, `compare_tsvc_loops`, `parse_tsvc_output`, `select_tsvc_oracle`, `run_tsvc_guest`, `TSVC_BACKENDS`. Check each with `grep` in the file before removing it.
   - Keep `guest_runner` and `hardware_golden_path` in `TsvcCliServices`, because `_tsvc_cli_services` and the converted tests still use them. In `default_services`, keep `guest_runner=run_tsvc_guest` by importing `run_tsvc_guest` again if it was removed.
 
-- [ ] **Step 7: Implement the guest tests.** In `Qiling/tests/test_windows_tsvc.py`, replace everything from `_ACCEPTED_TSVC_VARIANTS = ...` to the end of `test_tsvc_coverage` with:
+- [x] **Step 7: Implement the guest tests.** In `Qiling/tests/test_windows_tsvc.py`, replace everything from `_ACCEPTED_TSVC_VARIANTS = ...` to the end of `test_tsvc_coverage` with:
 
 ```python
 def _tsvc_guest_policy(node_name: str):
@@ -719,7 +719,7 @@ def test_tsvc_coverage(variant: str):
 
 `TSVC_VARIANT_IDS` is already imported from `tests.support.tsvc` in this module. Add it to the import list if `grep` shows it missing.
 
-- [ ] **Step 8: Update the Smoke manifest.** Run the manifest test, then add each missing fast ID and delete each stale ID as it reports:
+- [x] **Step 8: Update the Smoke manifest.** Run the manifest test, then add each missing fast ID and delete each stale ID as it reports:
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -Node @('tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection')
@@ -734,7 +734,7 @@ def test_tsvc_coverage(variant: str):
 
   Use the domain `domain_windows_tsvc` for these entries.
 
-- [ ] **Step 9: Run the tests and confirm GREEN.** Rerun the Step 4 command, the Step 8 command, and these commands, on Release and Debug:
+- [x] **Step 9: Run the tests and confirm GREEN.** Rerun the Step 4 command, the Step 8 command, and these commands, on Release and Debug:
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -Domain windows_tsvc
@@ -748,7 +748,7 @@ Expected:
 
 Record the domain run's executed count in the commit message body.
 
-- [ ] **Step 10: Commit.**
+- [x] **Step 10: Commit.**
 
 ```powershell
 git -C Qiling add tests/support/tsvc.py tests/tools/tsvc.py tests/test_windows_tsvc.py tests/test_pytest_markers.py tests/manifests/local-smoke.json
@@ -780,7 +780,7 @@ git commit -m "chore: update Qiling TSVC guest tests" -m "Co-authored-by: Copilo
   - the node IDs `tests/test_windows_tsvc.py::test_tsvc_matches_golden[<variant>]` and `::test_tsvc_coverage[<variant>]` (Task 3).
 - Produces the task labels listed in the spec.
 
-- [ ] **Step 1: Write the failing task test.** In `Qiling/tests/test_pytest_workspace.py`, edit `test_workspace_pytest_tasks_route_each_tier_and_domain_once`:
+- [x] **Step 1: Write the failing task test.** In `Qiling/tests/test_pytest_workspace.py`, edit `test_workspace_pytest_tasks_route_each_tier_and_domain_once`:
   - Remove `"Windows TSVC": "windows_tsvc",` from `domains`.
   - In `expected_qiling`, delete the line `*(f"Test/Qiling/Windows TSVC/{configuration}/AllowUnisolated" ...)` and add `*_expected_tsvc_test_labels()`.
   - Delete:
@@ -903,7 +903,7 @@ Argument shapes, verified on 2026-12-06 against the controller's
   parameter, and a comma-joined value stays one literal string. Both cases fail
   with "Exact node IDs missing".
 
-- [ ] **Step 2: Run the tests and confirm RED.**
+- [x] **Step 2: Run the tests and confirm RED.**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -Node @(
@@ -915,7 +915,7 @@ Argument shapes, verified on 2026-12-06 against the controller's
 
 Expected: FAIL, because the old labels are present and the new labels are missing.
 
-- [ ] **Step 3: Edit `tasks.json`.**
+- [x] **Step 3: Edit `tasks.json`.**
   - Delete the 6 old TSVC run/test tasks and the `windowsTsvcVariant` input.
   - Add the 52 tasks where the deleted ones were, in this order:
     1. Run tasks: for each variant in the `_TSVC_VARIANTS` order, the `Release` task then the `Debug` task.
@@ -1009,9 +1009,9 @@ Expected: FAIL, because the old labels are present and the new labels are missin
   Step 1 builds the exact expected `-Command` string, so check every edit
   against it.
 
-- [ ] **Step 4: Update the Smoke manifest.** Add the two `test_workspace_tsvc_tasks_cover_each_variant_and_backend_once[...]` IDs using the template, with `domain_core`. Check the result with the manifest test command from Task 3 Step 8.
+- [x] **Step 4: Update the Smoke manifest.** Add the two `test_workspace_tsvc_tasks_cover_each_variant_and_backend_once[...]` IDs using the template, with `domain_core`. Check the result with the manifest test command from Task 3 Step 8.
 
-- [ ] **Step 5: Update the docs.**
+- [x] **Step 5: Update the docs.**
   - **`docs/testing-overview.md`, task table:** replace the `Test/Qiling/Windows TSVC/{Release,Debug}` row with these rows:
     - `Run/TSVC/<variant>/{Release,Debug}`: plain `qltool` emulation, no time bound.
     - `Test/Qiling/Windows TSVC/<variant|All>/{Release,Debug}`: golden guest tests, unisolated, no time bound.
@@ -1019,7 +1019,7 @@ Expected: FAIL, because the old labels are present and the new labels are missin
   - **`docs/testing-overview.md`, "TSVC Phase 1 boundary" section:** replace the sentence about `accepted_tsvc_variants()` with: "The TSVC guest tests cover all eight variants and are `explicit_only`: only the TSVC test tasks run them."
   - **`docs/superpowers/specs/2026-11-19-windows-arm64-tsvc-e2e-design.md`, task table:** replace the `Run/Windows TSVC/...` and `Test/Qiling/Windows TSVC/...` rows with the line "Superseded by [TSVC Run and Test Tasks Design](2026-12-06-tsvc-run-tasks-design.md)."
 
-- [ ] **Step 6: Run the tests and confirm GREEN.** Rerun the Step 2 command and the manifest test on Release and Debug, and run this JSON validity check:
+- [x] **Step 6: Run the tests and confirm GREEN.** Rerun the Step 2 command and the manifest test on Release and Debug, and run this JSON validity check:
 
 ```powershell
 python -c "import json;json.load(open(r'.vscode\tasks.json',encoding='utf-8'));print('ok')"
@@ -1027,7 +1027,7 @@ python -c "import json;json.load(open(r'.vscode\tasks.json',encoding='utf-8'));p
 
 Expected: all pass, and the check prints `ok`.
 
-- [ ] **Step 7: Commit.**
+- [x] **Step 7: Commit.**
 
 ```powershell
 git -C Qiling add tests/test_pytest_workspace.py tests/manifests/local-smoke.json
@@ -1042,7 +1042,7 @@ git commit -m "build: add per-variant TSVC run and test tasks" -m "Co-authored-b
 
 No code changes. This task confirms that the delivered tasks work. It does not validate the emulator.
 
-- [ ] **Step 1: Run the fast suites on both backends.** For each of `Release` and `Debug`:
+- [x] **Step 1: Run the fast suites on both backends.** For each of `Release` and `Debug`:
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -Domain windows_tsvc
@@ -1053,7 +1053,7 @@ Expected:
 - The domain run passes, apart from the known registry-test failure at base.
 - The Smoke run passes within its 300-second cap.
 
-- [ ] **Step 2: Check that no tier selects a guest node.** For each of `smoke`, `deep` and `certification`:
+- [x] **Step 2: Check that no tier selects a guest node.** For each of `smoke`, `deep` and `certification`:
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier certification -PlanOnly -PlanPath build\qlp\cert-plan.json
@@ -1062,7 +1062,7 @@ python -c "import json;p=json.load(open(r'build\qlp\cert-plan.json',encoding='ut
 
 Expected: `0` for every tier.
 
-- [ ] **Step 3: Run one Run task.** In VS Code, run `Run/TSVC/arm64-mt-precise/Release`, or run the same command from a terminal:
+- [x] **Step 3: Run one Run task.** In VS Code, run `Run/TSVC/arm64-mt-precise/Release`, or run the same command from a terminal:
 
 ```powershell
 $env:PYTHONPATH="$PWD\Qiling;$PWD\Unicorn\bindings\python"; $env:LIBUNICORN_PATH="$PWD\build\Release"
@@ -1074,14 +1074,14 @@ Expected:
 - The run ends when TSVC exits or when it reaches an emulator gap.
 - Record the last loop printed, the exit code and the wall time.
 
-- [ ] **Step 4: Run one test task.** Run `Test/Qiling/Windows TSVC/arm64-mt-precise/Release`, or the same controller command from its `args`.
+- [x] **Step 4: Run one test task.** Run `Test/Qiling/Windows TSVC/arm64-mt-precise/Release`, or the same controller command from its `args`.
 
 Expected:
 - One controller receipt under `build/test-runs/qiling/`, with `wall_bound: "disabled"` in its plan.
 - The node passes, or fails with a mismatch list or stop details.
 - Record the outcome and the receipt path. An emulator gap is an expected, recorded result, not a failure of this plan.
 
-- [ ] **Step 5: Report.** Summarise the results of Steps 1–4. Include:
+- [x] **Step 5: Report.** Summarise the results of Steps 1–4. Include:
   - the receipt paths;
   - the Run task's last loop and exit code;
   - the test task's outcome.

@@ -60,7 +60,7 @@
 - `_run_result` attaches the receipt from any `TsvcGuestExecutionError` before appending a separate `cleanup_error`.
 - A cleanup failure cannot change `stage`, `stop_reason`, `loops`, `instruction_count`, `wall_time_seconds`, coverage, stop diagnostics, or `raw_stdout_base64`.
 
-- [ ] **Step 1: Write failing receipt tests**
+- [x] **Step 1: Write failing receipt tests**
 
 Add tests proving:
 
@@ -71,24 +71,24 @@ Add tests proving:
 3. a construction failure remains `stage=construction` with no fabricated
    run-time fields.
 
-- [ ] **Step 2: Run the exact tests to verify red**
+- [x] **Step 2: Run the exact tests to verify red**
 
 Run the three nodes through Release and Debug Smoke. Expected: the ordinary
 comparison failure loses raw stdout and cleanup replacement hides the run
 receipt.
 
-- [ ] **Step 3: Extract one receipt serializer**
+- [x] **Step 3: Extract one receipt serializer**
 
 Implement `GuestReceipt.to_result_fields()` and route success, validation failure,
 execution exception, and cleanup exception through it. Store secondary cleanup
 errors under `cleanup_error`.
 
-- [ ] **Step 4: Run the receipt tests**
+- [x] **Step 4: Run the receipt tests**
 
 Expected: all focused nodes pass on Release and Debug, with byte-for-byte raw
 stdout round trips.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Commit in Qiling, update the parent gitlink, and include the required
 Co-authored-by trailer.
@@ -110,30 +110,30 @@ Co-authored-by trailer.
 - `_load_tsvc_full_coverage` reads and hashes both files once, then builds the
   C2 reference from those snapshots.
 
-- [ ] **Step 1: Write the TOCTOU regression**
+- [x] **Step 1: Write the TOCTOU regression**
 
 Create a full build in a private root, make the live map change between the
 first digest read and a second read in the old implementation, and assert the
 reference either matches the first verified snapshot or fails before guest
 execution. The test must detect a full-only form changing after validation.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the exact host-tool node in Deep. Expected: the old code consumes the
 mutated live map after validation.
 
-- [ ] **Step 3: Disassemble from verified snapshots**
+- [x] **Step 3: Disassemble from verified snapshots**
 
 Read executable and map bytes exactly once, verify both digests, and parse from
 those immutable values. Never reopen either reference path during reference
 construction.
 
-- [ ] **Step 4: Run focused and real-build checks**
+- [x] **Step 4: Run focused and real-build checks**
 
 Run the synthetic node plus the real 17-output C1/C2 contract on Release and
 Debug. Expected: both pass and the tamper mutation is rejected.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Commit in Qiling and update the parent gitlink.
 
@@ -151,29 +151,29 @@ Commit in Qiling and update the parent gitlink.
   validated input, index, manifest, executable, map, or PDB.
 - Failure writes no bytes and leaves the validated bundle unchanged.
 
-- [ ] **Step 1: Write failing collision tests**
+- [x] **Step 1: Write failing collision tests**
 
 Run export on private roots with destinations equal to `samples.json`,
 `<variant>/build.json`, and a validated artifact. Assert byte-for-byte
 preservation and a nonzero exit.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the exact Deep collector node. Expected: the old function overwrites at
 least `samples.json`.
 
-- [ ] **Step 3: Add destination admission**
+- [x] **Step 3: Add destination admission**
 
 Resolve the destination and every validated bundle path. Reject equality or
 containment inside the validated build tree before `Set-Content`.
 
-- [ ] **Step 4: Run collector contracts**
+- [x] **Step 4: Run collector contracts**
 
 Run all TSVC hardware collector nodes on Release and Debug. Expected: collision
 tests pass, ordinary out-of-tree export remains valid, and import/relocation
 tests remain green.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 Commit only the collector and Qiling test/gitlink changes.
 
@@ -194,16 +194,16 @@ Commit only the collector and Qiling test/gitlink changes.
   time for `_run_tsvc`, `hook_winapi`, `HybridCoordinator._run_once`, hook
   callbacks, Capstone decode, and Python CRT audit, plus loop prefix.
 
-- [ ] **Step 1: Write the profile-contract tests**
+- [x] **Step 1: Write the profile-contract tests**
 
 Use a synthetic runner to assert each named control changes exactly one
 instrumentation switch, emits all counters, and refuses an unbounded run.
 
-- [ ] **Step 2: Run the tests to verify red**
+- [x] **Step 2: Run the tests to verify red**
 
 Expected: `profile_tsvc.py` and the instrumentation model are absent.
 
-- [ ] **Step 3: Add named controls and profiler**
+- [x] **Step 3: Add named controls and profiler**
 
 Move TSVC-only instrumentation switches behind explicit runner options. The
 ordinary guest path retains current full instrumentation. The profiler runs
@@ -216,19 +216,19 @@ guest seconds with:
 4. no coverage hooks;
 5. only parser/exit observer.
 
-- [ ] **Step 4: Produce controlled measurements**
+- [x] **Step 4: Produce controlled measurements**
 
 Run each control one at a time on the local host. Record command, backend,
 variant, wall time, instructions, loop prefix, hook counts, and top 20 Python
 profiles. Do not treat the instrumented matrix as acceptance evidence.
 
-- [ ] **Step 5: Write the diagnosis into the baseline**
+- [x] **Step 5: Write the diagnosis into the baseline**
 
 For native and ARM64EC independently, classify the largest time category and
 state whether the result confirms G1 or G3. If neither is confirmed, stop this
 plan before Task 5 and name the smallest next profiler change.
 
-- [ ] **Step 6: Commit the profiler and receipts**
+- [x] **Step 6: Commit the profiler and receipts**
 
 Commit code/docs; do not admit variants or change measurements.
 
@@ -253,37 +253,37 @@ Commit code/docs; do not admit variants or change measurements.
 - CALL override, native-CRT, exception, observer, and ARM64EC alias precedence
   remain identical to the existing `hook_winapi`.
 
-- [ ] **Step 1: Write dispatch lifecycle tests**
+- [x] **Step 1: Write dispatch lifecycle tests**
 
 Add failing Qiling tests for initial imports, forwarded exports, delayed DLL
 load, unload/reload, rebinding, ordinal API, CALL override, native-CRT bypass,
 and ARM64EC aliases. Assert no global WinAPI code hook exists after load.
 
-- [ ] **Step 2: Run the exact tests to verify red**
+- [x] **Step 2: Run the exact tests to verify red**
 
 Expected: initial native load still has one global code hook and published
 symbols have no owned address hooks.
 
-- [ ] **Step 3: Add loader-owned publication journal**
+- [x] **Step 3: Add loader-owned publication journal**
 
 Wire hook installation/removal into the same journal transactions as
 `import_symbols` and aliases. Do not duplicate entry lookup or dispatch policy;
 address callbacks call the existing `hook_winapi` logic.
 
-- [ ] **Step 4: Measure the isolated native control**
+- [x] **Step 4: Measure the isolated native control**
 
 Rerun `arm64-mt-precise` and `arm64-md-precise` 30-second profiles on Release
 and Debug. Require instructions/second, Python cumulative hook time, and loop
 progress to be reported for before/after receipts. Acceptance requires a
 measurable improvement, not a fixed target.
 
-- [ ] **Step 5: Run Windows regression domains**
+- [x] **Step 5: Run Windows regression domains**
 
 Run focused ARM64 native, ARM64EC dispatch, and TSVC Smoke/Deep selections on
 both backends. Expected: all existing dispatch precedence tests and TSVC
 contracts pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit inside Qiling, update the parent gitlink, and record the G1 evidence in
 the support matrix only if the controlled profile confirms it.
@@ -302,19 +302,19 @@ the support matrix only if the controlled profile confirms it.
 - It defines a block-granular `_run_once` strategy and a certification-preserving
   rollback/validation plan.
 
-- [ ] **Step 1: Confirm the evidence boundary**
+- [x] **Step 1: Confirm the evidence boundary**
 
 Use the Task 4 ARM64EC profile to show time distribution between Python
 decoding, `_run_once` iteration, boundary routing, helper servicing, exception
 continuations, and Unicorn engine execution.
 
-- [ ] **Step 2: Write the ARM64EC design addendum**
+- [x] **Step 2: Write the ARM64EC design addendum**
 
 Propose at most three execution strategies, select one, and include a regression
 matrix covering every existing ARM64EC compound-exception identity. Do not edit
 `arm64ec.py` in this plan.
 
-- [ ] **Step 3: Obtain approval before implementation**
+- [x] **Step 3: Obtain approval before implementation**
 
 Stop after the addendum and request review. The subsequent plan implements the
 approved strategy in Qiling and requires the ARM64EC exception matrix on both

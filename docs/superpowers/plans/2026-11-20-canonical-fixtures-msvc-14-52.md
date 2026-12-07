@@ -162,7 +162,7 @@ test domains pass on that baseline with no Visual Studio 2022 dependency.
   - the Release baseline of each domain: outcome, evidence directory, counts,
     failing node IDs and the classification of each failure.
 
-- [ ] **Step 1: Confirm the starting state**
+- [ ] **Step 1: Confirm the starting state** — status unverified
 
 ```powershell
 $env:PATH = 'C:\Users\Blackhex\AppData\Local\Programs\PowerShell\7;' + $env:PATH
@@ -192,7 +192,7 @@ Expected:
 Any differing file is a stop condition, because then the 14.44 fixtures are not
 intact.
 
-- [ ] **Step 2: Run the pre-check nodes on both backends**
+- [x] **Step 2: Run the pre-check nodes on both backends**
 
 Each node starts a real `QLWinSingleTest` child for one converted workload:
 
@@ -240,7 +240,7 @@ If a run fails, read each failed node's outcome in `lane.json` and its log:
 Then rerun the nodes that are not deferred, on both backends, until each passes.
 The report needs a passing receipt for every node that is not deferred.
 
-- [ ] **Step 3: Run the Release baseline**
+- [ ] **Step 3: Run the Release baseline** — status unverified
 
 ```powershell
 foreach ($domain in 'windows_arm64_c_mt', 'windows_arm64_c_md', 'arm64ec_foundation', 'arm64ec_runtime') {
@@ -258,7 +258,7 @@ Expected: any outcome. Record for each domain:
 - the failing node IDs;
 - whether the heavy phase ran.
 
-- [ ] **Step 4: Classify each baseline failure**
+- [ ] **Step 4: Classify each baseline failure** — status unverified
 
 Read each failing node's traceback, then put the failure in one of three
 classes:
@@ -277,7 +277,7 @@ classes:
 3. **Anything else**, or a failure you cannot place: stop and report
    NEEDS_CONTEXT.
 
-- [ ] **Step 5: Fix the Python 3.15 failures**
+- [x] **Step 5: Fix the Python 3.15 failures**
 
 Skip this step when Step 4 found none. For each failure, follow
 superpowers:test-driven-development and superpowers:systematic-debugging:
@@ -291,7 +291,7 @@ superpowers:test-driven-development and superpowers:systematic-debugging:
 
 Stop with NEEDS_CONTEXT if a fix needs a new dependency or a policy decision.
 
-- [ ] **Step 6: Write the report**
+- [ ] **Step 6: Write the report** — status unverified
 
 Include:
 - the Step 1 output;
@@ -342,7 +342,7 @@ Include:
 - What Task 4 relies on: the regenerated `arm64_windows_md` manifest records the
   source of `vcruntime140.dll` inside the looked-up directory.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `Qiling/tests/test_pytest_workspace.py`, find this anchor:
 
@@ -564,7 +564,7 @@ looked-up directory is a real Program Files path. The script protects the same
 `$VcRuntimeDirectory` variable either way. The C sample set reports every
 overlap with its existing message.
 
-- [ ] **Step 2: Add the setup script to the contract test**
+- [x] **Step 2: Add the setup script to the contract test**
 
 In the same contract test, find this text:
 
@@ -608,7 +608,7 @@ Replace it with:
         for retired in ("2022", "14.44", "VC143", "Community", "Visual Studio 17"):
 ```
 
-- [ ] **Step 3: Run the new tests to verify they fail**
+- [x] **Step 3: Run the new tests to verify they fail**
 
 ```powershell
 $env:PATH = 'C:\Users\Blackhex\AppData\Local\Programs\PowerShell\7;' + $env:PATH
@@ -642,7 +642,7 @@ Expected: `outcome: failed`. In `lane.json`, the outcomes are these:
 The contract test is fast. If the controller stops after the fast wave, rerun
 the list without the contract test to get the other outcomes.
 
-- [ ] **Step 4: Implement the lookup**
+- [x] **Step 4: Implement the lookup**
 
 In `.vscode/setup-windows-arm64-md.ps1`, find this line:
 
@@ -751,7 +751,7 @@ Replace it with:
 Do not add or remove any `Join-Path $workspace '.venv/Scripts/python.exe'`
 expression. The runtime setup tests count exactly two of them.
 
-- [ ] **Step 5: Run the new tests and the existing setup tests to verify they pass**
+- [x] **Step 5: Run the new tests and the existing setup tests to verify they pass**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node $lookupNodes -Live -AllowUnisolated -FastWorkers logical
@@ -776,7 +776,7 @@ Expected: both runs print `outcome: passed`.
 - If Task 1 recorded any of these setup nodes as expected RED, note that it is
   now green.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git -C Qiling add tests/test_pytest_workspace.py
@@ -813,7 +813,7 @@ Expected:
   - the seven fixture test files and their three support modules;
   - `test_pytest_lane.py`.
 
-- [ ] **Step 1: Extend the retired-name scan**
+- [x] **Step 1: Extend the retired-name scan**
 
 In `Qiling/tests/test_pytest_workspace.py`, find this anchor:
 
@@ -852,7 +852,7 @@ Replace it with:
     for name, text in environment.items():
 ```
 
-- [ ] **Step 2: Run the contract test to verify it fails**
+- [x] **Step 2: Run the contract test to verify it fails**
 
 ```powershell
 $env:PATH = 'C:\Users\Blackhex\AppData\Local\Programs\PowerShell\7;' + $env:PATH
@@ -864,7 +864,7 @@ $contract = @('tests/test_pytest_workspace.py::test_visual_studio_consumers_shar
 Expected: `outcome: failed`, with
 `test_windows_arm64ec_integration.py still names 14.44` in the log.
 
-- [ ] **Step 3: Port the fake toolset trees**
+- [x] **Step 3: Port the fake toolset trees**
 
 These are exact replacements. Each old line occurs once.
 
@@ -893,13 +893,13 @@ In `Qiling/tests/test_windows_arm64ec_integration.py`:
 | `            'toolsetDirectory': 'C:/fake/toolset/14.44.00000',` | `            'toolsetDirectory': 'C:/fake/toolset/14.52.00000',` |
 | `            'toolsetVersion': '14.44.00000',` | `            'toolsetVersion': '14.52.00000',` |
 
-- [ ] **Step 4: Update the sample README**
+- [x] **Step 4: Update the sample README**
 
 In `Qiling/examples/src/windows/except/README`, replace
 `Compile with MSVC (Visual Studio 2022)` with
 `Compile with MSVC (Visual Studio Build Tools 2026)`.
 
-- [ ] **Step 5: Run the contract and the ported tests to verify they pass**
+- [x] **Step 5: Run the contract and the ported tests to verify they pass**
 
 ```powershell
 $ported = @(
@@ -954,7 +954,7 @@ no canonical fixture.
 
 Expected: both runs print `outcome: passed`.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git -C Qiling add tests/test_pytest_workspace.py tests/test_pytest_lane.py tests/test_windows_arm64ec_integration.py examples/src/windows/except/README
@@ -986,7 +986,7 @@ Expected: the commit succeeds and the Qiling status is empty.
     unchanged Windows identities, the archive check and the deferred
     pre-check receipts.
 
-- [ ] **Step 1: Set the environment**
+- [x] **Step 1: Set the environment**
 
 ```powershell
 $env:PATH = 'C:\Users\Blackhex\AppData\Local\Programs\PowerShell\7;' + $env:PATH
@@ -995,7 +995,7 @@ $env:PYTHONPATH = (Resolve-Path 'Unicorn/bindings/python').Path
 $env:LIBUNICORN_PATH = (Resolve-Path 'build/Release').Path
 ```
 
-- [ ] **Step 2: Rebuild the guests**
+- [x] **Step 2: Rebuild the guests**
 
 ```powershell
 foreach ($arguments in @(@(), @('-RuntimeLibrary', 'MD'), @('-SampleSet', 'Cpp'), @('-SampleSet', 'Arm64EC'), @('-SampleSet', 'Arm64ECRuntime'))) {
@@ -1013,7 +1013,7 @@ Expected:
 - Five `build [...] exit 0` lines.
 - In the last line, `naming 14.44: 0`, and the two other counts are above 0.
 
-- [ ] **Step 3: Regenerate the closures**
+- [x] **Step 3: Regenerate the closures**
 
 ```powershell
 pwsh -NoProfile -File .vscode\setup-windows-arm64-md.ps1 -Overwrite
@@ -1049,7 +1049,7 @@ Expected:
 - The directory line reads
   `VC runtime directory: C:\Program Files (x86)\Microsoft Visual Studio\18\BuildTools\VC\Redist\MSVC\14.52.37025\arm64\Microsoft.VC145.CRT`.
 
-- [ ] **Step 4: Verify every fixture**
+- [x] **Step 4: Verify every fixture**
 
 ```powershell
 .\.venv\Scripts\python.exe Qiling\examples\scripts\dllscollector.py --arch arm64 --rootfs Qiling\examples\rootfs\arm64_windows --sample build\guests\arm64_windows\hello.exe --verify-only
@@ -1067,7 +1067,7 @@ Expected: six `exit 0` lines.
 A static rootfs that does not verify against the new `hello.exe` is a stop
 condition. Never rerun its acquisition.
 
-- [ ] **Step 5: Record the identities and check the unchanged files**
+- [x] **Step 5: Record the identities and check the unchanged files**
 
 ```powershell
 $build = Get-Content -LiteralPath build/guests/arm64_windows/build.json -Raw | ConvertFrom-Json
@@ -1115,7 +1115,7 @@ Expected:
 A changed or added file is a stop condition. It means the closure's Windows DLL
 set or registry hives differ.
 
-- [ ] **Step 6: Run the deferred pre-check nodes**
+- [ ] **Step 6: Run the deferred pre-check nodes** — status unverified
 
 Skip this step when Task 1 deferred no node. Otherwise, set `$deferred` to the
 node IDs that Task 1 recorded as deferred, and run:
@@ -1131,7 +1131,7 @@ Expected: both runs print `outcome: passed`.
 A pickling error is a stop condition. Any other failure goes to Task 5's
 failure handling, together with its evidence.
 
-- [ ] **Step 7: Write the report**
+- [ ] **Step 7: Write the report** — status unverified
 
 Include:
 - the output of Steps 2 to 5;
@@ -1151,7 +1151,7 @@ Include:
 - Produces: passing receipts for every gate run on both backends. Task 6 and
   the final review use them.
 
-- [ ] **Step 1: Run the Release gate**
+- [x] **Step 1: Run the Release gate**
 
 ```powershell
 $env:PATH = 'C:\Users\Blackhex\AppData\Local\Programs\PowerShell\7;' + $env:PATH
@@ -1168,7 +1168,7 @@ foreach ($tier in 'smoke', 'certification') {
 
 Expected: fourteen runs, each printing `outcome: passed`.
 
-- [ ] **Step 2: Run the Debug gate**
+- [x] **Step 2: Run the Debug gate**
 
 ```powershell
 foreach ($domain in 'windows_arm64_c_mt', 'windows_arm64_c_md', 'arm64ec_foundation', 'arm64ec_runtime', 'core', 'windows_pe') {
@@ -1210,7 +1210,7 @@ Expected: fourteen runs, each printing `outcome: passed`.
    applies, stop and report NEEDS_CONTEXT. Do not restore the archive yourself:
    the coordinator applies the spec's Rollback section.
 
-- [ ] **Step 3: Write the report**
+- [ ] **Step 3: Write the report** — status unverified
 
 Include:
 - a table of all 28 runs, with backend, tier, domain, outcome, evidence
@@ -1239,7 +1239,7 @@ Use the identities that Task 4 Step 5 recorded. The text below assumes the
 expected values: toolset `14.52.37025`, SDK `10.0.28000.0` and VC runtime
 `14.52.37029.0`.
 
-- [ ] **Step 1: Rewrite the README fixture warning**
+- [x] **Step 1: Rewrite the README fixture warning**
 
 In `README.md`, replace the paragraph at lines 59 to 70. It begins with
 "The canonical guest fixtures in" and ends with
@@ -1265,7 +1265,7 @@ fixtures are characterized on MSVC 14.52. A copy of the MSVC 14.44 fixtures,
 with a `SHA256SUMS.txt` manifest, is in `build/fixture-archive-msvc14.44/`.
 ```
 
-- [ ] **Step 2: Update the README retained runtime facts**
+- [x] **Step 2: Update the README retained runtime facts**
 
 In `README.md`, replace:
 
@@ -1285,7 +1285,7 @@ with:
   `msvcp140.dll` and `vcruntime140.dll` have file version `14.52.37029.0`.
 ```
 
-- [ ] **Step 3: Update the support matrix**
+- [x] **Step 3: Update the support matrix**
 
 In `docs/windows-x64-arm64-support-matrix.md`, replace:
 
@@ -1309,7 +1309,7 @@ exception row was characterized on the earlier MSVC 14.44 builds and has not
 been re-verified on MSVC 14.52.
 ```
 
-- [ ] **Step 4: Rerun Smoke core on both backends**
+- [x] **Step 4: Rerun Smoke core on both backends**
 
 ```powershell
 $env:PATH = 'C:\Users\Blackhex\AppData\Local\Programs\PowerShell\7;' + $env:PATH
@@ -1321,7 +1321,7 @@ foreach ($backend in 'Release', 'Debug') {
 
 Expected: both runs print `outcome: passed`.
 
-- [ ] **Step 5: Commit the documents and the gitlinks**
+- [x] **Step 5: Commit the documents and the gitlinks**
 
 ```powershell
 git add README.md docs/windows-x64-arm64-support-matrix.md

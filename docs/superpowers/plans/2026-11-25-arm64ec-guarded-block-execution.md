@@ -69,35 +69,35 @@
 - `HybridCoordinator.plan_block(address, limit) -> Optional[HybridBlockPlan]`.
 - `HybridCoordinator.block_telemetry() -> Mapping[str, int]`.
 
-- [ ] **Step 1: Write planner contract tests**
+- [x] **Step 1: Write planner contract tests**
 
 Add synthetic tests for a same-ISA straight-line prefix, call/jump/ret terminators,
 helper/sentinel stop, range end, count cap, byte mismatch, and unsupported
 repeat. Assert each ineligible case returns a named scalar fallback reason.
 
-- [ ] **Step 2: Run the planner tests to verify red**
+- [x] **Step 2: Run the planner tests to verify red**
 
 Run the exact focused Release and Debug node list. Expected: the plan model and
 planner APIs do not exist.
 
-- [ ] **Step 3: Implement pure planning and bounded cache**
+- [x] **Step 3: Implement pure planning and bounded cache**
 
 Decode through `self.decode_one()` without executing. Stop before every
 terminator and coordinator boundary. Build immutable instruction fingerprints.
 Add a process-local LRU capped at 8,192 entries keyed exactly by the design.
 
-- [ ] **Step 4: Add diagnostics without changing execution**
+- [x] **Step 4: Add diagnostics without changing execution**
 
 Expose counters for cache hits/misses, planning length, fallback reasons,
 entered/completed prefixes, and scalar engine entries. `_run_once` still always
 executes the scalar path.
 
-- [ ] **Step 5: Run planner and exception-focused tests**
+- [x] **Step 5: Run planner and exception-focused tests**
 
 Run the new planner tests and the current ARM64EC focused coordinator tests on
 both backends. Expected: no execution behavior changes.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit inside Qiling and update the parent gitlink.
 
@@ -119,7 +119,7 @@ Commit inside Qiling and update the parent gitlink.
   `before_executable_mutation(...)` either stop at a clean next boundary or
   mark the active plan `mutation-partial`.
 
-- [ ] **Step 1: Write barrier tests**
+- [x] **Step 1: Write barrier tests**
 
 Use synthetic active plans and mutate hook registration, map/protect/unmap,
 host write, and executable guest-write paths. Assert:
@@ -129,28 +129,28 @@ host write, and executable guest-write paths. Assert:
 3. failed writes still invalidate plans;
 4. `before_resume()` retains current dirty-page invalidation.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the exact barrier node list on both backends. Expected: no generation
 counter or active-plan barrier exists.
 
-- [ ] **Step 3: Add monotonic generations**
+- [x] **Step 3: Add monotonic generations**
 
 Publish hook and executable-page generations at the mutation sites. Hook
 eligibility is based on the generation captured in each plan.
 
-- [ ] **Step 4: Wire active-plan barriers**
+- [x] **Step 4: Wire active-plan barriers**
 
 Before an overlapping mutation, abort the active plan and call the active
 engine's `emu_stop()` according to the design. Store stop and mutation
 provenance. Never perform rollback replay.
 
-- [ ] **Step 5: Run barrier and memory regressions**
+- [x] **Step 5: Run barrier and memory regressions**
 
 Run focused ARM64EC, hook, memory, and loader mutation nodes on Release and
 Debug. Expected: all existing scalar behavior remains unchanged.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit in Qiling and update the parent gitlink.
 
@@ -170,35 +170,35 @@ Commit in Qiling and update the parent gitlink.
 - Any shadow mismatch raises the exact focused test failure and does not change
   guest execution authority.
 
-- [ ] **Step 1: Write shadow-equivalence tests**
+- [x] **Step 1: Write shadow-equivalence tests**
 
 Add scalar tests that compare each eligible plan with actual entered/completed
 boundaries for straight-line, helper, sentinel, call, ret, jump, count
 exhaustion, deadline timeout, stop/exit overwrite, scheduled call, continuation,
 and callback-stop cases.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run the focused shadow node list. Expected: the coordinator has no shadow
 record or comparison API.
 
-- [ ] **Step 3: Implement shadow observation**
+- [x] **Step 3: Implement shadow observation**
 
 Plan before scalar execution, then observe the existing private code hook and
 post-slice state. Do not alter engine `count` or stop behavior.
 
-- [ ] **Step 4: Assert scalar compatibility**
+- [x] **Step 4: Assert scalar compatibility**
 
 Treat address/size, flow, stack category, generation, stop reason, entered
 prefix and completed prefix mismatches as failures. Verify repeated strings and
 unmapped/hybrid transition cases stay ineligible.
 
-- [ ] **Step 5: Run shadow suites**
+- [x] **Step 5: Run shadow suites**
 
 Run the coordinator, context continuation, and ARM64EC focused tests on both
 backends. Expected: scalar execution remains authoritative and all tests pass.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit in Qiling and update the parent gitlink.
 
@@ -220,7 +220,7 @@ Commit in Qiling and update the parent gitlink.
 - Any ambiguous prefix, fault, mutation, count/deadline stop, helper/sentinel or
   owner transition uses the exact reconciliation row in the design.
 
-- [ ] **Step 1: Write execution tests**
+- [x] **Step 1: Write execution tests**
 
 Add private-switch tests for:
 
@@ -233,29 +233,29 @@ Add private-switch tests for:
 - helper/sentinel/ISA terminator exclusion;
 - exception/fault provenance and no replay.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run exact nodes on both backends. Expected: the private block path is absent
 and switch cannot enable it.
 
-- [ ] **Step 3: Implement one guarded engine entry**
+- [x] **Step 3: Implement one guarded engine entry**
 
 Add the block cursor and run the eligible prefix with one Unicorn engine entry.
 Keep the callback-sensitive terminator and every ineligible case on `_run_once`.
 
-- [ ] **Step 4: Reconcile partial results**
+- [x] **Step 4: Reconcile partial results**
 
 Update `instructions`, flow, pending instruction, stop reason and PCs from the
 entered/completed cursor. Propagate the original exception through the existing
 handler. Never retry an ambiguous block.
 
-- [ ] **Step 5: Run focused scalar/candidate suites**
+- [x] **Step 5: Run focused scalar/candidate suites**
 
 For every focused node, run scalar and candidate switches. Expected:
 identical registers/memory/PC/flow/stop semantics, receipts, cache states, and
 exception outcomes.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 Commit in Qiling and update the parent gitlink.
 
@@ -273,31 +273,31 @@ Commit in Qiling and update the parent gitlink.
 - The candidate gate is exactly 72 guest executions:
   12 identities × (`uncached`, `cold`, `warm`) × 2 backends.
 
-- [ ] **Step 1: Run the scalar baseline**
+- [x] **Step 1: Run the scalar baseline**
 
 Run the 36 Release and 36 Debug certification executions with block execution
 disabled. Record all hashes and the scalar receipt set.
 
-- [ ] **Step 2: Run the candidate matrix**
+- [ ] **Step 2: Run the candidate matrix** — blocked: candidate rows forced scalar fallback, and the guarded observer path hit the 300-second guest bound (see the plan's SDD ledger, task-5-report.md)
 
 Run the same 72 executions with guarded block execution enabled. Expected:
 identical existing identities, 184-event logs, exception objects, registers,
 initializers, audits, child/normal exits, cache provenance, source/build/runtime
 facts.
 
-- [ ] **Step 3: Compare receipt sets**
+- [ ] **Step 3: Compare receipt sets** — blocked: the 72 pairs compared exactly only as scalar-fallback evidence, not as guarded-block certification (see task-5-report.md)
 
 Fail on any missing, extra, reordered, stale, or different semantic event,
 cache fact, exit, or identity. Throughput counters are diagnostic and not part
 of semantic equality.
 
-- [ ] **Step 4: Stop on any mismatch**
+- [ ] **Step 4: Stop on any mismatch** — blocked: Task 5 stopped here; superseded by 2026-11-27-arm64ec-native-hook-suspension.md
 
 A mismatch blocks throughput evaluation and returns this plan to Task 4 for a
 focused fix. Do not weaken a predicate, skip an identity, or change a cache
 mode.
 
-- [ ] **Step 5: Commit evidence support**
+- [x] **Step 5: Commit evidence support**
 
 Commit only test plumbing or receipts that make the matrix reproducible; no
 binaries are committed.
@@ -322,36 +322,36 @@ binaries are committed.
   loop regression, and strictly greater median entered instructions/second on
   both backends.
 
-- [ ] **Step 1: Write profile receipt tests**
+- [ ] **Step 1: Write profile receipt tests** — not done: Task 6 never ran under this plan; superseded by 2026-11-27-arm64ec-native-hook-suspension.md
 
 Add strict schema tests for scalar/candidate pairing, no discarded runs,
 identical source/executable/hardware provenance, fallback distributions,
 engine entries, reconciliation counters, and output equality fields.
 
-- [ ] **Step 2: Verify red**
+- [ ] **Step 2: Verify red** — not done: Task 6 never ran under this plan; superseded by 2026-11-27-arm64ec-native-hook-suspension.md
 
 Run the focused profile-contract nodes. Expected: no block-mode switch or
 candidate receipt schema exists.
 
-- [ ] **Step 3: Run paired controls**
+- [ ] **Step 3: Run paired controls** — not done: Task 6 never ran under this plan; superseded by 2026-11-27-arm64ec-native-hook-suspension.md
 
 For each backend, alternate scalar and candidate modes for five 30-second
 pairs. Run `arm64ec-mt-precise` full/minimal and
 `arm64ec-md-precise` full/minimal. Preserve all raw records.
 
-- [ ] **Step 4: Evaluate the exact gate**
+- [ ] **Step 4: Evaluate the exact gate** — not done: Task 6 never ran under this plan; superseded by 2026-11-27-arm64ec-native-hook-suspension.md
 
 Reject on one reconciliation failure, invalid/truncated output, missing pair,
 median loop regression, or no median entered-instruction throughput gain on
 either backend. Do not use a fixed absolute speed target.
 
-- [ ] **Step 5: Record cutover recommendation**
+- [ ] **Step 5: Record cutover recommendation** — not done: Task 6 never ran under this plan; superseded by 2026-11-27-arm64ec-native-hook-suspension.md
 
 Commit a compact JSON summary and amend the baseline. Recommend default
 enablement only if Task 5 is green and every throughput condition passes;
 otherwise leave the switch off and document the exact blocker.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: Commit** — not done: Task 6 never ran under this plan; superseded by 2026-11-27-arm64ec-native-hook-suspension.md
 
 Commit in Qiling, parent gitlink, evidence and docs.
 

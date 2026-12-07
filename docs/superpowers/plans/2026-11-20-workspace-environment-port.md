@@ -167,7 +167,7 @@ imports python-fx's viewer lazily.
 - Produces: a working `.venv` on Python 3.15, with editable Qiling and its
   `test` extra. Every later task runs tests in it.
 
-- [ ] **Step 1: Limit python-fx to Python below 3.15**
+- [x] **Step 1: Limit python-fx to Python below 3.15**
 
 In `Qiling/pyproject.toml`, replace the line
 
@@ -187,7 +187,7 @@ Keep the carried-over `windows-curses` line exactly as it is:
 windows-curses = { version = "^2.1.0", markers = "platform_system == 'Windows' and python_version < '3.15'" }
 ```
 
-- [ ] **Step 2: Regenerate the lock file with Poetry 2.5.1**
+- [x] **Step 2: Regenerate the lock file with Poetry 2.5.1**
 
 ```powershell
 $poetryVenv = Join-Path $env:TEMP 'poetry-251-venv'
@@ -220,7 +220,7 @@ Expected:
 Poetry 2 keeps the locked versions, so do not pass `--regenerate`. If Poetry
 2.5.1 cannot run, stop and report NEEDS_CONTEXT.
 
-- [ ] **Step 3: Name both skipped packages in the README**
+- [x] **Step 3: Name both skipped packages in the README**
 
 In `README.md`, replace the carried-over bullet
 
@@ -249,7 +249,7 @@ Select-String -Path .vscode\setup.ps1 -Pattern '3\.1[35]' | ForEach-Object { $_.
 
 Expected: two lines, both naming 3.15.
 
-- [ ] **Step 4: Install and verify the environment on both backends**
+- [x] **Step 4: Install and verify the environment on both backends**
 
 ```powershell
 pwsh -NoProfile -File .vscode\setup.ps1 -Configuration Release
@@ -271,7 +271,7 @@ PyYAML builds from its sdist as pure Python, with no developer shell. If pip
 fails on any other package, follow superpowers:systematic-debugging. A package
 that cannot work on Python 3.15 is a stop condition.
 
-- [ ] **Step 5: Prove that the test harness runs on Python 3.15**
+- [x] **Step 5: Prove that the test harness runs on Python 3.15**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier smoke -Node @('tests/test_cpu_models.py::test_x86_cpu_models') -Live -AllowUnisolated -FastWorkers logical
@@ -284,7 +284,7 @@ superpowers:systematic-debugging. The failing run is the RED evidence. Fix the
 cause in the package that owns it, rerun this step, and commit each fix
 separately in that package with a `fix:` message that names Python 3.15.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git -C Qiling add pyproject.toml poetry.lock
@@ -315,7 +315,7 @@ Expected:
 - Produces: `qltui.INTERACTIVE_REPORT_UNAVAILABLE` (`str`). `import qltui`
   succeeds without python-fx.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `Qiling/tests/test_qltool.py`, add this import after `from pathlib import Path`:
 
@@ -354,7 +354,7 @@ def test_qltui_runs_without_python_fx_and_explains_the_missing_viewer(monkeypatc
     assert "{'summary': 'ok'}" in output
 ```
 
-- [ ] **Step 2: Add the Smoke entry**
+- [x] **Step 2: Add the Smoke entry**
 
 Run this with the workspace Python, from `C:\Projekty\Arm64Emu`:
 
@@ -387,7 +387,7 @@ path.write_bytes((json.dumps(manifest, indent=4) + "\n").encode("utf-8"))
 Expected: `manifest exit 0`. `git -C Qiling diff --stat -- tests/manifests/local-smoke.json`
 shows 11 insertions and no deletions.
 
-- [ ] **Step 3: Run the test to verify it fails**
+- [x] **Step 3: Run the test to verify it fails**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node @('tests/test_qltool.py::test_qltui_runs_without_python_fx_and_explains_the_missing_viewer') -Live -AllowUnisolated -FastWorkers logical
@@ -398,7 +398,7 @@ Expected: `outcome: failed`. The log shows
 the module-level `from pyfx import PyfxApp` in `qltui.py`.
 `ModuleNotFoundError` is a subclass of `ImportError`.
 
-- [ ] **Step 4: Import the viewer lazily**
+- [x] **Step 4: Import the viewer lazily**
 
 In `Qiling/qltui.py`, delete line 8:
 
@@ -434,7 +434,7 @@ with
                 PyfxApp(data=report).run()
 ```
 
-- [ ] **Step 5: Run the new test and every existing qltui import to verify they pass**
+- [x] **Step 5: Run the new test and every existing qltui import to verify they pass**
 
 ```powershell
 $nodes = @(
@@ -452,7 +452,7 @@ $nodes = @(
 Expected: `Combined Release/deep outcome: passed`. Before this task, the existing
 `qltui` imports failed on Python 3.15, because python-fx is not installed.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git -C Qiling add qltui.py tests/test_qltool.py tests/manifests/local-smoke.json
@@ -487,7 +487,7 @@ Expected: no status output.
 - `Get-ValidatedToolsetDirectory` keeps its parameters and return object
   (`Version`, `Directory`, `VisualStudioDirectory`).
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `Qiling/tests/test_pytest_workspace.py`, find the end of
 `test_native_ctest_reports_limit_after_test_finishes`. Its last line is
@@ -588,7 +588,7 @@ def test_builder_discovery_names_vswhere_and_the_toolset_components_without_vswh
 Both tests are `host_tool`, because they start `pwsh`. They are not in Smoke and
 need no manifest entry.
 
-- [ ] **Step 2: Run the tests to verify they fail**
+- [x] **Step 2: Run the tests to verify they fail**
 
 ```powershell
 $nodes = @(
@@ -603,7 +603,7 @@ only `%ProgramFiles%\Microsoft Visual Studio`, so:
 - The first test reports `No Visual Studio installation with VC/Tools/MSVC was found.`
 - The second test's message does not contain `vswhere.exe was not found`.
 
-- [ ] **Step 3: Discover installations with vswhere**
+- [x] **Step 3: Discover installations with vswhere**
 
 In `.vscode/build-windows-arm64.ps1`, inside `Get-ValidatedToolsetDirectory`,
 replace this block:
@@ -673,13 +673,13 @@ with:
 
 Leave the rest of the function unchanged.
 
-- [ ] **Step 4: Run the tests to verify they pass**
+- [x] **Step 4: Run the tests to verify they pass**
 
 Rerun the Step 2 command.
 
 Expected: `Combined Release/deep outcome: passed`.
 
-- [ ] **Step 5: Check that an exception builder inherits the discovery**
+- [x] **Step 5: Check that an exception builder inherits the discovery**
 
 ```powershell
 pwsh -NoProfile -File .vscode\build-windows-arm64ec-exception-probe.ps1 -RunId sp1-discovery-check
@@ -695,7 +695,7 @@ Expected:
 
 Do not change the exception builders.
 
-- [ ] **Step 6: Commit**
+- [x] **Step 6: Commit**
 
 ```powershell
 git add .vscode/build-windows-arm64.ps1
@@ -733,7 +733,7 @@ Expected: no Qiling status output.
     `test_pytest_workspace.py`, which Task 5 does not need but may reuse.
   - Release and Debug Unicorn rebuilt with MSVC 14.52.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `Qiling/tests/test_pytest_workspace.py`, insert directly after
 `test_builder_discovery_names_vswhere_and_the_toolset_components_without_vswhere`:
@@ -792,7 +792,7 @@ def test_run_cmake_names_vswhere_and_the_cmake_component_without_vswhere(tmp_pat
     assert completed.stdout == ""
 ```
 
-- [ ] **Step 2: Add the Smoke entry**
+- [x] **Step 2: Add the Smoke entry**
 
 ```powershell
 @'
@@ -822,7 +822,7 @@ path.write_bytes((json.dumps(manifest, indent=4) + "\n").encode("utf-8"))
 
 Expected: `manifest exit 0`.
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 ```powershell
 $nodes = @(
@@ -838,7 +838,7 @@ Expected: `outcome: failed`.
   `cmake.exe`.
 - Both wrapper tests fail because `.vscode/run-cmake.ps1` does not exist.
 
-- [ ] **Step 4: Create the wrapper**
+- [x] **Step 4: Create the wrapper**
 
 Create `.vscode/run-cmake.ps1` with exactly this content:
 
@@ -869,7 +869,7 @@ if ($LASTEXITCODE -ne 0 -or $found.Count -eq 0) {
 exit $LASTEXITCODE
 ```
 
-- [ ] **Step 5: Route the five CMake tasks through the wrapper**
+- [x] **Step 5: Route the five CMake tasks through the wrapper**
 
 In `.vscode/tasks.json`, edit the five tasks below. Keep each task's `label`,
 `detail`, `isBackground`, `dependsOn`, `group` and `problemMatcher` unchanged.
@@ -912,7 +912,7 @@ The resulting `args` arrays are:
   `"${workspaceFolder}/build"`, `"--config"`, `"Release"` or `"Debug"`,
   `"--target"`, `"clean"`, `"--"`, `"/verbosity:minimal"`, `"/nologo"`.
 
-- [ ] **Step 6: Replace the Visual Studio prerequisite in the README**
+- [x] **Step 6: Replace the Visual Studio prerequisite in the README**
 
 In `README.md`, replace
 
@@ -936,14 +936,14 @@ with
   supported.
 ```
 
-- [ ] **Step 7: Run the tests to verify they pass**
+- [x] **Step 7: Run the tests to verify they pass**
 
 Rerun the Step 3 command, with this node added to `$nodes`:
 `tests/test_pytest_markers.py::test_tracked_smoke_manifest_exactly_matches_native_fast_and_smoke_collection`.
 
 Expected: `Combined Release/deep outcome: passed`.
 
-- [ ] **Step 8: Migrate the build tree to the Visual Studio 2026 generator**
+- [x] **Step 8: Migrate the build tree to the Visual Studio 2026 generator**
 
 ```powershell
 pwsh -NoProfile -File .vscode\run-cmake.ps1 --fresh -S Unicorn -B build -G "Visual Studio 18 2026" -A x64 -DUNICORN_BUILD_TESTS=ON -DBUILD_SHARED_LIBS=ON
@@ -974,7 +974,7 @@ superpowers:systematic-debugging, with the failing build as the RED evidence.
 Fix the cause in Unicorn with a local commit (`git -C Unicorn commit`) that
 says which MSVC 14.52 diagnostic it fixes, rebuild, and report the commit.
 
-- [ ] **Step 9: Verify Qiling against the rebuilt backends**
+- [x] **Step 9: Verify Qiling against the rebuilt backends**
 
 ```powershell
 pwsh -NoProfile -File .vscode\setup.ps1 -Configuration Release
@@ -985,7 +985,7 @@ pwsh -NoProfile -File .vscode\setup.ps1 -Configuration Debug
 
 Expected: both runs print the `... test dependencies verified.` line and exit 0.
 
-- [ ] **Step 10: Commit**
+- [x] **Step 10: Commit**
 
 ```powershell
 git add .vscode/run-cmake.ps1 .vscode/tasks.json README.md
@@ -1015,7 +1015,7 @@ Expected: no Qiling status output.
   contract test pins the shared query and the absence of Visual Studio 2022 in
   the environment files.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 In `Qiling/tests/test_pytest_workspace.py`, insert directly after
 `test_run_cmake_names_vswhere_and_the_cmake_component_without_vswhere`:
@@ -1069,7 +1069,7 @@ def test_visual_studio_consumers_share_one_vswhere_query_and_name_no_older_visua
             assert retired not in text, f"{name} still names {retired}"
 ```
 
-- [ ] **Step 2: Add the Smoke entry**
+- [x] **Step 2: Add the Smoke entry**
 
 ```powershell
 @'
@@ -1099,7 +1099,7 @@ path.write_bytes((json.dumps(manifest, indent=4) + "\n").encode("utf-8"))
 
 Expected: `manifest exit 0`.
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 ```powershell
 $nodes = @(
@@ -1114,7 +1114,7 @@ Expected: `outcome: failed`.
 - The contract test fails on `run-unicorn-ctest.ps1`, which lacks the query and
   still names `2022`.
 
-- [ ] **Step 4: Find CTest with vswhere**
+- [x] **Step 4: Find CTest with vswhere**
 
 In `.vscode/run-unicorn-ctest.ps1`, replace
 
@@ -1145,7 +1145,7 @@ if ($LASTEXITCODE -ne 0 -or $foundCTest.Count -eq 0) {
 $ctest = $foundCTest[0]
 ```
 
-- [ ] **Step 5: Run the new and the existing CTest runner tests to verify they pass**
+- [x] **Step 5: Run the new and the existing CTest runner tests to verify they pass**
 
 ```powershell
 $nodes = @(
@@ -1171,7 +1171,7 @@ If a parametrized ID differs, list the collected IDs with:
 
 Use the IDs it prints.
 
-- [ ] **Step 6: Run the Unicorn native and Python tests on both backends**
+- [x] **Step 6: Run the Unicorn native and Python tests on both backends**
 
 ```powershell
 pwsh -NoProfile -File .vscode\run-unicorn-ctest.ps1 -Backend Release
@@ -1207,7 +1207,7 @@ binding incompatibility is fixed in Unicorn with a local commit, with the
 failing test as the RED evidence. An MSVC 14.52 behavior change is fixed the
 same way.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```powershell
 git add .vscode/run-unicorn-ctest.ps1
@@ -1239,7 +1239,7 @@ Expected: no Qiling status output.
 - Produces: a parent commit that records the new submodule heads. Sub-project 2
   starts from it.
 
-- [ ] **Step 1: Rebuild both host configurations as the tasks do**
+- [x] **Step 1: Rebuild both host configurations as the tasks do**
 
 ```powershell
 foreach ($configuration in 'Release', 'Debug') {
@@ -1258,7 +1258,7 @@ build, then `setup.ps1`.
 Expected: every line ends with `exit 0`, and both setups print the
 `... test dependencies verified.` line.
 
-- [ ] **Step 2: Plan each domain and tier**
+- [x] **Step 2: Plan each domain and tier**
 
 ```powershell
 $planRoot = Join-Path $env:TEMP 'sp1-domain-plans'
@@ -1286,7 +1286,7 @@ nodes for a tier cannot fail: record it as empty and leave it out of Steps 3
 and 4. If planning fails for any other reason, follow
 superpowers:systematic-debugging.
 
-- [ ] **Step 3: Run Smoke for every non-empty domain on both backends**
+- [x] **Step 3: Run Smoke for every non-empty domain on both backends**
 
 ```powershell
 foreach ($backend in 'Release', 'Debug') {
@@ -1301,7 +1301,7 @@ non-empty for Smoke.
 
 Expected: every run prints `outcome: passed`.
 
-- [ ] **Step 4: Run Deep for every non-empty domain on both backends**
+- [x] **Step 4: Run Deep for every non-empty domain on both backends**
 
 ```powershell
 foreach ($backend in 'Release', 'Debug') {
@@ -1339,7 +1339,7 @@ base:
 A failure there that also happens on the base is still in scope when Python
 3.15 or the toolchain causes it.
 
-- [ ] **Step 5: Commit the gitlinks**
+- [ ] **Step 5: Commit the gitlinks** — not done: superseded by Task 10 Step 5 (see the note at the top of Task 6)
 
 ```powershell
 git -C Qiling status --short
@@ -1381,7 +1381,7 @@ Expected:
   - Its verification prints `r2libr: <version>` and
     `Base interpreter psutil: <version>`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `Qiling/tests/test_pytest_workspace.py`, replace the whole function
 `test_windows_setup_installs_and_verifies_the_qiling_test_extra`, with its
@@ -1404,7 +1404,7 @@ def test_windows_setup_installs_the_qiling_extras_and_base_interpreter_psutil():
     assert "Build/All/$Configuration" in source
 ```
 
-- [ ] **Step 2: Rename the node in the Smoke manifest**
+- [x] **Step 2: Rename the node in the Smoke manifest**
 
 ```powershell
 @'
@@ -1426,7 +1426,7 @@ path.write_bytes((json.dumps(manifest, indent=4) + "\n").encode("utf-8"))
 Expected: `manifest exit 0`. `git -C Qiling diff --stat -- tests/manifests/local-smoke.json`
 shows 1 insertion and 1 deletion.
 
-- [ ] **Step 3: Run the tests to verify they fail**
+- [x] **Step 3: Run the tests to verify they fail**
 
 Do not install psutil into the base interpreter by hand before this step. The
 controller stops after a failure in the fast phase, so the fast setup test and
@@ -1463,7 +1463,7 @@ Expected: `outcome: failed`, with 14 failures. The controlled children's
 `*.stderr.log` files under the node logs show
 `Windows lane startup hook failed: ModuleNotFoundError: No module named 'psutil'`.
 
-- [ ] **Step 4: Install the RE extra and base-interpreter psutil**
+- [x] **Step 4: Install the RE extra and base-interpreter psutil**
 
 In `.vscode/setup.ps1`, replace
 
@@ -1511,7 +1511,7 @@ In the `$verification` here-string, after the line
 print(f"r2libr: {importlib.metadata.version('r2libr')}")
 ```
 
-- [ ] **Step 5: Document the setup dependencies**
+- [x] **Step 5: Document the setup dependencies**
 
 In `README.md`, insert this bullet after the Python 3.15 bullet, whose last
 line is ``  viewer of `qltool qltui` is unavailable.``:
@@ -1523,7 +1523,7 @@ line is ``  viewer of `qltool qltui` is unavailable.``:
   environment.
 ```
 
-- [ ] **Step 6: Run setup for both configurations**
+- [x] **Step 6: Run setup for both configurations**
 
 ```powershell
 foreach ($configuration in 'Release', 'Debug') {
@@ -1536,7 +1536,7 @@ Expected: both lines end with `exit 0`. Each run prints
 `Base interpreter psutil: <version>`, `r2libr: 5.7.4` and the
 `... test dependencies verified.` line.
 
-- [ ] **Step 7: Run the tests to verify they pass**
+- [x] **Step 7: Run the tests to verify they pass**
 
 `$controllerNodes` is the list from Step 3; define it again in a new session.
 
@@ -1550,7 +1550,7 @@ $nodes = @(
 
 Expected: `Combined Release/deep outcome: passed`, with 16 selected nodes.
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```powershell
 git -C Qiling add tests/test_pytest_workspace.py tests/manifests/local-smoke.json
@@ -1587,7 +1587,7 @@ Expected: no Qiling status output. The parent status shows only ` M Qiling`.
     be picklable.
   - Task 9 converts the remaining callers to this form.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `Qiling/tests/test_pe.py`, delete these three lines:
 
@@ -1623,7 +1623,7 @@ with
 The new call passes a picklable callable with a positional and a keyword
 argument.
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node @('tests/test_pe.py::TestQLWinSingleTestHelper::test_run_without_timeout_preserves_existing_success_path') -Live -AllowUnisolated -FastWorkers logical
@@ -1637,7 +1637,7 @@ The guest callers' RED is already recorded. Task 6's receipts
 `build\test-runs\qiling\Debug-dc8a282e3f274388b9b72cc7ef9942bf` show the 23
 `TestPe` failures from dill.
 
-- [ ] **Step 3: Run the workloads in stdlib multiprocessing children**
+- [x] **Step 3: Run the workloads in stdlib multiprocessing children**
 
 In `Qiling/tests/support/windows_pe.py`, delete line 11,
 `import multiprocess as mb`, and add `import multiprocessing` after
@@ -1680,13 +1680,13 @@ In `run`, replace `mb.Manager()` with `multiprocessing.Manager()` and
 `mb.Process(` with `multiprocessing.Process(`. The rest of the class is
 unchanged.
 
-- [ ] **Step 4: Run the helper test to verify it passes**
+- [x] **Step 4: Run the helper test to verify it passes**
 
 Run the Step 2 command again.
 
 Expected: `outcome: passed`.
 
-- [ ] **Step 5: Move the TestPe workloads to module level**
+- [x] **Step 5: Move the TestPe workloads to module level**
 
 In `Qiling/tests/test_pe.py`, insert these functions directly before the lines
 
@@ -1981,7 +1981,7 @@ After this step, `test_pe.py` passes no lambda or nested function to
 `Select-String -Path Qiling\tests\test_pe.py -Pattern 'QLWinSingleTest\(_t\)|lambda: run_windows_arm64|\bmb\.'`
 prints nothing. Task 9's guard checks the same thing structurally.
 
-- [ ] **Step 6: Move the spawn-launcher test to stdlib multiprocessing**
+- [x] **Step 6: Move the spawn-launcher test to stdlib multiprocessing**
 
 In `Qiling/tests/test_pytest_lane.py`, in
 `test_windows_job_intercepted_spawn_child_keeps_the_callers_venv_launcher`,
@@ -2015,7 +2015,7 @@ if __name__ == "__main__":
 this test covers that spawner. The Job intercept patches
 `_winapi.CreateProcess`, which both packages use.
 
-- [ ] **Step 7: Describe the workload contract**
+- [x] **Step 7: Describe the workload contract**
 
 In `docs/test-writing-practices.md`, replace
 
@@ -2035,7 +2035,7 @@ never a lambda or a nested function. The arguments and the result must be
 picklable.
 ```
 
-- [ ] **Step 8: Run the domain and the touched core nodes to verify they pass**
+- [x] **Step 8: Run the domain and the touched core nodes to verify they pass**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Domain windows_pe -Live -AllowUnisolated -FastWorkers logical
@@ -2050,7 +2050,7 @@ $nodes = @(
 Expected: both runs print `outcome: passed`. The first selects 183 nodes,
 including the 23 `TestPe` nodes that failed in Task 6.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```powershell
 git -C Qiling add tests/support/windows_pe.py tests/test_pe.py tests/test_pytest_lane.py
@@ -2098,7 +2098,7 @@ these files prove the fakes and the argument forwarding. One of them,
 `TestNativeCrtInitialization::test_timeout_cannot_count_as_success`, starts a
 real child.
 
-- [ ] **Step 1: Write the guard test**
+- [x] **Step 1: Write the guard test**
 
 In `Qiling/tests/test_pytest_support.py`, insert after the function
 `test_shared_pe_helpers_have_non_test_module_owners`, whose last line is
@@ -2185,7 +2185,7 @@ path.write_bytes((json.dumps(manifest, indent=4) + "\n").encode("utf-8"))
 Expected: `manifest exit 0`. `git -C Qiling diff --stat -- tests/manifests/local-smoke.json`
 shows 11 insertions and no deletions.
 
-- [ ] **Step 2: Run the guard to verify it fails**
+- [x] **Step 2: Run the guard to verify it fails**
 
 ```powershell
 & .\.vscode\run-qiling-tests.ps1 -Backend Release -Tier deep -Node @('tests/test_pytest_support.py::test_qlwinsingletest_children_receive_module_level_workloads') -Live -AllowUnisolated -FastWorkers logical
@@ -2206,7 +2206,7 @@ none in `test_pe.py`:
 | `test_windows_arm64ec_integration.py` | 1 |
 | `test_windows_arm64ec_runtime.py` | 3 |
 
-- [ ] **Step 3: Record the fixture-free baseline**
+- [x] **Step 3: Record the fixture-free baseline**
 
 ```powershell
 $affected = @(
@@ -2241,7 +2241,7 @@ fails with a pickling error that names the local function `timeout_case`.
 Record every node that did not pass in the task report, with the cause from its
 log.
 
-- [ ] **Step 4: Convert the ARM64EC support modules**
+- [x] **Step 4: Convert the ARM64EC support modules**
 
 In `Qiling/tests/support/windows_arm64ec_exceptions.py`, in
 `run_exception_lifetime_case`, replace
@@ -2373,7 +2373,7 @@ with
 parent builds the call, after any test has patched them. That is the same
 moment the closures were built before.
 
-- [ ] **Step 5: Convert the ARM64 C and C++ tests**
+- [x] **Step 5: Convert the ARM64 C and C++ tests**
 
 In `Qiling/tests/test_windows_arm64_cpp.py`, replace
 
@@ -2505,7 +2505,7 @@ In `Qiling/tests/test_windows_arm64_dynamic_crt.py`, make three changes.
                warm = QLWinSingleTest(run_dynamic_case, sample, rootfs, paths, libcache=True).run(timeout=180)
    ```
 
-- [ ] **Step 6: Convert the ARM64EC tests and their fakes**
+- [x] **Step 6: Convert the ARM64EC tests and their fakes**
 
 In `Qiling/tests/test_windows_arm64ec_exception_matrix.py`, make five changes.
 
@@ -2661,7 +2661,7 @@ and `test_windows_arm64ec_exceptions.py`, and `_no_real_child` in
 `test_windows_arm64ec_runtime.py`, already forward any arguments. They stay
 unchanged.
 
-- [ ] **Step 7: Name the guard in the docs**
+- [x] **Step 7: Name the guard in the docs**
 
 In `docs/test-writing-practices.md`, after the sentence
 `The arguments and the result must be picklable.` from Task 8 Step 7, add:
@@ -2672,7 +2672,7 @@ A fast `domain_core` test in
 and nested-function workloads.
 ```
 
-- [ ] **Step 8: Run the guard and the contract nodes to verify they pass**
+- [x] **Step 8: Run the guard and the contract nodes to verify they pass**
 
 `$contractNodes` is the list from Step 3; define it again in a new session.
 
@@ -2693,7 +2693,7 @@ fails, stop and report NEEDS_CONTEXT with its log. Such a reason is anything
 other than a pickling error or a fake's signature. Do not change that test in
 this task.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```powershell
 $qilingFiles = @(
@@ -2738,7 +2738,7 @@ Expected:
 - Produces: a parent commit that records the new submodule heads. Sub-project 2
   starts from it.
 
-- [ ] **Step 1: Rebuild both host configurations as the tasks do**
+- [x] **Step 1: Rebuild both host configurations as the tasks do**
 
 Run Task 6 Step 1 unchanged.
 
@@ -2746,21 +2746,21 @@ Expected: every line ends with `exit 0`. Both setups print
 `Base interpreter psutil: <version>`, `r2libr: 5.7.4` and the
 `... test dependencies verified.` line.
 
-- [ ] **Step 2: Run Smoke for `core` and `windows_pe` on both backends**
+- [x] **Step 2: Run Smoke for `core` and `windows_pe` on both backends**
 
 Run Task 6 Step 3 unchanged.
 
 Expected: four runs, each printing `outcome: passed`. Smoke `core` selects 600
 nodes: Task 6's 599 and the Task 9 guard. Smoke `windows_pe` selects 147.
 
-- [ ] **Step 3: Run Deep for `core` and `windows_pe` on both backends**
+- [x] **Step 3: Run Deep for `core` and `windows_pe` on both backends**
 
 Run Task 6 Step 4 unchanged.
 
 Expected: four runs, each printing `outcome: passed`. Deep `core` selects 792
 nodes: Task 6's 791 and the Task 9 guard. Deep `windows_pe` selects 183.
 
-- [ ] **Step 4: Prove that `linux_arm64` and `linux_host` are empty**
+- [x] **Step 4: Prove that `linux_arm64` and `linux_host` are empty**
 
 A live run collects for real. pytest exits with 5 on the empty collection, so
 the controller stops with `windows collection failed` before it selects
@@ -2791,7 +2791,7 @@ report.
 Steps 3 and 4 unchanged: classify, fix with a RED test, rerun the node, then
 rerun the step.
 
-- [ ] **Step 5: Commit the gitlinks**
+- [x] **Step 5: Commit the gitlinks**
 
 Run Task 6 Step 5 unchanged.
 
