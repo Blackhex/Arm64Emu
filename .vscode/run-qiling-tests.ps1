@@ -2296,7 +2296,7 @@ function Invoke-HostDiscovery {
         Invoke-CertificationPreparation -Root $root -PreflightRoot $discovery -Python $python `
             -QilingRoot $qilingRoot -Library $library
     }
-    $collectionNeedsRuntime = $LastFailed -or ($Node.Count -eq 0 -and
+    $collectionNeedsRuntime = ($Node.Count -eq 0 -and
         (-not $Domain -or $Domain -eq 'domain_arm64ec_runtime')) -or @($Node | Where-Object {
         $_ -match '^tests/test_windows_arm64ec_runtime\.py::(TestHybridUcrtApiSet|TestHybridSupplementaryFunctionTable)::'
     }).Count -gt 0
@@ -2328,7 +2328,7 @@ else:
     }
 
     $nodesPath = $null
-    if ($Node.Count -gt 0 -and -not $LastFailed) {
+    if ($Node.Count -gt 0) {
         $nodesPath = Join-Path $discovery 'requested-nodes.json'
         Write-NewJson -Path $nodesPath -Value @{ schema = 1; node_ids = @($Node) }
     }
@@ -2438,6 +2438,14 @@ if ($Live -and $AllowUnisolated) {
     Write-Warning 'Running without test-data isolation; Windows Job supervision remains required for Python lanes. Native process creation is not exhaustively audited, and resident memory limits are sampled, not hard limits.'
 }
 
+if ($PreviousRunRoot -and -not $LastFailed) { throw 'PreviousRunRoot requires LastFailed.' }
+if ($LastFailed) {
+    # Resolve before discovery so it collects these exact nodes, including explicit_only ones.
+    $previousFailure = Get-PreviousFailure
+    $script:PreviousReceiptPath = $previousFailure.previous_receipt
+    $script:Node = [string[]]$previousFailure.node_ids
+}
+
 if ($Live) {
     $script:LiveStopwatch = [Diagnostics.Stopwatch]::StartNew()
     $inputs = @($WindowsManifestPath, $WindowsCapabilitiesPath)
@@ -2454,12 +2462,6 @@ if ($Live) {
 $windowsItems = @(Get-ManifestItems -Document (Read-JsonObject -Path $WindowsManifestPath) -Label 'windows')
 $windowsCapabilities = Get-Capabilities -Document (Read-JsonObject -Path $WindowsCapabilitiesPath)
 
-if ($PreviousRunRoot -and -not $LastFailed) { throw 'PreviousRunRoot requires LastFailed.' }
-if ($LastFailed) {
-    $previousFailure = Get-PreviousFailure
-    $script:PreviousReceiptPath = $previousFailure.previous_receipt
-    $script:Node = [string[]]$previousFailure.node_ids
-}
 $plan = Get-SelectedPlan -WindowsItems $windowsItems -WindowsCapabilities $windowsCapabilities
 if ($LastFailed) {
     $plannedIds = @($plan.selected | ForEach-Object { $_.node_id })

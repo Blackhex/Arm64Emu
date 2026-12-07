@@ -241,8 +241,9 @@ fails before execution. A pre-execution result names the prerequisite and raw
 evidence path; fields the receipt did not measure stay explicitly unavailable.
 Do not infer a candidate throughput, API, hybrid-coordinator, or exact-answer
 emulator gap from an empty stdout, fixture error, callback error, or other
-harness failure. Admit a variant to normal pytest only after golden and C1/C2
-pass on both backends.
+harness failure. The TSVC guest tests cover all eight variants and are
+`explicit_only`: they run only when selected by exact node ID through the TSVC
+test tasks, and a failing variant fails its test.
 
 The [static-C success predicate](../Qiling/tests/support/windows_pe.py#L57) requires output,
 visited native symbols, observed termination and the exit code. The

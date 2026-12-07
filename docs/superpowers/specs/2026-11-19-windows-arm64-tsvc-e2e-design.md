@@ -474,6 +474,8 @@ existing test-policy manifests require.
   1800 seconds, only to stop hangs. The committed bound is three times the
   measured wall time on the slower backend, rounded up to 10 seconds, with a
   60-second minimum.
+  Superseded by [TSVC Run and Test Tasks Design](2026-12-06-tsvc-run-tasks-design.md):
+  the guest tests now run with no time bound.
 
 ### Tier Placement
 
@@ -484,6 +486,10 @@ existing test-policy manifests require.
 | Golden and coverage guest nodes | Deep and above. |
 | `test_tsvc_matches_golden[arm64-mt-precise]` | Also Smoke, marked `smoke`, if its measured cost fits Smoke's 300-second whole-run bound, recorded in `local-smoke.json` and `measurements.json`. |
 | Hardware-golden freshness | Certification. |
+
+The golden and coverage guest-node placement is superseded by
+[TSVC Run and Test Tasks Design](2026-12-06-tsvc-run-tasks-design.md): those
+nodes are `explicit_only` and run only through the TSVC test tasks.
 
 ### Workspace Tasks
 
@@ -508,6 +514,10 @@ the same runner as the guest nodes. It reports:
 - guest instructions retired, wall time and instructions per second.
 
 Diagnostics never change behavior. Extra hooks are added only with `--trace`.
+
+Superseded by [TSVC Run and Test Tasks Design](2026-12-06-tsvc-run-tasks-design.md):
+the `run` subcommand was removed; use the `Run/TSVC/<variant>/<backend>` and
+TSVC test tasks instead.
 
 ### Gap Ledger
 

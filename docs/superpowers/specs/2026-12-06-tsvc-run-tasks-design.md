@@ -82,7 +82,10 @@ The arguments are those of the per-variant test tasks, with all 8 nodes
 passed to `-Node`. A `pwsh -File` call binds only one value to the
 controller's `[string[]]$Node` parameter. Meta tasks therefore use
 `pwsh -NoProfile -Command "& '<controller>' ... -Node @('<id1>',...,'<id8>')"`
-(verified with `-PlanOnly` on 2026-12-06). The dependencies run first, in sequence
+(verified with `-PlanOnly` on 2026-12-06). Because the controller path is
+embedded in a single-quoted PowerShell string, meta tasks break if the
+workspace path contains an apostrophe; this limitation is accepted for this
+repository. The dependencies run first, in sequence
 (`dependsOrder: sequence`):
 - `Build/Host/<backend>`;
 - `Build/Qiling/Test/Windows TSVC`;
@@ -123,9 +126,14 @@ The `Setup/...`, `Verify/...`, `Build/Qiling/Test/Windows TSVC` and
 - `partition_nodes` in `Qiling/tests/tools/run_pytest_lane.py` skips
   `explicit_only` nodes in tier and domain selection, and accepts them in
   exact node selection.
+- The controller's `-LastFailed` resolves the previous failures before
+  discovery and collects them by exact node ID, so a failed `explicit_only`
+  node is re-selected.
 - `TSVC_GUEST_NODE_POLICY` gives both guest tests the `explicit_only` marker
-  instead of tier `deep`. The guest tests keep their `guest` cost, their domain
-  and their `requires_rootfs` fixtures.
+  instead of tier `deep`. The guest tests keep their `guest` cost and their
+  domain. Each parametrised node requires only its own family's rootfs
+  fixture through `requires_rootfs`: `arm64_windows_tsvc` for `arm64-*` and
+  `arm64ec_windows_tsvc` for `arm64ec-*`.
 
 ### No time bound
 

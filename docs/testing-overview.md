@@ -25,6 +25,8 @@ therefore occur in any tier; not all Smoke tests are unit tests.
 
 `explicit_only` excludes a node from Smoke, Deep and Certification; it runs
 only when its exact node ID is selected, for example by a dedicated task.
+`-LastFailed` resolves the previous failures first and discovers them by exact
+node ID, so it also re-runs a failed `explicit_only` node.
 
 The [live controller](../.vscode/run-qiling-tests.ps1) fails closed by
 default because test-data isolation is not yet available. For explicitly

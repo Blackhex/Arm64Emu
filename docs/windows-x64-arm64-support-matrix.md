@@ -331,9 +331,10 @@ Recorded application evidence includes:
    checkpoint state, initialization, cache behavior, audit closure and
    qualified exit.
 - TSVC Phase 1 static/build/fixture evidence on Release and Debug: 21 Smoke and
-  29 Deep nodes passed per backend. The eight guest variants remain
-  discovery-only because all sixteen runtime attempts were blocked before
-  execution; no TSVC emulator capability is claimed.
+  29 Deep nodes passed per backend. All sixteen Phase 1 runtime attempts were
+  blocked before execution. The guest tests now cover all eight variants and
+  are `explicit_only`: only the TSVC test tasks run them. No TSVC emulator
+  capability is claimed.
 
 These checks are workload evidence, not exhaustive API or ISA conformance.
 ARM64 broad dynamic-CRT compatibility beyond the verified native C workload,

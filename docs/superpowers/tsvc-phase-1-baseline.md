@@ -31,6 +31,9 @@ These ignored, private fixtures and all guest executables remain untracked.
 `accepted_tsvc_variants()` remains empty. No variant passed the combined golden
 and C1/C2 gates on both backends, so no acceptance timeout was derived and no
 entry was admitted. All eight variants remain CLI discovery-only.
+Superseded on 2026-12-06: `accepted_tsvc_variants()` and the CLI discovery
+command were removed; see the
+[TSVC Run and Test Tasks Design](specs/2026-12-06-tsvc-run-tasks-design.md).
 `Qiling/tests/manifests/measurements.json` was not changed.
 
 ## Original static and host acceptance

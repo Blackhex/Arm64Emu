@@ -127,8 +127,9 @@ reconfigured once with `--fresh`, which removes only `build/CMakeCache.txt` and
 | `Build/Qiling/Test/Windows TSVC` | Build the eight reduced and eight full ARM64/ARM64EC TSVC variants plus the x64 golden reference. |
 | `Setup/Windows ARM64 TSVC rootfs` / `Verify/Windows ARM64 TSVC rootfs` | Create or verify the private native TSVC fixture and its exact build identities. |
 | `Setup/Windows ARM64EC TSVC rootfs` / `Verify/Windows ARM64EC TSVC rootfs` | Create or verify the private ARM64EC TSVC fixture and selected-view dependency closure. |
-| `Run/Windows TSVC/Release` / `Run/Windows TSVC/Debug` | Run one discovery variant with golden and C1/C2 reporting; unaccepted variants remain CLI-only. |
-| `Test/Qiling/Windows TSVC/{Release,Debug}` | Select TSVC Deep with isolation required (currently fails closed). Use the explicit `Test/Qiling/Windows TSVC/{Release,Debug}/AllowUnisolated` task for trusted local development only. |
+| `Run/TSVC/<variant>/{Release,Debug}` | Run one TSVC variant through plain `qltool` emulation, with no time bound. |
+| `Test/Qiling/Windows TSVC/<variant\|All>/{Release,Debug}` | Run the golden TSVC guest tests for one variant or all eight, unisolated, with no time bound. |
+| `Test/Qiling/Windows TSVC with Coverage/<variant\|All>/{Release,Debug}` | Run the C1/C2 coverage TSVC guest tests for one variant or all eight. |
 | `Collect/TSVC hardware goldens` | On native Windows ARM64 only, collect three exact runs for every current executable. |
 | `Setup/Windows ARM64EC runtime rootfs` | Regenerate the separately validated ARM64EC runtime dependency closure into `Qiling/examples/rootfs/arm64ec_windows_runtime` from the retained static rootfs, pinned UCRT and installed Build Tools VC runtime. Explicit acquisition overrides remain supported. |
 | `Verify/Windows ARM64EC runtime rootfs` | Verify installed runtime identities and dependency closures without original acquisition directories. |
@@ -191,9 +192,10 @@ and verified the canonical 17-output matrix and the private native and ARM64EC
 fixtures. The focused domain passed 21 Smoke and 29 Deep nodes on each of the
 Release and Debug backends.
 
-No TSVC guest variant is accepted yet. The baseline distinguishes the original
-harness failures from the post-review discovery attempts; all eight variants
-remain CLI discovery-only. Certification hardware freshness remains unavailable
+The baseline distinguishes the original harness failures from the post-review
+discovery attempts. The TSVC guest tests cover all eight variants and are
+`explicit_only`: only the TSVC test tasks run them. Certification hardware
+freshness remains unavailable
 until real three-run ARM64 hardware evidence is collected.
 
 Focused Windows domain tasks retain their build and fixture-verification
