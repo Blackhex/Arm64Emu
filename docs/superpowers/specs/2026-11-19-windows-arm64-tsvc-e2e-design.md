@@ -492,8 +492,7 @@ existing test-policy manifests require.
 | `Build/Qiling/Test/Windows TSVC` | Build all TSVC outputs. Also added to the `Build/Qiling/Test/{Release,Debug}` aggregates. |
 | `Setup/Windows ARM64 TSVC rootfs` and `Verify/Windows ARM64 TSVC rootfs` | Collect and verify `arm64_windows_tsvc`. |
 | `Setup/Windows ARM64EC TSVC rootfs` and `Verify/Windows ARM64EC TSVC rootfs` | Collect and verify `arm64ec_windows_tsvc`. |
-| `Run/Windows TSVC/Release` and `Run/Windows TSVC/Debug` | Run a picked variant and print the parsed comparison. |
-| `Test/Qiling/Windows TSVC/Release` and `Test/Qiling/Windows TSVC/Debug` | The domain selection, with build and verify dependencies like the other domain tasks. |
+| TSVC run and test tasks | Superseded by [TSVC Run and Test Tasks Design](2026-12-06-tsvc-run-tasks-design.md). |
 | `Collect/TSVC hardware goldens` | Collect hardware goldens on a Windows ARM64 host. |
 
 ## 7. Fix Loop

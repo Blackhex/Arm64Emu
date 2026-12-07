@@ -1677,177 +1677,899 @@
       "problemMatcher": []
     },
     {
-      "label": "Run/Windows TSVC/Release",
-      "detail": "Run one selected TSVC variant with the Release backend and print its parsed oracle comparison.",
+      "label": "Run/TSVC/arm64-mt-precise/Release",
+      "detail": "Run TSVC arm64-mt-precise under plain Qiling emulation with the Release backend, without a time bound.",
       "type": "process",
       "command": "${workspaceFolder}/.venv/Scripts/python.exe",
       "args": [
-        "-m",
-        "tests.tools.tsvc",
-        "run",
-        "--variant",
-        "${input:windowsTsvcVariant}",
-        "--backend",
-        "Release"
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64-mt-precise/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_tsvc",
+        "--verbose", "off"
       ],
       "options": {
-        "cwd": "${workspaceFolder}/Qiling",
         "env": {
           "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
           "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
         }
       },
-      "dependsOn": [
-        "Build/Host/Release",
-        "Build/Qiling/Test/Windows TSVC",
-        "Verify/Windows ARM64 TSVC rootfs",
-        "Verify/Windows ARM64EC TSVC rootfs"
-      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
-      "label": "Run/Windows TSVC/Debug",
-      "detail": "Run one selected TSVC variant with the Debug backend and print its parsed oracle comparison.",
+      "label": "Run/TSVC/arm64-mt-precise/Debug",
+      "detail": "Run TSVC arm64-mt-precise under plain Qiling emulation with the Debug backend, without a time bound.",
       "type": "process",
       "command": "${workspaceFolder}/.venv/Scripts/python.exe",
       "args": [
-        "-m",
-        "tests.tools.tsvc",
-        "run",
-        "--variant",
-        "${input:windowsTsvcVariant}",
-        "--backend",
-        "Debug"
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64-mt-precise/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_tsvc",
+        "--verbose", "off"
       ],
       "options": {
-        "cwd": "${workspaceFolder}/Qiling",
         "env": {
           "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
           "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
         }
       },
-      "dependsOn": [
-        "Build/Host/Debug",
-        "Build/Qiling/Test/Windows TSVC",
-        "Verify/Windows ARM64 TSVC rootfs",
-        "Verify/Windows ARM64EC TSVC rootfs"
-      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
-      "label": "Test/Qiling/Windows TSVC/Release",
-      "detail": "Run TSVC Deep with isolation required. For trusted local development, use the matching /AllowUnisolated task.",
+      "label": "Run/TSVC/arm64-mt-fast/Release",
+      "detail": "Run TSVC arm64-mt-fast under plain Qiling emulation with the Release backend, without a time bound.",
       "type": "process",
-      "command": "pwsh",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
       "args": [
-        "-NoProfile",
-        "-File",
-        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
-        "-Backend",
-        "Release",
-        "-Tier",
-        "deep",
-        "-Live",
-        "-FastWorkers",
-        "logical",
-        "-Domain",
-        "windows_tsvc"
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64-mt-fast/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_tsvc",
+        "--verbose", "off"
       ],
-      "dependsOn": [
-        "Build/Host/Release",
-        "Build/Qiling/Test/Windows TSVC",
-        "Verify/Windows ARM64 TSVC rootfs",
-        "Verify/Windows ARM64EC TSVC rootfs"
-      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
-      "label": "Test/Qiling/Windows TSVC/Debug",
-      "detail": "Run TSVC Deep with isolation required. For trusted local development, use the matching /AllowUnisolated task.",
+      "label": "Run/TSVC/arm64-mt-fast/Debug",
+      "detail": "Run TSVC arm64-mt-fast under plain Qiling emulation with the Debug backend, without a time bound.",
       "type": "process",
-      "command": "pwsh",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
       "args": [
-        "-NoProfile",
-        "-File",
-        "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
-        "-Backend",
-        "Debug",
-        "-Tier",
-        "deep",
-        "-Live",
-        "-FastWorkers",
-        "logical",
-        "-Domain",
-        "windows_tsvc"
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64-mt-fast/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_tsvc",
+        "--verbose", "off"
       ],
-      "dependsOn": [
-        "Build/Host/Debug",
-        "Build/Qiling/Test/Windows TSVC",
-        "Verify/Windows ARM64 TSVC rootfs",
-        "Verify/Windows ARM64EC TSVC rootfs"
-      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
-      "label": "Test/Qiling/Windows TSVC/Release/AllowUnisolated",
-      "detail": "Run TSVC Deep on Release without test-data isolation. Trusted local development only.",
+      "label": "Run/TSVC/arm64-md-precise/Release",
+      "detail": "Run TSVC arm64-md-precise under plain Qiling emulation with the Release backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64-md-precise/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_tsvc",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64_md.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64-md-precise/Debug",
+      "detail": "Run TSVC arm64-md-precise under plain Qiling emulation with the Debug backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64-md-precise/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_tsvc",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64_md.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64-md-fast/Release",
+      "detail": "Run TSVC arm64-md-fast under plain Qiling emulation with the Release backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64-md-fast/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_tsvc",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64_md.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64-md-fast/Debug",
+      "detail": "Run TSVC arm64-md-fast under plain Qiling emulation with the Debug backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64-md-fast/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64_windows_tsvc",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64_md.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64ec-mt-precise/Release",
+      "detail": "Run TSVC arm64ec-mt-precise under plain Qiling emulation with the Release backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64ec-mt-precise/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_tsvc",
+        "--windows-arm64ec",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64ec_runtime.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64ec-mt-precise/Debug",
+      "detail": "Run TSVC arm64ec-mt-precise under plain Qiling emulation with the Debug backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64ec-mt-precise/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_tsvc",
+        "--windows-arm64ec",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64ec_runtime.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64ec-mt-fast/Release",
+      "detail": "Run TSVC arm64ec-mt-fast under plain Qiling emulation with the Release backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64ec-mt-fast/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_tsvc",
+        "--windows-arm64ec",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64ec_runtime.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64ec-mt-fast/Debug",
+      "detail": "Run TSVC arm64ec-mt-fast under plain Qiling emulation with the Debug backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64ec-mt-fast/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_tsvc",
+        "--windows-arm64ec",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64ec_runtime.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64ec-md-precise/Release",
+      "detail": "Run TSVC arm64ec-md-precise under plain Qiling emulation with the Release backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64ec-md-precise/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_tsvc",
+        "--windows-arm64ec",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64ec_runtime.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64ec-md-precise/Debug",
+      "detail": "Run TSVC arm64ec-md-precise under plain Qiling emulation with the Debug backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64ec-md-precise/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_tsvc",
+        "--windows-arm64ec",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64ec_runtime.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64ec-md-fast/Release",
+      "detail": "Run TSVC arm64ec-md-fast under plain Qiling emulation with the Release backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64ec-md-fast/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_tsvc",
+        "--windows-arm64ec",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64ec_runtime.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Release"
+        }
+      },
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run/TSVC/arm64ec-md-fast/Debug",
+      "detail": "Run TSVC arm64ec-md-fast under plain Qiling emulation with the Debug backend, without a time bound.",
+      "type": "process",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "${workspaceFolder}/Qiling/qltool", "run",
+        "-f", "${workspaceFolder}/build/guests/tsvc/arm64ec-md-fast/tsvc.exe",
+        "--rootfs", "${workspaceFolder}/Qiling/examples/rootfs/arm64ec_windows_tsvc",
+        "--windows-arm64ec",
+        "--profile", "${workspaceFolder}/Qiling/examples/profiles/windows_arm64ec_runtime.ql",
+        "--verbose", "off"
+      ],
+      "options": {
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/Qiling${pathSeparator}${workspaceFolder}/Unicorn/bindings/python",
+          "LIBUNICORN_PATH": "${workspaceFolder}/build/Debug"
+        }
+      },
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64-mt-precise/Release",
+      "detail": "Run the TSVC arm64-mt-precise golden guest test on Release, unisolated and without a time bound.",
       "type": "process",
       "command": "pwsh",
       "args": [
         "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
-        "-Backend", "Release", "-Tier", "deep", "-Live",
-        "-FastWorkers", "logical", "-Domain", "windows_tsvc", "-AllowUnisolated"
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-mt-precise]"
       ],
-      "dependsOn": [
-        "Build/Host/Release",
-        "Build/Qiling/Test/Windows TSVC",
-        "Verify/Windows ARM64 TSVC rootfs",
-        "Verify/Windows ARM64EC TSVC rootfs"
-      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     },
     {
-      "label": "Test/Qiling/Windows TSVC/Debug/AllowUnisolated",
-      "detail": "Run TSVC Deep on Debug without test-data isolation. Trusted local development only.",
+      "label": "Test/Qiling/Windows TSVC/arm64-mt-precise/Debug",
+      "detail": "Run the TSVC arm64-mt-precise golden guest test on Debug, unisolated and without a time bound.",
       "type": "process",
       "command": "pwsh",
       "args": [
         "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
-        "-Backend", "Debug", "-Tier", "deep", "-Live",
-        "-FastWorkers", "logical", "-Domain", "windows_tsvc", "-AllowUnisolated"
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-mt-precise]"
       ],
-      "dependsOn": [
-        "Build/Host/Debug",
-        "Build/Qiling/Test/Windows TSVC",
-        "Verify/Windows ARM64 TSVC rootfs",
-        "Verify/Windows ARM64EC TSVC rootfs"
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64-mt-fast/Release",
+      "detail": "Run the TSVC arm64-mt-fast golden guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-mt-fast]"
       ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64-mt-fast/Debug",
+      "detail": "Run the TSVC arm64-mt-fast golden guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-mt-fast]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64-md-precise/Release",
+      "detail": "Run the TSVC arm64-md-precise golden guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-md-precise]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64-md-precise/Debug",
+      "detail": "Run the TSVC arm64-md-precise golden guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-md-precise]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64-md-fast/Release",
+      "detail": "Run the TSVC arm64-md-fast golden guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-md-fast]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64-md-fast/Debug",
+      "detail": "Run the TSVC arm64-md-fast golden guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-md-fast]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64ec-mt-precise/Release",
+      "detail": "Run the TSVC arm64ec-mt-precise golden guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-mt-precise]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64ec-mt-precise/Debug",
+      "detail": "Run the TSVC arm64ec-mt-precise golden guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-mt-precise]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64ec-mt-fast/Release",
+      "detail": "Run the TSVC arm64ec-mt-fast golden guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-mt-fast]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64ec-mt-fast/Debug",
+      "detail": "Run the TSVC arm64ec-mt-fast golden guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-mt-fast]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64ec-md-precise/Release",
+      "detail": "Run the TSVC arm64ec-md-precise golden guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-md-precise]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64ec-md-precise/Debug",
+      "detail": "Run the TSVC arm64ec-md-precise golden guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-md-precise]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64ec-md-fast/Release",
+      "detail": "Run the TSVC arm64ec-md-fast golden guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-md-fast]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/arm64ec-md-fast/Debug",
+      "detail": "Run the TSVC arm64ec-md-fast golden guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-md-fast]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/All/Release",
+      "detail": "Run all eight TSVC golden guest tests on Release in parallel, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-Command",
+        "& '${workspaceFolder}/.vscode/run-qiling-tests.ps1' -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -WallBoundSeconds 0 -Node @('tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-mt-precise]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-mt-fast]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-md-precise]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-md-fast]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-mt-precise]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-mt-fast]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-md-precise]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-md-fast]')"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC",
+                "Verify/Windows ARM64 TSVC rootfs", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC/All/Debug",
+      "detail": "Run all eight TSVC golden guest tests on Debug in parallel, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-Command",
+        "& '${workspaceFolder}/.vscode/run-qiling-tests.ps1' -Backend Debug -Tier deep -Live -AllowUnisolated -FastWorkers logical -WallBoundSeconds 0 -Node @('tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-mt-precise]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-mt-fast]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-md-precise]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64-md-fast]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-mt-precise]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-mt-fast]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-md-precise]','tests/test_windows_tsvc.py::test_tsvc_matches_golden[arm64ec-md-fast]')"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC",
+                "Verify/Windows ARM64 TSVC rootfs", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64-mt-precise/Release",
+      "detail": "Run the TSVC arm64-mt-precise coverage guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-mt-precise]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64-mt-precise/Debug",
+      "detail": "Run the TSVC arm64-mt-precise coverage guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-mt-precise]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64-mt-fast/Release",
+      "detail": "Run the TSVC arm64-mt-fast coverage guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-mt-fast]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64-mt-fast/Debug",
+      "detail": "Run the TSVC arm64-mt-fast coverage guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-mt-fast]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64-md-precise/Release",
+      "detail": "Run the TSVC arm64-md-precise coverage guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-md-precise]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64-md-precise/Debug",
+      "detail": "Run the TSVC arm64-md-precise coverage guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-md-precise]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64-md-fast/Release",
+      "detail": "Run the TSVC arm64-md-fast coverage guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-md-fast]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64-md-fast/Debug",
+      "detail": "Run the TSVC arm64-md-fast coverage guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-md-fast]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64 TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64ec-mt-precise/Release",
+      "detail": "Run the TSVC arm64ec-mt-precise coverage guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-mt-precise]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64ec-mt-precise/Debug",
+      "detail": "Run the TSVC arm64ec-mt-precise coverage guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-mt-precise]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64ec-mt-fast/Release",
+      "detail": "Run the TSVC arm64ec-mt-fast coverage guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-mt-fast]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64ec-mt-fast/Debug",
+      "detail": "Run the TSVC arm64ec-mt-fast coverage guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-mt-fast]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64ec-md-precise/Release",
+      "detail": "Run the TSVC arm64ec-md-precise coverage guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-md-precise]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64ec-md-precise/Debug",
+      "detail": "Run the TSVC arm64ec-md-precise coverage guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-md-precise]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64ec-md-fast/Release",
+      "detail": "Run the TSVC arm64ec-md-fast coverage guest test on Release, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Release", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-md-fast]"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/arm64ec-md-fast/Debug",
+      "detail": "Run the TSVC arm64ec-md-fast coverage guest test on Debug, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-File", "${workspaceFolder}/.vscode/run-qiling-tests.ps1",
+        "-Backend", "Debug", "-Tier", "deep", "-Live", "-AllowUnisolated",
+        "-FastWorkers", "logical", "-WallBoundSeconds", "0",
+        "-Node", "tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-md-fast]"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/All/Release",
+      "detail": "Run all eight TSVC coverage guest tests on Release in parallel, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-Command",
+        "& '${workspaceFolder}/.vscode/run-qiling-tests.ps1' -Backend Release -Tier deep -Live -AllowUnisolated -FastWorkers logical -WallBoundSeconds 0 -Node @('tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-mt-precise]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-mt-fast]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-md-precise]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-md-fast]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-mt-precise]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-mt-fast]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-md-precise]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-md-fast]')"
+      ],
+      "dependsOn": ["Build/Host/Release", "Build/Qiling/Test/Windows TSVC",
+                "Verify/Windows ARM64 TSVC rootfs", "Verify/Windows ARM64EC TSVC rootfs"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "Test/Qiling/Windows TSVC with Coverage/All/Debug",
+      "detail": "Run all eight TSVC coverage guest tests on Debug in parallel, unisolated and without a time bound.",
+      "type": "process",
+      "command": "pwsh",
+      "args": [
+        "-NoProfile", "-Command",
+        "& '${workspaceFolder}/.vscode/run-qiling-tests.ps1' -Backend Debug -Tier deep -Live -AllowUnisolated -FastWorkers logical -WallBoundSeconds 0 -Node @('tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-mt-precise]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-mt-fast]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-md-precise]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64-md-fast]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-mt-precise]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-mt-fast]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-md-precise]','tests/test_windows_tsvc.py::test_tsvc_coverage[arm64ec-md-fast]')"
+      ],
+      "dependsOn": ["Build/Host/Debug", "Build/Qiling/Test/Windows TSVC",
+                "Verify/Windows ARM64 TSVC rootfs", "Verify/Windows ARM64EC TSVC rootfs"],
       "dependsOrder": "sequence",
       "problemMatcher": []
     }
   ],
   "inputs": [
-    {
-      "id": "windowsTsvcVariant",
-      "type": "pickString",
-      "description": "Windows TSVC variant",
-      "default": "arm64-mt-precise",
-      "options": [
-        "arm64-mt-precise",
-        "arm64-mt-fast",
-        "arm64-md-precise",
-        "arm64-md-fast",
-        "arm64ec-mt-precise",
-        "arm64ec-mt-fast",
-        "arm64ec-md-precise",
-        "arm64ec-md-fast"
-      ]
-    },
     {
       "id": "sample",
       "type": "pickString",
